@@ -18,6 +18,11 @@ def test_head_supported_for_uptime_monitors(client):
     assert client.head("/healthz").status_code == 200
 
 
+def test_static_assets_are_versioned(client):
+    html = client.get("/").text
+    assert "/static/style.css?v=" in html and "/static/js/felix3d.js?v=" in html
+
+
 def test_ai_disclosure_and_impressum(client):
     assert "Felix ist eine KI" in client.get("/").text
     assert "felix3d.js" in client.get("/").text

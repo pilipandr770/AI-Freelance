@@ -48,7 +48,19 @@ def create_app() -> FastAPI:
 
 app = create_app()
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS)
+
+
+def _asset_version() -> str:
+    """Content hash of static assets, appended as ?v= so caches (Cloudflare, browsers) refresh on deploy."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in sorted((BASE_DIR / "static").rglob("*")):
+        if f.is_file():
+            h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
+templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS, asset_v=_asset_version())
 
 
 @app.middleware("http")
