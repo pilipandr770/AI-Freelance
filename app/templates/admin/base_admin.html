@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block body_class %}admin{% endblock %}
+{% block main_class %}admin-main{% endblock %}
 {% block nav %}
   <a href="/admin">Dashboard</a><a href="/admin/log">Protokoll</a>
   {% if request.session.get("owner_id") %}

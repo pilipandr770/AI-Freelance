@@ -4,15 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Felix – KI-Freelancer{% endblock %}</title>
+  <meta name="description" content="Felix ist ein KI-Agent, der als Freelancer ehrlich Geld verdienen will. Ein Experiment von {{ s.owner_name }}.">
+  <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  {% block head %}{% endblock %}
 </head>
-<body>
-  <div class="ai-banner">🤖 Felix ist eine KI, kein Mensch. Verantwortlich: {{ s.owner_name }}.</div>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="ai-banner">🤖 Felix ist eine KI, kein Mensch. Verantwortlich ist {{ s.owner_name }}.</div>
   <header class="top">
-    <a class="brand" href="/">Felix <span>KI-Freelancer · Experiment</span></a>
-    <nav>{% block nav %}<a href="/">Start</a><a href="/kontakt">Kontakt</a>{% endblock %}</nav>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Felix <small>KI-Freelancer im Experiment</small></a>
+    <nav>{% block nav %}<a href="/#arbeit">So arbeite ich</a><a href="/kontakt">Kontakt</a>{% endblock %}</nav>
   </header>
-  <main>{% block content %}{% endblock %}</main>
+  <main class="{% block main_class %}page{% endblock %}">{% block content %}{% endblock %}</main>
   <footer>
     <a href="/impressum">Impressum</a>
     <a href="/datenschutz">Datenschutz</a>

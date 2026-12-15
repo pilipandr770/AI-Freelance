@@ -25,6 +25,10 @@ class Settings:
     hosting_provider: str = field(default_factory=lambda: _env("HOSTING_PROVIDER", "[Hosting-Anbieter in .env eintragen]"))
     owner_vat_id: str = field(default_factory=lambda: _env("OWNER_VAT_ID", "DE456902445"))
 
+    # Savings goal for Felix's colleague Frieda, shown on the home page (EUR, whole numbers)
+    frieda_goal_eur: int = field(default_factory=lambda: int(_env("FRIEDA_GOAL_EUR", "1000") or 1000))
+    frieda_saved_eur: int = field(default_factory=lambda: int(_env("FRIEDA_SAVED_EUR", "0") or 0))
+
     # Meta (Facebook Pages + Instagram via Facebook Login)
     meta_app_id: str = field(default_factory=lambda: _env("META_APP_ID"))
     meta_app_secret: str = field(default_factory=lambda: _env("META_APP_SECRET"))

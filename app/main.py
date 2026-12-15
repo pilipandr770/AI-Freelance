@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import security
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
         SessionMiddleware, secret_key=settings.secret_key, https_only=settings.cookie_secure,
         same_site="lax", max_age=8 * 3600, session_cookie="felix_session",
     )
+    application.add_middleware(GZipMiddleware, minimum_size=1024)
     application.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     application.state.provider_factory = lambda cls: cls(settings)
     Base.metadata.create_all(engine)

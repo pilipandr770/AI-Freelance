@@ -20,6 +20,7 @@ def test_head_supported_for_uptime_monitors(client):
 
 def test_ai_disclosure_and_impressum(client):
     assert "Felix ist eine KI" in client.get("/").text
+    assert "felix3d.js" in client.get("/").text
     imp = client.get("/impressum").text
     assert "Andrii Pylypchuk" in imp and "DE456902445" in imp
 
