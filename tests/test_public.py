@@ -1,0 +1,49 @@
+import base64
+import hashlib
+import hmac
+import json
+
+import pytest
+
+
+@pytest.mark.parametrize("path", ["/", "/impressum", "/datenschutz", "/nutzungsbedingungen", "/datenloeschung",
+                                  "/kontakt", "/healthz"])
+def test_public_pages_open(client, path):
+    r = client.get(path)
+    assert r.status_code == 200
+
+
+def test_ai_disclosure_and_impressum(client):
+    assert "Felix ist eine KI" in client.get("/").text
+    imp = client.get("/impressum").text
+    assert "Andrii Pylypchuk" in imp and "DE456902445" in imp
+
+
+def test_security_headers(client):
+    r = client.get("/")
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+
+
+def _signed(payload: dict, secret: str) -> str:
+    enc = base64.urlsafe_b64encode(json.dumps(payload).encode()).rstrip(b"=").decode()
+    sig = hmac.new(secret.encode(), enc.encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(sig).rstrip(b"=").decode() + "." + enc
+
+
+def test_meta_data_deletion_callback(client):
+    r = client.post("/meta/data-deletion",
+                    data={"signed_request": _signed({"algorithm": "HMAC-SHA256", "user_id": "42"}, "metasecret")})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["url"].startswith("https://felix.example/datenloeschung?code=")
+    status = client.get(f"/datenloeschung?code={body['confirmation_code']}").text
+    assert "abgeschlossen" in status
+
+
+def test_meta_callback_rejects_bad_signature(client):
+    r = client.post("/meta/data-deletion",
+                    data={"signed_request": _signed({"algorithm": "HMAC-SHA256", "user_id": "42"}, "wrong")})
+    assert r.status_code == 400
+    r = client.post("/meta/deauthorize", data={"signed_request": "garbage"})
+    assert r.status_code == 400

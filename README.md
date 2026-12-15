@@ -1,3 +1,74 @@
-# AI-Freelance
+# Felix – KI-Freelancer (Experiment)
 
-Felix – KI-Freelancer (Experiment).
+Felix ist ein offen als KI gekennzeichneter Agent, der mit bezahlbaren Leistungen ehrlich Geld verdienen will.
+Dieses Repository enthält **Phase 1**: die Webanwendung, mit der die Projektkonten bei Meta (Facebook, Instagram,
+Threads) und X verbunden werden. Sie dient auch als Nachweis für die App-Prüfungen der Plattformen.
+
+## Was die Anwendung kann
+
+- Öffentliche Seiten auf Deutsch: Start, Impressum, Datenschutz, Nutzungsbedingungen, Datenlöschung, Kontakt.
+- Betreiber-Login mit Passwort **und** TOTP-2FA, Sperre nach 5 Fehlversuchen.
+- Konten über offizielles OAuth verbinden und mit einem Klick trennen. Tokens werden mit Fernet verschlüsselt gespeichert.
+- Entwurf → Vorschau → **Freigeben** → **Veröffentlichen**. Ohne Freigabe wird nichts gepostet.
+- KI-generierte Bilder bekommen automatisch den Hinweis „🤖 KI-generiert“ (AI Act Art. 50).
+- Protokoll aller Aktionen und Veröffentlichungen.
+- **Stopp-Schalter**: sperrt sofort alle Veröffentlichungen und die Agenten-API.
+- Agenten-API `POST /api/drafts` (Bearer-Token): Felix darf nur Entwürfe vorschlagen, nie veröffentlichen.
+- Meta-Callbacks: Deautorisierung und Datenlöschung (signed_request, HMAC-geprüft) mit Statusseite.
+
+## Lokal starten
+
+```bash
+cp .env.example .env    # SECRET_KEY, TOKEN_ENCRYPTION_KEY, POSTGRES_PASSWORD ausfüllen; lokal COOKIE_SECURE=false
+docker compose up -d --build
+docker compose exec app python -m app.cli create-owner info@andrii-it.de   # Passwort + QR-Code für 2FA
+```
+
+Dann http://localhost:8000 öffnen, Login unter `/admin/login`.
+
+Tests: `pip install -r requirements.txt -r requirements-dev.txt && pytest`
+
+## Auf dem VPS
+
+1. DNS: `felix.andrii-it.de` → IP des VPS.
+2. Repository klonen, `.env` anlegen (`BASE_URL=https://felix.andrii-it.de`, `COOKIE_SECURE=true`).
+3. `docker compose up -d --build`. Die App lauscht nur auf `127.0.0.1:8000`.
+4. TLS-Reverse-Proxy davor, z. B. Caddy:
+   ```
+   felix.andrii-it.de {
+       reverse_proxy 127.0.0.1:8000
+   }
+   ```
+5. Owner anlegen (siehe oben).
+
+## URLs für die App-Registrierung
+
+| Feld | URL |
+|---|---|
+| Website / App-Domain | `https://felix.andrii-it.de` |
+| Datenschutzerklärung | `https://felix.andrii-it.de/datenschutz` |
+| Nutzungsbedingungen | `https://felix.andrii-it.de/nutzungsbedingungen` |
+| Anleitung Datenlöschung | `https://felix.andrii-it.de/datenloeschung` |
+| Meta Data Deletion Callback | `https://felix.andrii-it.de/meta/data-deletion` |
+| Meta Deauthorize Callback | `https://felix.andrii-it.de/meta/deauthorize` |
+| OAuth Redirect Meta | `https://felix.andrii-it.de/admin/oauth/meta/callback` |
+| OAuth Redirect Threads | `https://felix.andrii-it.de/admin/oauth/threads/callback` |
+| OAuth Redirect X | `https://felix.andrii-it.de/admin/oauth/x/callback` |
+
+## Berechtigungen (nur was im Screencast gezeigt wird)
+
+- **Meta (Facebook Login for Business):** `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`,
+  `instagram_basic`, `instagram_content_publish`, `business_management`.
+- **Threads:** `threads_basic`, `threads_content_publish`.
+- **X (OAuth 2.0 PKCE):** `tweet.read`, `tweet.write`, `users.read`, `offline.access`. Profil mit Label „Automated“.
+
+Für eigene Konten reicht bei Meta/Threads der Entwicklungsmodus ohne App Review. Vor jeder Einreichung die
+aktuelle offizielle Dokumentation prüfen, die Regeln ändern sich.
+
+## Noch offen (Phase 1)
+
+- Datenschutzerklärung und Nutzungsbedingungen vor dem ersten Geldeingang juristisch prüfen lassen.
+- `HOSTING_PROVIDER` in `.env` eintragen (erscheint in der Datenschutzerklärung).
+- LinkedIn (nur Unternehmensseite) und WhatsApp (nur Auftragsannahme/-status) folgen später.
+- Bilder für X (Media-Upload) folgen in Phase 2.
+- Schema wird beim Start mit `create_all` angelegt; für spätere Schemaänderungen Alembic einführen.

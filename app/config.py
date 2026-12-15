@@ -1,0 +1,50 @@
+"""Configuration from environment variables. Secrets live only in .env (never in git)."""
+import os
+from dataclasses import dataclass, field
+
+
+def _env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+@dataclass(frozen=True)
+class Settings:
+    base_url: str = field(default_factory=lambda: _env("BASE_URL", "http://localhost:8000").rstrip("/"))
+    secret_key: str = field(default_factory=lambda: _env("SECRET_KEY"))
+    # Fernet key used to encrypt OAuth tokens at rest
+    token_key: str = field(default_factory=lambda: _env("TOKEN_ENCRYPTION_KEY"))
+    database_url: str = field(default_factory=lambda: _env("DATABASE_URL", "sqlite:///./felix.db"))
+    cookie_secure: bool = field(default_factory=lambda: _env("COOKIE_SECURE", "true").lower() == "true")
+
+    # Owner / Impressum data (shown on public pages)
+    owner_name: str = field(default_factory=lambda: _env("OWNER_NAME", "Andrii Pylypchuk"))
+    owner_street: str = field(default_factory=lambda: _env("OWNER_STREET", "Bergmannweg 16"))
+    owner_city: str = field(default_factory=lambda: _env("OWNER_CITY", "65934 Frankfurt am Main"))
+    owner_email: str = field(default_factory=lambda: _env("OWNER_EMAIL", "info@andrii-it.de"))
+    owner_phone: str = field(default_factory=lambda: _env("OWNER_PHONE", "+49 160 95030120"))
+    hosting_provider: str = field(default_factory=lambda: _env("HOSTING_PROVIDER", "[Hosting-Anbieter in .env eintragen]"))
+    owner_vat_id: str = field(default_factory=lambda: _env("OWNER_VAT_ID", "DE456902445"))
+
+    # Meta (Facebook Pages + Instagram via Facebook Login)
+    meta_app_id: str = field(default_factory=lambda: _env("META_APP_ID"))
+    meta_app_secret: str = field(default_factory=lambda: _env("META_APP_SECRET"))
+    meta_graph_version: str = field(default_factory=lambda: _env("META_GRAPH_VERSION", "v26.0"))
+
+    # Threads (separate app id/secret in the Meta app dashboard)
+    threads_app_id: str = field(default_factory=lambda: _env("THREADS_APP_ID"))
+    threads_app_secret: str = field(default_factory=lambda: _env("THREADS_APP_SECRET"))
+
+    # X (OAuth 2.0 confidential client)
+    x_client_id: str = field(default_factory=lambda: _env("X_CLIENT_ID"))
+    x_client_secret: str = field(default_factory=lambda: _env("X_CLIENT_SECRET"))
+
+    # Bearer token the agent uses to propose drafts (it can never publish)
+    agent_api_token: str = field(default_factory=lambda: _env("AGENT_API_TOKEN"))
+
+    def validate(self) -> None:
+        missing = [n for n, v in (("SECRET_KEY", self.secret_key), ("TOKEN_ENCRYPTION_KEY", self.token_key)) if not v]
+        if missing:
+            raise RuntimeError(f"Missing required settings: {', '.join(missing)}")
+
+
+settings = Settings()

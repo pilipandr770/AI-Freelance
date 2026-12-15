@@ -1,0 +1,460 @@
+import secrets
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import security
+from .config import settings
+from .db import Base, engine, get_db
+from .meta_callbacks import parse_signed_request
+from .models import AuditLog, Connection, DeletionRequest, Draft, Owner, Publication
+from .platforms import PROVIDERS, OAuthError, PublishError
+from .services import audit, automation_stopped, set_automation_stopped
+
+BASE_DIR = Path(__file__).parent
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 15
+PLATFORM_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads", "x": "X"}
+
+
+def provider_for(key: str):
+    cls = PROVIDERS.get(key)
+    if cls is None:
+        raise HTTPException(404)
+    return app.state.provider_factory(cls)
+
+
+def create_app() -> FastAPI:
+    settings.validate()
+    application = FastAPI(title="Felix KI", docs_url=None, redoc_url=None, openapi_url=None)
+    application.add_middleware(
+        SessionMiddleware, secret_key=settings.secret_key, https_only=settings.cookie_secure,
+        same_site="lax", max_age=8 * 3600, session_cookie="felix_session",
+    )
+    application.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    application.state.provider_factory = lambda cls: cls(settings)
+    Base.metadata.create_all(engine)
+    return application
+
+
+app = create_app()
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' https: data:; style-src 'self'; form-action 'self' https:; "
+        "frame-ancestors 'none'"
+    )
+    return response
+
+
+def render(request: Request, name: str, **ctx):
+    if "csrf" not in request.session:
+        request.session["csrf"] = security.new_csrf_token()
+    ctx.setdefault("csrf", request.session["csrf"])
+    return templates.TemplateResponse(request, name, ctx)
+
+
+def require_csrf(request: Request, token: str) -> None:
+    if not security.csrf_ok(request.session.get("csrf"), token):
+        raise HTTPException(400, "Ungültiges Formular-Token. Bitte Seite neu laden.")
+
+
+def current_owner(request: Request, db: Session = Depends(get_db)) -> Owner:
+    owner_id = request.session.get("owner_id")
+    owner = db.get(Owner, owner_id) if owner_id else None
+    if owner is None:
+        raise HTTPException(status_code=303, headers={"Location": "/admin/login"})
+    return owner
+
+
+# ---------------------------------------------------------------- public pages (German)
+
+PUBLIC_PAGES = {
+    "/": "public/index.html",
+    "/impressum": "public/impressum.html",
+    "/datenschutz": "public/datenschutz.html",
+    "/nutzungsbedingungen": "public/nutzungsbedingungen.html",
+    "/kontakt": "public/kontakt.html",
+}
+
+
+def _public_route(path: str, template: str):
+    async def page(request: Request):
+        return render(request, template)
+    app.add_api_route(path, page, methods=["GET"], response_class=HTMLResponse, name=template)
+
+
+for _path, _tpl in PUBLIC_PAGES.items():
+    _public_route(_path, _tpl)
+
+
+@app.get("/datenloeschung", response_class=HTMLResponse)
+def deletion_page(request: Request, code: str = "", db: Session = Depends(get_db)):
+    req = None
+    if code:
+        req = db.scalar(select(DeletionRequest).where(DeletionRequest.confirmation_code == code[:64]))
+    return render(request, "public/datenloeschung.html", code=code, req=req)
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- Meta callbacks
+
+def _delete_platform_user(db: Session, platforms: tuple[str, ...], user_id: str) -> int:
+    rows = db.scalars(select(Connection).where(Connection.platform.in_(platforms))).all()
+    # Meta sends an app-scoped user id; we hold page/IG ids. Felix only stores the owner's own
+    # accounts, so a deletion request from Meta removes all Meta connections.
+    for row in rows:
+        db.delete(row)
+    db.commit()
+    return len(rows)
+
+
+@app.post("/meta/deauthorize")
+def meta_deauthorize(signed_request: str = Form(...), db: Session = Depends(get_db)):
+    data = parse_signed_request(signed_request, settings.meta_app_secret) if settings.meta_app_secret else None
+    if not data:
+        raise HTTPException(400, "invalid signed_request")
+    n = _delete_platform_user(db, ("facebook", "instagram"), str(data.get("user_id", "")))
+    audit(db, "meta", "deauthorize", f"removed {n} connections")
+    return {"ok": True}
+
+
+@app.post("/meta/data-deletion")
+def meta_data_deletion(signed_request: str = Form(...), db: Session = Depends(get_db)):
+    data = parse_signed_request(signed_request, settings.meta_app_secret) if settings.meta_app_secret else None
+    if not data:
+        raise HTTPException(400, "invalid signed_request")
+    user_id = str(data.get("user_id", ""))
+    n = _delete_platform_user(db, ("facebook", "instagram", "threads"), user_id)
+    code = security.confirmation_code("meta", user_id)
+    db.add(DeletionRequest(confirmation_code=code, platform="meta", external_user_id=user_id))
+    db.commit()
+    audit(db, "meta", "data_deletion", f"removed {n} connections, code {code}")
+    return JSONResponse({"url": f"{settings.base_url}/datenloeschung?code={code}", "confirmation_code": code})
+
+
+# ---------------------------------------------------------------- owner login with 2FA
+
+@app.get("/admin/login", response_class=HTMLResponse)
+def login_form(request: Request):
+    return render(request, "admin/login.html", error="")
+
+
+@app.post("/admin/login")
+def login(request: Request, email: str = Form(...), password: str = Form(...), csrf: str = Form(""),
+          db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    owner = db.scalar(select(Owner).where(Owner.email == email.strip().lower()))
+    now = datetime.now(timezone.utc)
+    error = "E-Mail oder Passwort falsch."
+    if owner and owner.locked_until and owner.locked_until.replace(tzinfo=timezone.utc) > now:
+        error = "Zu viele Versuche. Bitte später erneut versuchen."
+    elif owner and security.verify_password(owner.password_hash, password):
+        csrf_token = request.session.get("csrf")
+        request.session.clear()
+        request.session["csrf"] = csrf_token
+        request.session["pending_owner_id"] = owner.id
+        return RedirectResponse("/admin/2fa", status_code=303)
+    elif owner:
+        owner.failed_logins += 1
+        if owner.failed_logins >= MAX_FAILED_LOGINS:
+            owner.locked_until = now + timedelta(minutes=LOCK_MINUTES)
+            owner.failed_logins = 0
+        db.commit()
+        audit(db, "anonymous", "login_failed", email)
+    return render(request, "admin/login.html", error=error)
+
+
+@app.get("/admin/2fa", response_class=HTMLResponse)
+def twofa_form(request: Request):
+    if not request.session.get("pending_owner_id"):
+        return RedirectResponse("/admin/login", status_code=303)
+    return render(request, "admin/2fa.html", error="")
+
+
+@app.post("/admin/2fa")
+def twofa(request: Request, code: str = Form(...), csrf: str = Form(""), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    owner = db.get(Owner, request.session.get("pending_owner_id") or 0)
+    if owner is None:
+        return RedirectResponse("/admin/login", status_code=303)
+    if not security.verify_totp(security.decrypt(owner.totp_secret_enc), code):
+        audit(db, owner.email, "2fa_failed")
+        return render(request, "admin/2fa.html", error="Code ungültig.")
+    owner.failed_logins = 0
+    owner.locked_until = None
+    db.commit()
+    request.session.clear()
+    request.session["owner_id"] = owner.id
+    request.session["csrf"] = security.new_csrf_token()
+    audit(db, owner.email, "login")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/logout")
+def logout(request: Request, csrf: str = Form("")):
+    require_csrf(request, csrf)
+    request.session.clear()
+    return RedirectResponse("/", status_code=303)
+
+
+# ---------------------------------------------------------------- dashboard
+
+@app.get("/admin", response_class=HTMLResponse)
+def dashboard(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    connections = db.scalars(select(Connection).order_by(Connection.platform)).all()
+    drafts = db.scalars(select(Draft).order_by(Draft.created_at.desc()).limit(50)).all()
+    providers = [(k, provider_for(k)) for k in PROVIDERS]
+    return render(request, "admin/dashboard.html", owner=owner, connections=connections, drafts=drafts,
+                  providers=providers, stopped=automation_stopped(db), flash=request.session.pop("flash", ""))
+
+
+@app.post("/admin/stop")
+def stop(request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+         db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    set_automation_stopped(db, True)
+    audit(db, owner.email, "automation_stopped")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/resume")
+def resume(request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+           db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    set_automation_stopped(db, False)
+    audit(db, owner.email, "automation_resumed")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.get("/admin/log", response_class=HTMLResponse)
+def log_page(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    entries = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(300)).all()
+    pubs = db.scalars(select(Publication).order_by(Publication.id.desc()).limit(100)).all()
+    return render(request, "admin/log.html", entries=entries, pubs=pubs)
+
+
+# ---------------------------------------------------------------- OAuth connections
+
+@app.get("/admin/connect/{key}")
+def connect(key: str, request: Request, owner: Owner = Depends(current_owner)):
+    provider = provider_for(key)
+    if not provider.configured():
+        raise HTTPException(400, f"{provider.label} ist nicht konfiguriert (.env).")
+    state = secrets.token_urlsafe(24)
+    verifier = secrets.token_urlsafe(64)
+    request.session["oauth"] = {"key": key, "state": state, "verifier": verifier}
+    return RedirectResponse(provider.authorize_url(state, verifier), status_code=303)
+
+
+@app.get("/admin/oauth/{key}/callback")
+def oauth_callback(key: str, request: Request, code: str = "", state: str = "", error: str = "",
+                   error_description: str = "", owner: Owner = Depends(current_owner),
+                   db: Session = Depends(get_db)):
+    pending = request.session.pop("oauth", None)
+    if not pending or pending.get("key") != key or not secrets.compare_digest(pending.get("state", ""), state):
+        raise HTTPException(400, "Ungültiger OAuth-Status.")
+    if error or not code:
+        audit(db, owner.email, f"connect_{key}_denied", error_description or error)
+        request.session["flash"] = f"Verbindung abgebrochen: {error_description or error}"
+        return RedirectResponse("/admin", status_code=303)
+    provider = provider_for(key)
+    try:
+        items = provider.exchange(code, pending["verifier"])
+    except OAuthError as exc:
+        audit(db, owner.email, f"connect_{key}_failed", str(exc))
+        request.session["flash"] = f"Fehler: {exc}"
+        return RedirectResponse("/admin", status_code=303)
+    for item in items:
+        existing = db.scalar(select(Connection).where(Connection.platform == item.platform,
+                                                      Connection.external_id == item.external_id))
+        conn = existing or Connection(platform=item.platform, external_id=item.external_id)
+        conn.display_name = item.display_name
+        conn.access_token_enc = security.encrypt(item.access_token)
+        conn.refresh_token_enc = security.encrypt(item.refresh_token) if item.refresh_token else None
+        conn.expires_at = item.expires_at
+        conn.scopes = ",".join(item.scopes)
+        if existing is None:
+            db.add(conn)
+    db.commit()
+    audit(db, owner.email, f"connect_{key}", ", ".join(f"{i.platform}:{i.display_name}" for i in items))
+    request.session["flash"] = f"{len(items)} Konto/Konten verbunden."
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/connections/{conn_id}/delete")
+def disconnect(conn_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+               db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    conn = db.get(Connection, conn_id)
+    if conn:
+        db.delete(conn)
+        db.commit()
+        audit(db, owner.email, "disconnect", f"{conn.platform}:{conn.display_name}")
+    return RedirectResponse("/admin", status_code=303)
+
+
+# ---------------------------------------------------------------- drafts → approve → publish
+
+AI_LABEL = "🤖 KI-generiert"
+
+
+@app.post("/admin/drafts")
+def create_draft(request: Request, text: str = Form(...), image_url: str = Form(""),
+                 ai_generated_media: bool = Form(False), targets: list[int] = Form(default=[]),
+                 csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    if image_url and not image_url.startswith("https://"):
+        raise HTTPException(400, "Bild-URL muss mit https:// beginnen.")
+    draft = Draft(text=text.strip()[:5000], image_url=image_url.strip(), ai_generated_media=ai_generated_media,
+                  targets=",".join(str(t) for t in targets), created_by="owner")
+    db.add(draft)
+    db.commit()
+    audit(db, owner.email, "draft_created", f"#{draft.id}")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/api/drafts")
+def agent_create_draft(payload: dict, authorization: str = Header(""), db: Session = Depends(get_db)):
+    """The agent may only propose drafts. Publishing always needs the owner's approval."""
+    token = settings.agent_api_token
+    if not token or not secrets.compare_digest(authorization, f"Bearer {token}"):
+        raise HTTPException(401)
+    if automation_stopped(db):
+        raise HTTPException(423, "automation stopped by owner")
+    text = str(payload.get("text", "")).strip()[:5000]
+    if not text:
+        raise HTTPException(422, "text required")
+    image_url = str(payload.get("image_url", "")).strip()
+    if image_url and not image_url.startswith("https://"):
+        raise HTTPException(422, "image_url must be https")
+    draft = Draft(text=text, image_url=image_url, ai_generated_media=bool(payload.get("ai_generated_media")),
+                  created_by="agent")
+    db.add(draft)
+    db.commit()
+    audit(db, "agent", "draft_created", f"#{draft.id}")
+    return {"id": draft.id, "status": draft.status}
+
+
+def _draft(db: Session, draft_id: int) -> Draft:
+    draft = db.get(Draft, draft_id)
+    if draft is None:
+        raise HTTPException(404)
+    return draft
+
+
+@app.get("/admin/drafts/{draft_id}", response_class=HTMLResponse)
+def draft_view(draft_id: int, request: Request, owner: Owner = Depends(current_owner),
+               db: Session = Depends(get_db)):
+    draft = _draft(db, draft_id)
+    connections = db.scalars(select(Connection).order_by(Connection.platform)).all()
+    pubs = db.scalars(select(Publication).where(Publication.draft_id == draft_id)).all()
+    selected = {int(x) for x in draft.targets.split(",") if x}
+    return render(request, "admin/draft.html", draft=draft, connections=connections, selected=selected,
+                  pubs=pubs, final_text=final_text(draft), stopped=automation_stopped(db))
+
+
+def final_text(draft: Draft) -> str:
+    """Text as it will be published. AI-generated media gets a visible label (AI Act Art. 50)."""
+    if draft.ai_generated_media and draft.image_url and AI_LABEL not in draft.text:
+        return f"{draft.text}\n\n{AI_LABEL}"
+    return draft.text
+
+
+@app.post("/admin/drafts/{draft_id}/targets")
+def set_targets(draft_id: int, request: Request, targets: list[int] = Form(default=[]), csrf: str = Form(""),
+                owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    draft = _draft(db, draft_id)
+    if draft.status in ("published",):
+        raise HTTPException(400, "Bereits veröffentlicht.")
+    draft.targets = ",".join(str(t) for t in targets)
+    draft.status = "draft"  # changing targets requires a fresh approval
+    draft.approved_at = None
+    db.commit()
+    return RedirectResponse(f"/admin/drafts/{draft_id}", status_code=303)
+
+
+@app.post("/admin/drafts/{draft_id}/approve")
+def approve(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+            db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    draft = _draft(db, draft_id)
+    if draft.status != "draft":
+        raise HTTPException(400, "Nur Entwürfe können freigegeben werden.")
+    if not draft.targets:
+        raise HTTPException(400, "Bitte zuerst Zielkonten wählen.")
+    draft.status = "approved"
+    draft.approved_at = datetime.now(timezone.utc)
+    db.commit()
+    audit(db, owner.email, "draft_approved", f"#{draft.id}")
+    return RedirectResponse(f"/admin/drafts/{draft_id}", status_code=303)
+
+
+@app.post("/admin/drafts/{draft_id}/reject")
+def reject(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+           db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    draft = _draft(db, draft_id)
+    if draft.status == "published":
+        raise HTTPException(400, "Bereits veröffentlicht.")
+    draft.status = "rejected"
+    db.commit()
+    audit(db, owner.email, "draft_rejected", f"#{draft.id}")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/drafts/{draft_id}/publish")
+def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+            db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    draft = _draft(db, draft_id)
+    if automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    if draft.status not in ("approved", "failed"):
+        raise HTTPException(400, "Nur freigegebene Entwürfe können veröffentlicht werden.")
+    text = final_text(draft)
+    ok_all = True
+    done = {p.connection_id for p in db.scalars(select(Publication).where(
+        Publication.draft_id == draft.id, Publication.ok.is_(True))).all()}
+    for conn_id in [int(x) for x in draft.targets.split(",") if x]:
+        if conn_id in done:
+            continue
+        conn = db.get(Connection, conn_id)
+        if conn is None:
+            continue
+        provider_key = {"facebook": "meta", "instagram": "meta"}.get(conn.platform, conn.platform)
+        provider = provider_for(provider_key)
+        try:
+            post_id = provider.publish(conn.platform, conn.external_id, security.decrypt(conn.access_token_enc),
+                                       text, draft.image_url)
+            db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
+                               external_post_id=str(post_id)))
+            audit(db, owner.email, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")
+        except (PublishError, OAuthError) as exc:
+            ok_all = False
+            db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=False,
+                               error=str(exc)[:2000]))
+            audit(db, owner.email, "publish_failed", f"#{draft.id} → {conn.platform}: {exc}")
+    draft.status = "published" if ok_all else "failed"
+    db.commit()
+    return RedirectResponse(f"/admin/drafts/{draft_id}", status_code=303)

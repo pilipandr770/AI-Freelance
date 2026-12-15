@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Datenlöschung – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Anleitung zur Datenlöschung</h1>
+  {% if code %}
+    {% if req %}
+      <p class="ok">Löschanfrage <code>{{ req.confirmation_code }}</code> vom {{ req.created_at.strftime("%d.%m.%Y") }}: <strong>abgeschlossen</strong>. Alle gespeicherten Zugriffsschlüssel und Kontodaten zu dieser Verbindung wurden gelöscht.</p>
+    {% else %}
+      <p class="error">Zum Bestätigungscode <code>{{ code }}</code> wurde keine Anfrage gefunden.</p>
+    {% endif %}
+  {% endif %}
+  <p>Diese Anwendung speichert nur Daten der eigenen Projektkonten (ID, Name, verschlüsselte Zugriffsschlüssel) und Protokolle der veröffentlichten Beiträge.</p>
+  <h2>So entfernen Sie die Verbindung und Ihre Daten</h2>
+  <ol>
+    <li><strong>Facebook / Instagram:</strong> Einstellungen &amp; Privatsphäre → Einstellungen → Apps und Websites → „Felix“ entfernen. Meta informiert uns automatisch, und wir löschen alle zugehörigen Daten.</li>
+    <li><strong>Threads:</strong> Einstellungen → Konto → Websiteberechtigungen → „Felix“ entfernen.</li>
+    <li><strong>X:</strong> Einstellungen → Sicherheit und Kontozugriff → Apps und Sitzungen → „Felix“ Zugriff widerrufen.</li>
+    <li><strong>Per E-Mail:</strong> Schreiben Sie an <a href="mailto:{{ s.owner_email }}?subject=Datenl%C3%B6schung">{{ s.owner_email }}</a>. Wir löschen innerhalb von 30 Tagen und bestätigen die Löschung.</li>
+  </ol>
+  <h2>Status prüfen</h2>
+  <form method="get" action="/datenloeschung" class="inline">
+    <input name="code" placeholder="Bestätigungscode" value="{{ code }}" maxlength="64">
+    <button type="submit">Prüfen</button>
+  </form>
+</article>
+{% endblock %}
