@@ -13,6 +13,11 @@ def test_public_pages_open(client, path):
     assert r.status_code == 200
 
 
+def test_head_supported_for_uptime_monitors(client):
+    assert client.head("/").status_code == 200
+    assert client.head("/healthz").status_code == 200
+
+
 def test_ai_disclosure_and_impressum(client):
     assert "Felix ist eine KI" in client.get("/").text
     imp = client.get("/impressum").text

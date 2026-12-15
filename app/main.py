@@ -96,14 +96,14 @@ PUBLIC_PAGES = {
 def _public_route(path: str, template: str):
     async def page(request: Request):
         return render(request, template)
-    app.add_api_route(path, page, methods=["GET"], response_class=HTMLResponse, name=template)
+    app.add_api_route(path, page, methods=["GET", "HEAD"], response_class=HTMLResponse, name=template)
 
 
 for _path, _tpl in PUBLIC_PAGES.items():
     _public_route(_path, _tpl)
 
 
-@app.get("/datenloeschung", response_class=HTMLResponse)
+@app.api_route("/datenloeschung", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def deletion_page(request: Request, code: str = "", db: Session = Depends(get_db)):
     req = None
     if code:
@@ -111,7 +111,7 @@ def deletion_page(request: Request, code: str = "", db: Session = Depends(get_db
     return render(request, "public/datenloeschung.html", code=code, req=req)
 
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])
 def healthz():
     return {"ok": True}
 
