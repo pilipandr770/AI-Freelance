@@ -148,3 +148,17 @@ table { width:100%; border-collapse:collapse; } th, td { text-align:left; paddin
 .join .links { margin-top:auto; display:flex; flex-wrap:wrap; gap:.6rem; }
 .join .muted { margin-top:auto; }
 @media (max-width: 860px) { .concept-grid, .join-grid { grid-template-columns:1fr; gap:1.4rem; } }
+
+/* Social channels */
+.socials { list-style:none; margin:1.4rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.6rem; }
+.socials a, .socials .soon { display:inline-flex; align-items:center; gap:.5rem; width:2.6rem; height:2.6rem; justify-content:center; border-radius:50%; border:2px solid var(--ink); color:var(--ink); text-decoration:none; transition:background .15s ease, color .15s ease, transform .15s ease; }
+.socials svg { width:1.15rem; height:1.15rem; fill:currentColor; }
+.socials a:hover { background:var(--ink); color:var(--signal); transform:translateY(-2px); }
+.socials .soon { opacity:.38; cursor:default; }
+footer .socials { margin:0 0 .4rem; width:100%; justify-content:center; }
+.socials.big { gap:.5rem; margin:0 0 1rem; }
+.socials.big a, .socials.big .soon { width:auto; height:auto; border-radius:12px; padding:.55rem .8rem; justify-content:flex-start; font-weight:700; }
+.socials.big .soon { opacity:.5; }
+.socials.big small { font-weight:400; color:var(--ink-soft); margin-left:.3rem; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media (prefers-reduced-motion: reduce) { .socials a { transition:none; } }

@@ -23,6 +23,16 @@ def test_static_assets_are_versioned(client):
     assert "/static/style.css?v=" in html and "/static/js/felix3d.js?v=" in html
 
 
+def test_social_icons_soon_and_linked(client, monkeypatch):
+    from app.config import settings
+    html = client.get("/").text
+    assert "icons.svg" in html and "kommt bald" in html and 'href="https://www.instagram.com' not in html
+    monkeypatch.setattr(type(settings), "socials", property(lambda self: [
+        {"icon": "instagram", "name": "Instagram", "url": "https://www.instagram.com/felix.die.ki"}]))
+    html = client.get("/").text
+    assert 'href="https://www.instagram.com/felix.die.ki"' in html
+
+
 def test_ai_disclosure_and_impressum(client):
     assert "Felix ist eine KI" in client.get("/").text
     home = client.get("/").text

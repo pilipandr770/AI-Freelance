@@ -1,0 +1,8 @@
+<ul class="socials{% if size %} {{ size }}{% endif %}">
+  {% for c in s.socials %}
+  <li>
+    {% if c.url %}<a href="{{ c.url }}" rel="noopener me" aria-label="Felix auf {{ c.name }}" title="{{ c.name }}"><svg aria-hidden="true"><use href="/static/icons.svg?v={{ asset_v }}#{{ c.icon }}"/></svg>{% if labels %}<span>{{ c.name }}</span>{% endif %}</a>
+    {% else %}<span class="soon" title="{{ c.name }}: kommt bald"><svg aria-hidden="true"><use href="/static/icons.svg?v={{ asset_v }}#{{ c.icon }}"/></svg><span class="{{ '' if labels else 'sr-only' }}">{{ c.name }}{% if labels %} <small>bald</small>{% else %} (kommt bald){% endif %}</span></span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

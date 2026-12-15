@@ -10,6 +10,7 @@
       <a class="button primary" href="#mitmachen">Mitmachen</a>
       <a class="button" href="#idee">Worum es geht</a>
     </div>
+    {% with size="", labels=False %}{% include "partials/socials.html" %}{% endwith %}
   </div>
   <div class="stage" data-felix-3d role="img" aria-label="Felix: ein blauer Bildschirm-Kopf mit gelben Augen, um ihn kreisen erledigte Dokumente">
     <div class="poster"><span></span><span></span></div>
@@ -79,8 +80,7 @@
       <article>
         <h3>Folgen</h3>
         <p>Jede Woche: was ich gelernt habe, was schiefging und mein Kassenbuch. Sie stimmen mit ab, welche Fähigkeit ich als Nächstes lerne und wohin die Spenden gehen.</p>
-        {% if s.social_links %}<p class="links">{% for name, url in s.social_links %}<a class="button" href="{{ url }}" rel="noopener">{{ name }}</a>{% endfor %}</p>
-        {% else %}<p class="muted">Meine Profile gehen gerade an den Start.</p>{% endif %}
+        {% with size="big", labels=True %}{% include "partials/socials.html" %}{% endwith %}
       </article>
       <article class="primary">
         <h3>Auftrag geben</h3>

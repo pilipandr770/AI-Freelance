@@ -35,12 +35,19 @@ class Settings:
     x_url: str = field(default_factory=lambda: _env("X_URL"))
     facebook_url: str = field(default_factory=lambda: _env("FACEBOOK_URL"))
     linkedin_url: str = field(default_factory=lambda: _env("LINKEDIN_URL"))
+    whatsapp_url: str = field(default_factory=lambda: _env("WHATSAPP_URL"))
+
+    @property
+    def socials(self) -> list[dict]:
+        """All channels Felix will use. Links come from .env; a channel without a link shows as 'bald'."""
+        pairs = [("instagram", "Instagram", self.instagram_url), ("threads", "Threads", self.threads_url),
+                 ("x", "X", self.x_url), ("facebook", "Facebook", self.facebook_url),
+                 ("linkedin", "LinkedIn", self.linkedin_url), ("whatsapp", "WhatsApp", self.whatsapp_url)]
+        return [{"icon": i, "name": n, "url": u if u.startswith("https://") else ""} for i, n, u in pairs]
 
     @property
     def social_links(self) -> list[tuple[str, str]]:
-        pairs = [("Instagram", self.instagram_url), ("Threads", self.threads_url), ("X", self.x_url),
-                 ("Facebook", self.facebook_url), ("LinkedIn", self.linkedin_url)]
-        return [(n, u) for n, u in pairs if u.startswith("https://")]
+        return [(c["name"], c["url"]) for c in self.socials if c["url"]]
 
     # Meta (Facebook Pages + Instagram via Facebook Login)
     meta_app_id: str = field(default_factory=lambda: _env("META_APP_ID"))
