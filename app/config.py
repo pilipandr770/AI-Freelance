@@ -87,6 +87,8 @@ class Settings:
     review_hourly_eur: float = field(default_factory=lambda: float(_env("REVIEW_HOURLY_EUR", "60") or 60))
     margin_pct: float = field(default_factory=lambda: float(_env("MARGIN_PCT", "30") or 30))
     vat_pct: float = field(default_factory=lambda: float(_env("VAT_PCT", "19") or 19))
+    # SmartShop platform: Felix only talks to shops on <slug>.<SMARTSHOP_DOMAIN> (service "shop-einrichtung")
+    smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
 
     def validate(self) -> None:
         missing = [n for n, v in (("SECRET_KEY", self.secret_key), ("TOKEN_ENCRYPTION_KEY", self.token_key)) if not v]

@@ -109,3 +109,15 @@ Impressum und Datenschutz kommen aus festen Vorlagen. Regeln: kein JavaScript, k
 entfernt `sanitize` und zeigt sie dem Betreiber, ebenso die Selbstprüfung (Titel, Beschreibung, H1, alt, Platzhalter).
 Vorschau läuft mit CSP `sandbox`. Der Betreiber kann HTML/CSS bearbeiten; der Kunde bekommt Vorschau, ZIP und eine
 Änderungsrunde.
+
+### Vierte Leistung: SmartShop einrichten
+
+`app/orders/shop_setup.py`: Der Kunde erstellt in seinem SmartShop-Admin einen API-Token (SmartShop API v1, Rechte
+`read`, `catalog:write`, `content:write`) und gibt ihn mit Sortiment, Texten und Bildern im Formular an. Der Token wird
+mit Fernet verschlüsselt (`Order.secret_enc`), nie in `inputs_json` oder Logs, und bei Lieferung/Ablehnung gelöscht.
+Felix kontaktiert nur `https://<slug>.<SMARTSHOP_DOMAIN>` ohne Redirects.
+
+Ablauf in zwei Schritten: (1) Felix liest den Shop-Zustand und schreibt einen JSON-Plan, den Code gegen eine Allowlist
+prüft; (2) der Betreiber prüft/bearbeitet den Plan und klickt „Plan im Shop anwenden“ (genau einmal, Stopp-Schalter
+wirkt). Produkte entstehen deaktiviert, Blogartikel als Entwurf. Der Bericht an den Kunden listet alle Änderungen und
+erinnert daran, den Token zu widerrufen. Es gibt keinen offiziellen Skill dafür; die Anleitung steht in `SYSTEM`.

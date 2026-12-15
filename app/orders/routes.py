@@ -19,8 +19,9 @@ from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf, templates
 from ..models import Order, Owner
+from ..security import decrypt, encrypt
 from ..services import audit, automation_stopped
-from . import mailer, pricing, stripe_pay, uploads
+from . import mailer, pricing, shop_setup, stripe_pay, uploads
 from .catalog import SERVICES
 from .sitecheck import UnsafeURL, normalize_url
 
@@ -46,7 +47,8 @@ def _order_runners() -> dict:
         from . import ki_check, landing, seccheck
         runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
                    "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
-                   "landingpage": lambda inputs: landing.run(inputs, settings)}
+                   "landingpage": lambda inputs: landing.run(inputs, settings),
+                   "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", ""))}
     return runners
 
 
@@ -82,7 +84,7 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "firma": 200, "inhaber": 200, "vertreten": 200, "anschrift": 400, "kontakt_telefon": 60,
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
-                "bestehende_website": 500}
+                "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000}
 
 
 @router.post("/auftrag")
@@ -111,7 +113,16 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     missing = [c for c in required if form.get(f"consent_{c}") != "1"]
     if missing:
         return again("Bitte alle Pflicht-Häkchen setzen.")
-    inputs = {k: f[k][:FIELD_LIMITS.get(k, 500)] for k in svc["fields"] if f.get(k)}
+    secret_field = svc.get("secret_field", "")
+    inputs = {k: f[k][:FIELD_LIMITS.get(k, 500)] for k in svc["fields"] if f.get(k) and k != secret_field}
+    secret = f.get(secret_field, "") if secret_field else ""
+    if "shop_url" in svc["fields"]:
+        try:
+            inputs["shop_url"] = shop_setup.normalize_shop_url(f["shop_url"], settings.smartshop_domain)
+        except shop_setup.PlanError as exc:
+            return again(str(exc))
+        if not shop_setup.valid_token(secret):
+            return again("Der API-Token sieht nicht richtig aus. Er beginnt mit ssk_ und wird im Shop-Admin unter „API-Token“ erstellt.")
     try:
         if "url" in svc["fields"]:
             inputs["url"] = normalize_url(f["url"])
@@ -146,6 +157,7 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         inputs_json=json.dumps(inputs, ensure_ascii=False),
         consents=",".join(consents), est_api_cents=int(round(q.api_eur * 100)), net_cents=q.net_cents,
         vat_cents=q.vat_cents, gross_cents=q.gross_cents, price_breakdown=json.dumps(q.as_dict()),
+        secret_enc=encrypt(secret) if secret else "",
     )
     db.add(order)
     db.commit()
@@ -153,7 +165,7 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         inputs["bilder"] = uploads.save_all(order.id, images)
         order.inputs_json = json.dumps(inputs, ensure_ascii=False)
         db.commit()
-    subject = inputs.get("url") or inputs.get("firma", "")
+    subject = inputs.get("url") or inputs.get("shop_url") or inputs.get("firma", "")
     audit(db, "client", "order_created", f"#{order.id} {service} {subject}")
     background.add_task(_notify, order.customer_email, f"Ihr Auftrag #{order.id} bei Felix ist eingegangen",
                         f"Guten Tag {order.customer_name},\n\nIhr Auftrag „{svc['title']}“ ist eingegangen. "
@@ -246,6 +258,8 @@ def run_order(order_id: int) -> None:
         if order.revision_note and files:
             inputs["_revision"] = {"feedback": order.revision_note, "index_html": files.get("index.html", ""),
                                    "style_css": files.get("style.css", "")}
+        if order.secret_enc:  # only in memory for this run, never written back to inputs_json
+            inputs["_secret"] = decrypt(order.secret_enc)
         order.status = "running"
         order.error = ""
         db.commit()
@@ -259,7 +273,10 @@ def run_order(order_id: int) -> None:
             audit(db, "agent", "order_failed", f"#{order_id}: {order.error[:300]}")
             return
         report, usage = out[0], out[1]
-        if len(out) > 2:
+        if len(out) > 2 and "_plan" in out[2]:
+            order.plan_json = json.dumps({"plan": out[2]["_plan"], "presets": out[2].get("_presets", {})},
+                                         ensure_ascii=False)
+        elif len(out) > 2:
             order.files_json = json.dumps(out[2], ensure_ascii=False)
         previous = json.loads(order.usage_json or "{}")
         if previous.get("api_cost_usd") and "_revision" in inputs:  # the transparency report shows the total
@@ -297,6 +314,7 @@ def order_admin(order_id: int, request: Request, owner: Owner = Depends(current_
                   inputs=json.loads(order.inputs_json), usage=json.loads(order.usage_json or "{}"),
                   breakdown=json.loads(order.price_breakdown or "{}"), stopped=automation_stopped(db),
                   files=json.loads(order.files_json or "{}"),
+                  plan=json.loads(order.plan_json).get("plan") if order.plan_json else None,
                   flash=request.session.pop("flash", ""))
 
 
@@ -341,6 +359,7 @@ def order_reject(order_id: int, request: Request, background: BackgroundTasks, c
         raise HTTPException(400, "Bezahlte Aufträge werden nicht hier abgelehnt (Erstattung nur manuell in Stripe).")
     order.status = "rejected"
     order.owner_note = note.strip()[:2000]
+    order.secret_enc = ""
     db.commit()
     audit(db, owner.email, "order_rejected", f"#{order.id}")
     background.add_task(_notify, order.customer_email, f"Ihr Auftrag #{order.id}",
@@ -407,7 +426,10 @@ def order_deliver(order_id: int, request: Request, background: BackgroundTasks, 
     order = _order(db, order_id)
     if order.status != "review" or not order.result_md.strip():
         raise HTTPException(400, "Nur geprüfte Ergebnisse können geliefert werden.")
+    if order.plan_json and order.applied_at is None:
+        raise HTTPException(400, "Erst den Plan im Shop anwenden, dann liefern.")
     order.status = "delivered"
+    order.secret_enc = ""  # the client's shop token is deleted on delivery
     order.delivered_at = datetime.now(timezone.utc)
     order.revision_note = ""
     db.commit()
@@ -415,6 +437,78 @@ def order_deliver(order_id: int, request: Request, background: BackgroundTasks, 
     background.add_task(_notify, order.customer_email, f"Ihr Ergebnis für Auftrag #{order.id} ist fertig",
                         f"Guten Tag {order.customer_name},\n\nIhr Ergebnis ist fertig und wurde von einem Menschen "
                         f"geprüft. Sie finden es hier, zusammen mit dem Transparenzbericht:\n{_status_link(order)}")
+    return _back(order_id)
+
+
+# ---------------------------------------------------------------- SmartShop setup: plan review and apply
+
+@router.post("/admin/orders/{order_id}/plan")
+def order_save_plan(order_id: int, request: Request, csrf: str = Form(""), plan_json: str = Form(""),
+                    owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    order = _order(db, order_id)
+    if order.status != "review" or not order.plan_json or order.applied_at is not None:
+        raise HTTPException(400, "Der Plan kann nur vor dem Anwenden bearbeitet werden.")
+    stored = json.loads(order.plan_json)
+    n_images = len(json.loads(order.inputs_json).get("bilder", []))
+    try:
+        plan = shop_setup.validate_plan(json.loads(plan_json), n_images, stored.get("presets"))
+    except (ValueError, shop_setup.PlanError) as exc:
+        request.session["flash"] = f"Plan nicht gespeichert: {exc}"
+        return _back(order_id)
+    order.plan_json = json.dumps({"plan": plan, "presets": stored.get("presets", {})}, ensure_ascii=False)
+    db.commit()
+    audit(db, owner.email, "order_plan_edited", f"#{order.id}")
+    request.session["flash"] = "Plan gespeichert."
+    return _back(order_id)
+
+
+def apply_order(order_id: int, shop: shop_setup.ShopClient | None = None) -> None:
+    """Sends the owner-approved plan to the client's shop. Runs once per order."""
+    with SessionLocal() as db:
+        order = db.get(Order, order_id)
+        if order is None or order.status != "review" or not order.plan_json or order.applied_at is not None:
+            return
+        if automation_stopped(db):
+            audit(db, "system", "order_apply_blocked", f"#{order_id}: Stopp-Schalter aktiv")
+            return
+        if not order.secret_enc:
+            order.error = "Kein API-Token mehr vorhanden."
+            db.commit()
+            return
+        order.applied_at = datetime.now(timezone.utc)  # set first: never apply twice, even after a crash
+        db.commit()
+        inputs = json.loads(order.inputs_json)
+        inputs["_order_id"] = order.id
+        plan = json.loads(order.plan_json)["plan"]
+        try:
+            factory = getattr(app.state, "shop_client_factory", shop_setup.ShopClient)  # tests inject a fake
+            shop = shop or factory(inputs["shop_url"], decrypt(order.secret_enc))
+            log_ = shop_setup.apply(plan, inputs, shop)
+        except Exception as exc:
+            order.error = f"Anwenden fehlgeschlagen: {type(exc).__name__}: {exc}"[:2000]
+            db.commit()
+            audit(db, "agent", "order_apply_failed", f"#{order_id}: {order.error[:300]}")
+            return
+        notes = f"\n\n{plan['hinweise']}" if plan.get("hinweise") else ""
+        order.result_md = shop_setup.apply_report(log_) + notes
+        order.error = "; ".join(log_.failed)[:2000]
+        db.commit()
+        audit(db, "agent", "order_applied", f"#{order_id}: {len(log_.done)} ok, {len(log_.failed)} Fehler")
+
+
+@router.post("/admin/orders/{order_id}/apply")
+def order_apply(order_id: int, request: Request, background: BackgroundTasks, csrf: str = Form(""),
+                owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    order = _order(db, order_id)
+    if automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    if order.status != "review" or not order.plan_json or order.applied_at is not None:
+        raise HTTPException(400, "Nur ein geprüfter, noch nicht angewendeter Plan kann angewendet werden.")
+    audit(db, owner.email, "order_apply_requested", f"#{order.id}")
+    background.add_task(apply_order, order.id)
+    request.session["flash"] = "Plan wird im Shop angewendet. Seite in einer Minute neu laden."
     return _back(order_id)
 
 

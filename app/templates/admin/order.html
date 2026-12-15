@@ -52,6 +52,26 @@
 </section>
 {% endif %}
 
+{% if plan %}
+<section class="card {{ 'stopped' if stopped else '' }}">
+  <h2>Shop-Plan {% if order.applied_at %}<span class="status delivered">angewendet {{ order.applied_at.strftime("%d.%m.%Y %H:%M") }}</span>{% endif %}</h2>
+  <p>Shop: <a href="{{ inputs.shop_url }}" target="_blank" rel="noopener">{{ inputs.shop_url }}</a> · Token {{ "gespeichert (verschlüsselt)" if order.secret_enc else "gelöscht" }}</p>
+  <p class="muted">{{ plan.settings|length }} Einstellungen · {{ plan.categories|length }} Kategorien · {{ plan.products|length }} Produkte (deaktiviert) · {{ plan.homepage_blocks|length }} Startseiten-Blöcke · {{ plan.blog_posts|length }} Blog-Entwürfe</p>
+  {% if order.error %}<p class="error">{{ order.error }}</p>{% endif %}
+  {% if order.status == "review" and not order.applied_at %}
+  <form method="post" action="/admin/orders/{{ order.id }}/plan">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Plan prüfen und bearbeiten (JSON, wird vor dem Speichern geprüft) <textarea name="plan_json" rows="28" class="code">{{ plan|tojson(indent=2) }}</textarea></label>
+    <button>Plan speichern</button>
+  </form>
+  {% if stopped %}<p><strong>Stopp-Schalter aktiv</strong>, nichts wird angewendet.</p>{% else %}
+  <form method="post" action="/admin/orders/{{ order.id }}/apply"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft → Plan im Shop anwenden</button></form>
+  <p class="muted">Läuft genau einmal. Danach Bericht prüfen und liefern; bei der Lieferung wird der Token gelöscht.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
 {% if order.result_md %}
 <section class="card">
   <h2>Ergebnis {% if order.status == "review" %}prüfen{% endif %}</h2>
@@ -76,7 +96,8 @@
     <label>Ihre Prüfzeit in Minuten (erscheint im Transparenzbericht) <input name="review_minutes" type="number" min="0" max="1440" value="{{ order.review_minutes }}"></label>
     <button>Speichern</button>
   </form>
-  <form method="post" action="/admin/orders/{{ order.id }}/deliver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft → an Kunden liefern</button></form>
+  {% if plan and not order.applied_at %}<p class="muted">Liefern ist erst nach dem Anwenden des Plans möglich.</p>{% else %}
+  <form method="post" action="/admin/orders/{{ order.id }}/deliver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft → an Kunden liefern</button></form>{% endif %}
   {% endif %}
 </section>
 {% endif %}

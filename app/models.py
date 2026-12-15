@@ -121,4 +121,8 @@ class Order(Base):
     revision_note: Mapped[str] = mapped_column(Text, default="")  # client's change request after delivery
     revisions_used: Mapped[int] = mapped_column(Integer, default=0)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # SmartShop setup: client's API token (Fernet-encrypted, deleted on delivery), plan JSON, time it was applied
+    secret_enc: Mapped[str] = mapped_column(Text, default="")
+    plan_json: Mapped[str] = mapped_column(Text, default="")
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

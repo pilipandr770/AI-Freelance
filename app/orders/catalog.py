@@ -45,6 +45,7 @@ SERVICES = {
         "review_minutes": 60,
         "revisions": 1,
         "uploads": True,
+        "form": "public/_landing_fields.html",
         "fields": ["firma", "inhaber", "vertreten", "anschrift", "kontakt_telefon", "kontakt_email", "ustid",
                    "registergericht", "registernummer", "branche", "leistungen", "zielgruppe", "oeffnungszeiten",
                    "stil", "farben", "texte", "bestehende_website", "hinweise"],
@@ -52,5 +53,27 @@ SERVICES = {
         "extra_consents": {"rechte": "Ich habe die Rechte an den hochgeladenen Bildern und Texten.",
                            "rechtstexte": "Mir ist klar, dass ich Impressum und Datenschutzerklärung vor der "
                                           "Veröffentlichung selbst prüfen muss (keine Rechtsberatung)."},
+    },
+    "shop-einrichtung": {
+        "title": "SmartShop einrichten",
+        "short": "Sie haben einen Shop auf SmartShop eröffnet, aber er ist noch leer? Felix richtet ihn ein: Texte, "
+                 "Gestaltung, Kategorien, Produkte mit Beschreibungen, Startseite und bis zu 3 Blog-Entwürfe.",
+        "deliverable": "Ein Mensch prüft Felix' Plan, bevor etwas in Ihrem Shop geändert wird. Produkte werden deaktiviert "
+                       "angelegt, Blogartikel als Entwurf: Sie schalten selbst frei. Bis zu 12 Kategorien und 30 Produkte. "
+                       "Lieferung in der Regel innerhalb von 3 Werktagen nach Zahlung.",
+        "skill": "eigene Anleitung (SmartShop API v1)",
+        "est_input_tokens": 40_000,
+        "est_output_tokens": 14_000,
+        "est_web_searches": 0,
+        "server_eur": 0.50,
+        "review_minutes": 45,
+        "uploads": True,
+        "form": "public/_shop_fields.html",
+        "secret_field": "api_token",
+        "fields": ["shop_url", "api_token", "firma", "branche", "sortiment", "zielgruppe", "stil", "texte", "hinweise"],
+        "required": ["shop_url", "api_token", "firma", "branche", "sortiment"],
+        "extra_consents": {"zugriff": "Ich erlaube Felix, meinen Shop über den API-Token einzurichten, nachdem ein Mensch "
+                                      "den Plan geprüft hat. Ich widerrufe den Token nach der Lieferung.",
+                           "rechte": "Ich habe die Rechte an den hochgeladenen Bildern und Texten."},
     },
 }

@@ -1,0 +1,16 @@
+<fieldset>
+  <legend>Ihr SmartShop</legend>
+  <label>Adresse Ihres Shops * <input name="shop_url" required maxlength="200" placeholder="https://mein-laden.{{ s.smartshop_domain }}" value="{{ form.shop_url or '' }}"></label>
+  <label>API-Token * <input name="api_token" type="password" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="ssk_…"></label>
+  <p class="muted">So erhalten Sie den Token: im Shop-Admin unter „API-Token“ einen neuen Token mit allen drei Rechten und 30 Tagen Laufzeit erstellen. Felix speichert ihn verschlüsselt, nutzt ihn nur für diesen Auftrag und löscht ihn bei der Lieferung. Bitte widerrufen Sie ihn danach auch selbst.</p>
+</fieldset>
+<fieldset>
+  <legend>Inhalt und Gestaltung</legend>
+  <label>Firmenname * <input name="firma" required maxlength="200" value="{{ form.firma or '' }}"></label>
+  <label>Branche * <input name="branche" required maxlength="200" placeholder="z. B. Unverpackt-Laden, Kunsthandwerk, Kaffeerösterei" value="{{ form.branche or '' }}"></label>
+  <label>Ihr Sortiment mit Preisen * <textarea name="sortiment" rows="6" required maxlength="8000" placeholder="Eine Zeile pro Produkt: Name, Preis, kurze Beschreibung, Kategorie">{{ form.sortiment or '' }}</textarea></label>
+  <label>Wen wollen Sie erreichen? (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>
+  <label>Stil und Farben (optional) <textarea name="stil" rows="2" maxlength="1000">{{ form.stil or '' }}</textarea></label>
+  <label>Eigene Texte, z. B. „Über uns“, Versand, Öffnungszeiten (optional) <textarea name="texte" rows="5" maxlength="8000">{{ form.texte or '' }}</textarea></label>
+  <label>Logo und bis zu 4 Fotos (JPG, PNG oder WebP, je max. 8 MB; optional) <input type="file" name="bilder" accept="image/jpeg,image/png,image/webp" multiple></label>
+</fieldset>

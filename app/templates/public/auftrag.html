@@ -22,11 +22,11 @@
     <input type="hidden" name="service" value="{{ service }}">
     <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
     {% if "url" in svc.fields %}<label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>{% endif %}
-    {% if svc.uploads %}{% include "public/_landing_fields.html" %}{% endif %}
+    {% if svc.form %}{% include svc.form %}{% endif %}
     {% if "region" in svc.fields %}<label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>{% endif %}
     {% if "zielgruppe" in svc.fields %}<label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>{% endif %}
     {% if "wettbewerber" in svc.fields %}<label>Bis zu 2 Wettbewerber-Websites (optional, eine pro Zeile) <textarea name="wettbewerber" rows="2" maxlength="600">{{ form.wettbewerber or '' }}</textarea></label>{% endif %}
-    <label>Weitere Hinweise (optional) <textarea name="hinweise" rows="3" maxlength="2000">{{ form.hinweise or '' }}</textarea></label>
+    {% if "hinweise" in svc.fields %}<label>Weitere Hinweise (optional) <textarea name="hinweise" rows="3" maxlength="2000">{{ form.hinweise or '' }}</textarea></label>{% endif %}
     <label>Ihr Name <input name="name" required maxlength="255" value="{{ form.name or '' }}"></label>
     <label>E-Mail <input name="email" type="email" required maxlength="255" value="{{ form.email or '' }}"></label>
     <label>Firma (optional) <input name="company" maxlength="255" value="{{ form.company or '' }}"></label>
