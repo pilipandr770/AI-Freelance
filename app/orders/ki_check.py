@@ -9,7 +9,7 @@ import anthropic
 
 from ..config import Settings
 from . import sitecheck
-from .pricing import api_cost_usd
+from .claude_run import write_report
 
 SKILL = (Path(__file__).parent.parent / "skills" / "seo-audit" / "SKILL.md").read_text(encoding="utf-8")
 
@@ -63,38 +63,7 @@ def run(inputs: dict, settings: Settings, client: anthropic.Anthropic | None = N
         except Exception as exc:  # a broken competitor site must not stop the order
             competitors.append({"requested_url": url, "fehler": str(exc)[:200]})
 
-    client = client or anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    messages = [{"role": "user", "content": build_prompt(inputs, facts, competitors)}]
-    totals = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "web_searches": 0}
-    models: list[str] = []
-    for _ in range(4):  # server-side web search may pause a long turn; continue it
-        with client.beta.messages.stream(
-            model=settings.claude_model, max_tokens=32000, system=SYSTEM, messages=messages,
-            thinking={"type": "adaptive"}, output_config={"effort": "high"},
-            tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": 5}],
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-        ) as stream:
-            msg = stream.get_final_message()
-        u = msg.usage
-        totals["input_tokens"] += u.input_tokens or 0
-        totals["output_tokens"] += u.output_tokens or 0
-        totals["cache_read_tokens"] += u.cache_read_input_tokens or 0
-        totals["cache_write_tokens"] += u.cache_creation_input_tokens or 0
-        if u.server_tool_use:
-            totals["web_searches"] += getattr(u.server_tool_use, "web_search_requests", 0) or 0
-        if msg.model not in models:
-            models.append(msg.model)
-        if msg.stop_reason == "pause_turn":
-            messages.append({"role": "assistant", "content": msg.content})
-            continue
-        break
-    if msg.stop_reason == "refusal":
-        raise RuntimeError("Das Modell hat den Auftrag abgelehnt (refusal). Bitte manuell prüfen.")
-    report = "".join(b.text for b in msg.content if b.type == "text").strip()
-    if not report:
-        raise RuntimeError(f"Leere Antwort (stop_reason={msg.stop_reason}).")
-    usd = api_cost_usd(models[-1], totals["input_tokens"], totals["output_tokens"], totals["web_searches"],
-                       totals["cache_read_tokens"], totals["cache_write_tokens"])
-    usage = {"models": models, "skill": "seo-audit (Anthropic)", **totals, "api_cost_usd": round(usd, 4),
-             "api_cost_eur": round(usd * settings.usd_eur, 4), "checked_url": facts["final_url"]}
+    report, usage = write_report(SYSTEM, build_prompt(inputs, facts, competitors), settings, client=client,
+                                 web_searches=5, skill="seo-audit (Anthropic)")
+    usage["checked_url"] = facts["final_url"]
     return report, usage

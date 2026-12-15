@@ -174,3 +174,4 @@ fieldset { border:1px solid var(--line); border-radius:12px; margin:1rem 0; padd
 .report table { margin:1rem 0; font-size:.95rem; }
 .preview-report { max-height:600px; overflow:auto; border:2px dashed var(--line); border-radius:12px; padding:0 1rem; }
 .status.new, .status.quoted { background:#fff4c2; } .status.paid, .status.running, .status.review { background:#dfe6ff; } .status.delivered { background:#d4f5e8; }
+.service { border-top:1px solid var(--line); padding-top:.4rem; }

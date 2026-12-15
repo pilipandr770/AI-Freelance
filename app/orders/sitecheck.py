@@ -64,10 +64,14 @@ class Fetcher:
     def get(self, url: str) -> dict:
         """GET with manual, re-validated redirects. Returns status, final url, headers, text, seconds."""
         start = time.monotonic()
+        chain: list[str] = []
+        cookies: list[str] = []
         for _ in range(MAX_REDIRECTS + 1):
             url = normalize_url(url)
             self.resolve(urlparse(url).hostname)
+            chain.append(url)
             with self.client.stream("GET", url, follow_redirects=False) as r:
+                cookies += r.headers.get_list("set-cookie")
                 if r.is_redirect and r.headers.get("location"):
                     url = urljoin(url, r.headers["location"])
                     continue
@@ -77,8 +81,8 @@ class Fetcher:
                     if len(body) > MAX_BYTES:
                         break
                 text = body[:MAX_BYTES].decode(r.encoding or "utf-8", errors="replace")
-                return {"status": r.status_code, "url": url, "headers": dict(r.headers), "text": text,
-                        "seconds": round(time.monotonic() - start, 2)}
+                return {"status": r.status_code, "url": url, "headers": {k.lower(): v for k, v in r.headers.items()},
+                        "text": text, "seconds": round(time.monotonic() - start, 2), "chain": chain, "cookies": cookies}
         raise UnsafeURL("Zu viele Weiterleitungen.")
 
 

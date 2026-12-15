@@ -40,8 +40,9 @@ def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
     if runners is None:
-        from . import ki_check
-        runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings)}
+        from . import ki_check, seccheck
+        runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
+                   "sicherheits-check": lambda inputs: seccheck.run(inputs, settings)}
     return runners
 
 
@@ -64,9 +65,10 @@ def _orders_open(request: Request) -> bool:
 # ---------------------------------------------------------------- public
 
 @router.get("/auftrag", response_class=HTMLResponse)
-def order_form(request: Request, service: str = "ki-sichtbarkeit"):
-    if service not in SERVICES:
-        service = "ki-sichtbarkeit"
+def order_form(request: Request, service: str = ""):
+    if service not in SERVICES:  # overview of all services with their prices
+        quotes = {k: pricing.quote(v, settings) for k, v in SERVICES.items()}
+        return render(request, "public/leistungen.html", open=_orders_open(request), quotes=quotes)
     quote = pricing.quote(SERVICES[service], settings)
     return render(request, "public/auftrag.html", open=_orders_open(request), service=service,
                   svc=SERVICES[service], quote=quote, error="", form={})
@@ -93,7 +95,8 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
 
     if not f["name"] or "@" not in f["email"] or len(f["email"]) > 255:
         return again("Bitte Name und eine gültige E-Mail-Adresse angeben.")
-    missing = [c for c in CONSENTS if form.get(f"consent_{c}") != "1"]
+    required = list(CONSENTS) + list(svc.get("extra_consents", {}))
+    missing = [c for c in required if form.get(f"consent_{c}") != "1"]
     if missing:
         return again("Bitte alle Pflicht-Häkchen setzen.")
     try:
@@ -106,13 +109,14 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         raise HTTPException(429, "Gerade sind sehr viele Anfragen eingegangen. Bitte später erneut versuchen.")
 
     q = pricing.quote(svc, settings)
-    consents = list(CONSENTS) + (["case_study"] if form.get("consent_case_study") == "1" else [])
+    consents = required + (["case_study"] if form.get("consent_case_study") == "1" else [])
+    inputs = {"url": url, "wettbewerber": competitors, "region": f["region"][:200],
+              "zielgruppe": f["zielgruppe"][:500], "hinweise": f["hinweise"][:2000]}
+    inputs = {k: v for k, v in inputs.items() if k in svc["fields"]}
     order = Order(
         token=secrets.token_urlsafe(24), service=service, customer_name=f["name"][:255],
         customer_email=f["email"].lower(), company=f["company"][:255],
-        inputs_json=json.dumps({"url": url, "wettbewerber": competitors, "region": f["region"][:200],
-                                "zielgruppe": f["zielgruppe"][:500], "hinweise": f["hinweise"][:2000]},
-                               ensure_ascii=False),
+        inputs_json=json.dumps(inputs, ensure_ascii=False),
         consents=",".join(consents), est_api_cents=int(round(q.api_eur * 100)), net_cents=q.net_cents,
         vat_cents=q.vat_cents, gross_cents=q.gross_cents, price_breakdown=json.dumps(q.as_dict()),
     )

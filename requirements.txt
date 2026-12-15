@@ -12,3 +12,4 @@ httpx==0.29.0
 qrcode==8.2
 anthropic==2.21.0
 markdown-it-py==4.3.0
+dnspython==2.9.2

@@ -89,3 +89,13 @@ Erste Leistung: **„Sieht mich die KI?“** (SEO- und KI-Sichtbarkeits-Check ei
 
 Der Stopp-Schalter verhindert auch das Starten von Aufträgen. Erstattungen gibt es nur manuell im Stripe-Dashboard;
 der Stripe-Schlüssel der App darf nur Checkout-Sessions anlegen. Einstellungen: Abschnitt „Client orders“ in `.env.example`.
+
+### Zweite Leistung: Sicherheits-Check von außen (passiv)
+
+`app/orders/seccheck.py` prüft nur, was ein Browser sieht: TLS-Zertifikat und -Version, Umleitung http→https,
+Sicherheits-Header (HSTS, CSP, Clickjacking, nosniff, Referrer-, Permissions-Policy), Versionsangaben in Headern und
+Quelltext, Cookie-Flags, gemischte Inhalte, unverschlüsselte Formulare, fremde Skripte ohne SRI, security.txt und
+die DNS-Einträge SPF, DMARC, CAA. Keine Portscans, keine Suche nach versteckten Pfaden, keine Angriffe.
+Note (A–F) und Status berechnet der Code; Claude erklärt nur. Der Kunde muss bestätigen, dass er Inhaber oder
+berechtigt ist. Für diese Leistung gibt es keinen offiziellen Skill; die Prüfliste orientiert sich am OWASP Secure
+Headers Project.

@@ -7,6 +7,7 @@
     <p>Felix nimmt noch keine Aufträge an. Das Projekt ist im Aufbau. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
     <p><a class="button" href="/#mitmachen">Zurück</a></p>
   {% else %}
+  <p><a href="/auftrag">← Alle Leistungen</a></p>
   <h2>{{ svc.title }}</h2>
   <p>{{ svc.short }}</p>
   <p>{{ svc.deliverable }}</p>
@@ -21,16 +22,17 @@
     <input type="hidden" name="service" value="{{ service }}">
     <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
     <label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>
-    <label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>
-    <label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>
-    <label>Bis zu 2 Wettbewerber-Websites (optional, eine pro Zeile) <textarea name="wettbewerber" rows="2" maxlength="600">{{ form.wettbewerber or '' }}</textarea></label>
+    {% if "region" in svc.fields %}<label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>{% endif %}
+    {% if "zielgruppe" in svc.fields %}<label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>{% endif %}
+    {% if "wettbewerber" in svc.fields %}<label>Bis zu 2 Wettbewerber-Websites (optional, eine pro Zeile) <textarea name="wettbewerber" rows="2" maxlength="600">{{ form.wettbewerber or '' }}</textarea></label>{% endif %}
     <label>Weitere Hinweise (optional) <textarea name="hinweise" rows="3" maxlength="2000">{{ form.hinweise or '' }}</textarea></label>
     <label>Ihr Name <input name="name" required maxlength="255" value="{{ form.name or '' }}"></label>
     <label>E-Mail <input name="email" type="email" required maxlength="255" value="{{ form.email or '' }}"></label>
     <label>Firma (optional) <input name="company" maxlength="255" value="{{ form.company or '' }}"></label>
     <fieldset>
       <legend>Bestätigungen</legend>
-      <label class="check"><input type="checkbox" name="consent_unternehmer" value="1" required> Ich bestelle als Unternehmer (§ 14 BGB).</label>
+      {% for key, text in (svc.extra_consents or {}).items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1" required> {{ text }}</label>
+      {% endfor %}<label class="check"><input type="checkbox" name="consent_unternehmer" value="1" required> Ich bestelle als Unternehmer (§ 14 BGB).</label>
       <label class="check"><input type="checkbox" name="consent_agb" value="1" required> Ich akzeptiere die <a href="/agb" target="_blank">Auftragsbedingungen</a>.</label>
       <label class="check"><input type="checkbox" name="consent_datenschutz" value="1" required> Ich habe die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> gelesen.</label>
       <label class="check"><input type="checkbox" name="consent_ki" value="1" required> Mir ist klar, dass das Ergebnis von einer KI erstellt und von einem Menschen geprüft wird.</label>

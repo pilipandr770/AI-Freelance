@@ -44,7 +44,7 @@ def stub_runner():
     del app.state.order_runners
 
 
-def csrf(client, path="/auftrag"):
+def csrf(client, path="/auftrag?service=ki-sichtbarkeit"):
     return re.search(r'name="csrf" value="([^"]+)"', client.get(path).text).group(1)
 
 
