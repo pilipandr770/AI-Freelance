@@ -29,6 +29,19 @@ class Settings:
     frieda_goal_eur: int = field(default_factory=lambda: int(_env("FRIEDA_GOAL_EUR", "1000") or 1000))
     frieda_saved_eur: int = field(default_factory=lambda: int(_env("FRIEDA_SAVED_EUR", "0") or 0))
 
+    # Public profile links shown in the "Mitmachen" section (only those that are set)
+    instagram_url: str = field(default_factory=lambda: _env("INSTAGRAM_URL"))
+    threads_url: str = field(default_factory=lambda: _env("THREADS_URL"))
+    x_url: str = field(default_factory=lambda: _env("X_URL"))
+    facebook_url: str = field(default_factory=lambda: _env("FACEBOOK_URL"))
+    linkedin_url: str = field(default_factory=lambda: _env("LINKEDIN_URL"))
+
+    @property
+    def social_links(self) -> list[tuple[str, str]]:
+        pairs = [("Instagram", self.instagram_url), ("Threads", self.threads_url), ("X", self.x_url),
+                 ("Facebook", self.facebook_url), ("LinkedIn", self.linkedin_url)]
+        return [(n, u) for n, u in pairs if u.startswith("https://")]
+
     # Meta (Facebook Pages + Instagram via Facebook Login)
     meta_app_id: str = field(default_factory=lambda: _env("META_APP_ID"))
     meta_app_secret: str = field(default_factory=lambda: _env("META_APP_SECRET"))
