@@ -79,3 +79,12 @@ def test_threads_callbacks_accept_threads_secret(client):
     assert r.status_code == 200
     status = client.get(f"/datenloeschung?code={r.json()['confirmation_code']}").text
     assert "abgeschlossen" in status
+
+
+def test_access_log_hides_query_string():
+    import logging
+    from app.main import _StripQuery
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("1.2.3.4:1", "GET", "/admin/oauth/x/callback?code=secret&state=s", "1.1", 303), None)
+    _StripQuery().filter(rec)
+    assert "secret" not in rec.getMessage() and "/admin/oauth/x/callback" in rec.getMessage()

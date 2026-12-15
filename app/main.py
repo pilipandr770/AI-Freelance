@@ -1,3 +1,4 @@
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,6 +24,19 @@ BASE_DIR = Path(__file__).parent
 MAX_FAILED_LOGINS = 5
 LOCK_MINUTES = 15
 PLATFORM_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads", "x": "X", "linkedin": "LinkedIn"}
+
+
+class _StripQuery(logging.Filter):
+    """Drop query strings from access logs so OAuth codes and states never land in logs."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and "?" in args[2]:
+            record.args = args[:2] + (args[2].split("?", 1)[0] + "?…",) + args[3:]
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_StripQuery())
 
 
 def provider_for(key: str):
