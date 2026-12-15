@@ -13,6 +13,7 @@ os.environ.update({
     "META_APP_ID": "123", "META_APP_SECRET": "metasecret",
     "THREADS_APP_ID": "456", "THREADS_APP_SECRET": "threadssecret",
     "X_CLIENT_ID": "xid", "X_CLIENT_SECRET": "xsecret",
+    "LINKEDIN_CLIENT_ID": "lid", "LINKEDIN_CLIENT_SECRET": "lsecret",
     "AGENT_API_TOKEN": "agent-token",
 })
 

@@ -62,6 +62,11 @@ class Settings:
     x_client_id: str = field(default_factory=lambda: _env("X_CLIENT_ID"))
     x_client_secret: str = field(default_factory=lambda: _env("X_CLIENT_SECRET"))
 
+    # LinkedIn (Community Management API, posting as a company page)
+    linkedin_client_id: str = field(default_factory=lambda: _env("LINKEDIN_CLIENT_ID"))
+    linkedin_client_secret: str = field(default_factory=lambda: _env("LINKEDIN_CLIENT_SECRET"))
+    linkedin_api_version: str = field(default_factory=lambda: _env("LINKEDIN_API_VERSION", "202611"))
+
     # Bearer token the agent uses to propose drafts (it can never publish)
     agent_api_token: str = field(default_factory=lambda: _env("AGENT_API_TOKEN"))
 

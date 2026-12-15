@@ -22,7 +22,7 @@ from .services import audit, automation_stopped, set_automation_stopped
 BASE_DIR = Path(__file__).parent
 MAX_FAILED_LOGINS = 5
 LOCK_MINUTES = 15
-PLATFORM_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads", "x": "X"}
+PLATFORM_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads", "x": "X", "linkedin": "LinkedIn"}
 
 
 def provider_for(key: str):

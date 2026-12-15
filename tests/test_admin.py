@@ -210,3 +210,37 @@ def test_meta_falls_back_to_granted_pages(logged_in):
     assert r.headers["location"] == "/admin"
     page = logged_in.get("/admin").text
     assert "Felix KI" in page and "@felix.ki.agent" in page
+
+
+def test_linkedin_connect_and_publish(logged_in):
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        if req.url.path == "/oauth/v2/accessToken":
+            return httpx.Response(200, json={"access_token": "la", "expires_in": 5184000,
+                                             "scope": "w_organization_social,r_organization_admin"})
+        if req.url.path == "/rest/organizationAcls":
+            return httpx.Response(200, json={"elements": [{"organization": "urn:li:organization:42",
+                                                           "role": "ADMINISTRATOR", "state": "APPROVED"}]})
+        if req.url.path == "/rest/organizations/42":
+            return httpx.Response(200, json={"id": 42, "localizedName": "Felix KI"})
+        if req.url.path == "/rest/posts":
+            body = json.loads(req.content)
+            assert body["author"] == "urn:li:organization:42" and body["commentary"] == "Hallo LinkedIn"
+            assert req.headers["LinkedIn-Version"] and req.headers["X-Restli-Protocol-Version"] == "2.0.0"
+            return httpx.Response(201, headers={"x-restli-id": "urn:li:share:7"})
+        return httpx.Response(404)
+
+    _mock(handler)
+    r = logged_in.get("/admin/connect/linkedin")
+    q = parse_qs(urlparse(r.headers["location"]).query)
+    assert "w_organization_social" in q["scope"][0]
+    logged_in.get(f"/admin/oauth/linkedin/callback?code=c&state={q['state'][0]}")
+    assert "Felix KI" in logged_in.get("/admin").text
+
+    c = logged_in
+    c.post("/admin/drafts", data={"text": "Hallo LinkedIn", "targets": ["1"], "csrf": c.csrf})
+    c.post("/admin/drafts/1/approve", data={"csrf": c.csrf})
+    c.post("/admin/drafts/1/publish", data={"csrf": c.csrf})
+    assert "urn:li:share:7" in c.get("/admin/drafts/1").text
