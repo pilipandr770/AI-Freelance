@@ -69,3 +69,13 @@ def test_meta_callback_rejects_bad_signature(client):
     assert r.status_code == 400
     r = client.post("/meta/deauthorize", data={"signed_request": "garbage"})
     assert r.status_code == 400
+
+
+def test_threads_callbacks_accept_threads_secret(client):
+    payload = {"algorithm": "HMAC-SHA256", "user_id": "777"}
+    r = client.post("/meta/deauthorize", data={"signed_request": _signed(payload, "threadssecret")})
+    assert r.status_code == 200
+    r = client.post("/meta/data-deletion", data={"signed_request": _signed(payload, "threadssecret")})
+    assert r.status_code == 200
+    status = client.get(f"/datenloeschung?code={r.json()['confirmation_code']}").text
+    assert "abgeschlossen" in status

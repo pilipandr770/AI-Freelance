@@ -142,27 +142,41 @@ def _delete_platform_user(db: Session, platforms: tuple[str, ...], user_id: str)
     return len(rows)
 
 
+def _verify_meta_request(signed_request: str) -> tuple[dict, str]:
+    """Meta signs Facebook/Instagram callbacks with the app secret and Threads
+    callbacks with the separate Threads app secret. Try both."""
+    for source, secret in (("meta", settings.meta_app_secret), ("threads", settings.threads_app_secret)):
+        if secret:
+            data = parse_signed_request(signed_request, secret)
+            if data:
+                return data, source
+    raise HTTPException(400, "invalid signed_request")
+
+
+_CALLBACK_PLATFORMS = {
+    "meta": {"deauthorize": ("facebook", "instagram"), "deletion": ("facebook", "instagram", "threads")},
+    "threads": {"deauthorize": ("threads",), "deletion": ("threads",)},
+}
+
+
 @app.post("/meta/deauthorize")
 def meta_deauthorize(signed_request: str = Form(...), db: Session = Depends(get_db)):
-    data = parse_signed_request(signed_request, settings.meta_app_secret) if settings.meta_app_secret else None
-    if not data:
-        raise HTTPException(400, "invalid signed_request")
-    n = _delete_platform_user(db, ("facebook", "instagram"), str(data.get("user_id", "")))
-    audit(db, "meta", "deauthorize", f"removed {n} connections")
+    data, source = _verify_meta_request(signed_request)
+    platforms = _CALLBACK_PLATFORMS[source]["deauthorize"]
+    n = _delete_platform_user(db, platforms, str(data.get("user_id", "")))
+    audit(db, source, "deauthorize", f"removed {n} connections")
     return {"ok": True}
 
 
 @app.post("/meta/data-deletion")
 def meta_data_deletion(signed_request: str = Form(...), db: Session = Depends(get_db)):
-    data = parse_signed_request(signed_request, settings.meta_app_secret) if settings.meta_app_secret else None
-    if not data:
-        raise HTTPException(400, "invalid signed_request")
+    data, source = _verify_meta_request(signed_request)
     user_id = str(data.get("user_id", ""))
-    n = _delete_platform_user(db, ("facebook", "instagram", "threads"), user_id)
-    code = security.confirmation_code("meta", user_id)
-    db.add(DeletionRequest(confirmation_code=code, platform="meta", external_user_id=user_id))
+    n = _delete_platform_user(db, _CALLBACK_PLATFORMS[source]["deletion"], user_id)
+    code = security.confirmation_code(source, user_id)
+    db.add(DeletionRequest(confirmation_code=code, platform=source, external_user_id=user_id))
     db.commit()
-    audit(db, "meta", "data_deletion", f"removed {n} connections, code {code}")
+    audit(db, source, "data_deletion", f"removed {n} connections, code {code}")
     return JSONResponse({"url": f"{settings.base_url}/datenloeschung?code={code}", "confirmation_code": code})
 
 
