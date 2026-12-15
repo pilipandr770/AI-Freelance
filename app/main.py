@@ -451,6 +451,25 @@ def reject(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner =
     return RedirectResponse("/admin", status_code=303)
 
 
+def _fresh_token(db: Session, conn: Connection, provider) -> str:
+    """Return a usable access token, refreshing it first when it expires within 5 minutes (X: 2-hour tokens)."""
+    token = security.decrypt(conn.access_token_enc)
+    exp = conn.expires_at
+    if exp is not None and exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if not (conn.refresh_token_enc and hasattr(provider, "refresh") and exp
+            and exp - datetime.now(timezone.utc) < timedelta(minutes=5)):
+        return token
+    tok = provider.refresh(security.decrypt(conn.refresh_token_enc))
+    conn.access_token_enc = security.encrypt(tok["access_token"])
+    if tok.get("refresh_token"):
+        conn.refresh_token_enc = security.encrypt(tok["refresh_token"])
+    if tok.get("expires_in"):
+        conn.expires_at = datetime.now(timezone.utc) + timedelta(seconds=int(tok["expires_in"]))
+    db.flush()
+    return tok["access_token"]
+
+
 @app.post("/admin/drafts/{draft_id}/publish")
 def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
             db: Session = Depends(get_db)):
@@ -473,8 +492,8 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
         provider_key = {"facebook": "meta", "instagram": "meta"}.get(conn.platform, conn.platform)
         provider = provider_for(provider_key)
         try:
-            post_id = provider.publish(conn.platform, conn.external_id, security.decrypt(conn.access_token_enc),
-                                       text, draft.image_url)
+            token = _fresh_token(db, conn, provider)
+            post_id = provider.publish(conn.platform, conn.external_id, token, text, draft.image_url)
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
                                external_post_id=str(post_id)))
             audit(db, owner.email, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")

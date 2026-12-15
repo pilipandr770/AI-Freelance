@@ -244,3 +244,38 @@ def test_linkedin_connect_and_publish(logged_in):
     c.post("/admin/drafts/1/approve", data={"csrf": c.csrf})
     c.post("/admin/drafts/1/publish", data={"csrf": c.csrf})
     assert "urn:li:share:7" in c.get("/admin/drafts/1").text
+
+
+def test_x_token_refreshed_before_publish(logged_in):
+    from datetime import datetime, timedelta, timezone
+    from app.db import SessionLocal
+    from app.models import Connection
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        if req.url.path == "/2/oauth2/token":
+            body = req.content.decode()
+            if "refresh_token" in body and "grant_type=refresh_token" in body:
+                return httpx.Response(200, json={"access_token": "new-at", "refresh_token": "new-rt", "expires_in": 7200})
+            return httpx.Response(200, json={"access_token": "xa", "refresh_token": "xr", "expires_in": 7200})
+        if req.url.path == "/2/users/me":
+            return httpx.Response(200, json={"data": {"id": "99", "username": "felix_ki"}})
+        if req.url.path == "/2/tweets":
+            assert req.headers["Authorization"] == "Bearer new-at"
+            return httpx.Response(201, json={"data": {"id": "t2"}})
+        return httpx.Response(404)
+
+    _mock(handler)
+    r = logged_in.get("/admin/connect/x")
+    q = parse_qs(urlparse(r.headers["location"]).query)
+    logged_in.get(f"/admin/oauth/x/callback?code=c&state={q['state'][0]}")
+    with SessionLocal() as db:
+        conn = db.query(Connection).one()
+        conn.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+    c = logged_in
+    c.post("/admin/drafts", data={"text": "Nach Refresh", "targets": ["1"], "csrf": c.csrf})
+    c.post("/admin/drafts/1/approve", data={"csrf": c.csrf})
+    c.post("/admin/drafts/1/publish", data={"csrf": c.csrf})
+    assert "t2" in c.get("/admin/drafts/1").text
