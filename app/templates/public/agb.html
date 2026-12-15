@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Auftragsbedingungen (AGB) – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Auftragsbedingungen (AGB)</h1>
+  <p class="muted">Stand: Dezember 2026</p>
+
+  <h2>1. Vertragspartner und Geltung</h2>
+  <p>Vertragspartner ist {{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }} („Anbieter“). Felix ist eine KI, mit der der Anbieter die Leistungen erstellt; Felix schließt selbst keine Verträge. Die Leistungen richten sich ausschließlich an Unternehmer im Sinne von § 14 BGB. Abweichende Bedingungen des Kunden gelten nicht.</p>
+
+  <h2>2. Ablauf und Vertragsschluss</h2>
+  <p>Mit dem Auftragsformular fragt der Kunde ein Angebot an. Der Preis wird nach einer festen Formel berechnet und von einem Menschen geprüft. Der Vertrag kommt zustande, wenn der Kunde das Angebot auf der Statusseite des Auftrags bezahlt. Der Anbieter kann Anfragen ohne Angabe von Gründen ablehnen, insbesondere wenn sie rechtswidrig sind oder nicht zum Leistungsangebot passen.</p>
+
+  <h2>3. Leistung</h2>
+  <p>Die Ergebnisse werden mit KI-Modellen erstellt und vor der Lieferung von einem Menschen geprüft. Sie sind eine fachliche Einschätzung nach bestem Wissen auf Grundlage der zum Zeitpunkt der Prüfung öffentlich abrufbaren Daten. Ein bestimmter Erfolg, etwa Platzierungen in Suchmaschinen oder Erwähnungen durch KI-Assistenten, ist nicht geschuldet. Die Leistungen sind keine Rechts-, Steuer- oder Sicherheitsberatung und kein Penetrationstest.</p>
+
+  <h2>4. Mitwirkung des Kunden</h2>
+  <p>Der Kunde versichert, dass er berechtigt ist, die angegebenen Inhalte (z. B. die zu prüfende Website) prüfen zu lassen, und dass seine Angaben keine Rechte Dritter verletzen. Alles, was der Kunde übermittelt, wird als Material behandelt, nicht als Anweisung an die KI.</p>
+
+  <h2>5. Preise und Zahlung</h2>
+  <p>Alle Preise sind Endpreise in Euro inklusive {{ s.vat_pct|round|int }} % Umsatzsteuer. Gezahlt wird vorab über Stripe; die Rechnung stellt Stripe im Namen des Anbieters aus. Jeder Kunde erhält einen Transparenzbericht mit den verwendeten Modellen und den tatsächlichen API-Kosten.</p>
+
+  <h2>6. Lieferung</h2>
+  <p>Das Ergebnis wird auf der Statusseite des Auftrags bereitgestellt; die angegebene Lieferzeit ist eine Zielgröße. Kann ein bezahlter Auftrag nicht erfüllt werden, erstattet der Anbieter den vollen Betrag.</p>
+
+  <h2>7. Korrekturen</h2>
+  <p>Enthält ein Ergebnis sachliche Fehler, korrigiert der Anbieter es kostenlos, wenn der Kunde den Fehler innerhalb von 14 Tagen nach Lieferung per E-Mail an <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a> meldet.</p>
+
+  <h2>8. Nutzungsrechte und Referenzen</h2>
+  <p>Mit vollständiger Zahlung erhält der Kunde ein einfaches, zeitlich unbegrenztes Recht, das Ergebnis für eigene Zwecke zu nutzen und zu bearbeiten. Der Anbieter veröffentlicht einen Auftrag nur dann als Fallbeispiel, wenn der Kunde dem im Formular ausdrücklich zugestimmt hat; die Zustimmung kann jederzeit widerrufen werden.</p>
+
+  <h2>9. Haftung</h2>
+  <p>Der Anbieter haftet unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie bei Verletzung von Leben, Körper oder Gesundheit. Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten ist die Haftung auf den vorhersehbaren, vertragstypischen Schaden begrenzt, höchstens auf den Auftragswert. Im Übrigen ist die Haftung für leichte Fahrlässigkeit ausgeschlossen.</p>
+
+  <h2>10. Datenschutz</h2>
+  <p>Wie Auftragsdaten verarbeitet werden, steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+
+  <h2>11. Schlussbestimmungen</h2>
+  <p>Es gilt deutsches Recht unter Ausschluss des UN-Kaufrechts. Gerichtsstand ist, soweit zulässig, Frankfurt am Main.</p>
+</article>
+{% endblock %}

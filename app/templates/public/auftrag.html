@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Auftrag anfragen – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Auftrag anfragen</h1>
+  {% if not open %}
+    <p>Felix nimmt noch keine Aufträge an. Das Projekt ist im Aufbau. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
+    <p><a class="button" href="/#mitmachen">Zurück</a></p>
+  {% else %}
+  <h2>{{ svc.title }}</h2>
+  <p>{{ svc.short }}</p>
+  <p>{{ svc.deliverable }}</p>
+  <div class="price-box">
+    <p><strong>Richtpreis: {{ eur(quote.gross_cents) }}</strong> inkl. {{ s.vat_pct|round|int }} % USt. ({{ eur(quote.net_cents) }} netto)</p>
+    <p class="muted">So rechnet Felix: KI-Kosten × 1,5 ({{ eur((quote.api_eur*100)|round|int) }}) + Server ({{ eur((quote.server_eur*100)|round|int) }}) + Prüfung durch einen Menschen ({{ eur((quote.review_eur*100)|round|int) }}) + {{ s.margin_pct|round|int }} % Marge. Den endgültigen Preis sehen Sie vor der Zahlung.</p>
+  </div>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/auftrag">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="service" value="{{ service }}">
+    <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
+    <label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>
+    <label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>
+    <label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>
+    <label>Bis zu 2 Wettbewerber-Websites (optional, eine pro Zeile) <textarea name="wettbewerber" rows="2" maxlength="600">{{ form.wettbewerber or '' }}</textarea></label>
+    <label>Weitere Hinweise (optional) <textarea name="hinweise" rows="3" maxlength="2000">{{ form.hinweise or '' }}</textarea></label>
+    <label>Ihr Name <input name="name" required maxlength="255" value="{{ form.name or '' }}"></label>
+    <label>E-Mail <input name="email" type="email" required maxlength="255" value="{{ form.email or '' }}"></label>
+    <label>Firma (optional) <input name="company" maxlength="255" value="{{ form.company or '' }}"></label>
+    <fieldset>
+      <legend>Bestätigungen</legend>
+      <label class="check"><input type="checkbox" name="consent_unternehmer" value="1" required> Ich bestelle als Unternehmer (§ 14 BGB).</label>
+      <label class="check"><input type="checkbox" name="consent_agb" value="1" required> Ich akzeptiere die <a href="/agb" target="_blank">Auftragsbedingungen</a>.</label>
+      <label class="check"><input type="checkbox" name="consent_datenschutz" value="1" required> Ich habe die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> gelesen.</label>
+      <label class="check"><input type="checkbox" name="consent_ki" value="1" required> Mir ist klar, dass das Ergebnis von einer KI erstellt und von einem Menschen geprüft wird.</label>
+      <label class="check"><input type="checkbox" name="consent_case_study" value="1"> Optional: Felix darf den Auftrag anonymisiert als Fallbeispiel zeigen.</label>
+    </fieldset>
+    <button type="submit" class="button primary">Angebot anfragen (noch kostenlos)</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

@@ -85,3 +85,37 @@ class DeletionRequest(Base):
     external_user_id: Mapped[str] = mapped_column(String(128))
     status: Mapped[str] = mapped_column(String(32), default="completed")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Order(Base):
+    """A client order. Price is computed by code, approved by the owner, paid via Stripe;
+    the result is reviewed by the owner before the client sees it."""
+
+    __tablename__ = "orders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)  # secret link for the client
+    service: Mapped[str] = mapped_column(String(64))
+    # new|quoted|paid|running|review|delivered|rejected|failed
+    status: Mapped[str] = mapped_column(String(32), default="new")
+    customer_name: Mapped[str] = mapped_column(String(255))
+    customer_email: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(255), default="")
+    inputs_json: Mapped[str] = mapped_column(Text, default="{}")  # service-specific form fields
+    consents: Mapped[str] = mapped_column(String(255), default="")  # agb,datenschutz,ki,unternehmer,case_study
+    # prices in euro cents
+    est_api_cents: Mapped[int] = mapped_column(Integer, default=0)
+    net_cents: Mapped[int] = mapped_column(Integer, default=0)
+    vat_cents: Mapped[int] = mapped_column(Integer, default=0)
+    gross_cents: Mapped[int] = mapped_column(Integer, default=0)
+    price_breakdown: Mapped[str] = mapped_column(Text, default="{}")
+    quoted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    owner_note: Mapped[str] = mapped_column(Text, default="")  # shown to the client (e.g. reason for rejection)
+    stripe_session_id: Mapped[str] = mapped_column(String(255), default="")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payment_ref: Mapped[str] = mapped_column(String(255), default="")  # Stripe payment intent or "manuell"
+    result_md: Mapped[str] = mapped_column(Text, default="")  # draft by Felix, edited by the owner
+    usage_json: Mapped[str] = mapped_column(Text, default="{}")  # models, tokens, real API cost
+    error: Mapped[str] = mapped_column(Text, default="")
+    review_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

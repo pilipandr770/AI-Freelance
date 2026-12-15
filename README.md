@@ -72,3 +72,20 @@ aktuelle offizielle Dokumentation prüfen, die Regeln ändern sich.
 - LinkedIn (nur Unternehmensseite) und WhatsApp (nur Auftragsannahme/-status) folgen später.
 - Bilder für X (Media-Upload) folgen in Phase 2.
 - Schema wird beim Start mit `create_all` angelegt; für spätere Schemaänderungen Alembic einführen.
+
+## Phase 2: Kundenaufträge
+
+Erste Leistung: **„Sieht mich die KI?“** (SEO- und KI-Sichtbarkeits-Check einer Website).
+
+1. Kunde füllt `/auftrag` aus (nur Unternehmer, AGB, Datenschutz, KI-Hinweis). Der Preis wird per Formel berechnet
+   (`app/orders/pricing.py`: KI-Kosten × 1,5 + Server + Prüfzeit + Marge + USt.).
+2. Betreiber gibt den Preis in `/admin/orders` frei (oder ändert ihn / lehnt ab).
+3. Kunde bezahlt über Stripe Checkout (Rechnung von Stripe). Webhook `/stripe/webhook` markiert den Auftrag als bezahlt.
+   Ohne Stripe: „als bezahlt markieren“ (Überweisung oder eigener Test).
+4. Felix sammelt Fakten zur Website (`app/orders/sitecheck.py`: nur öffentliche Adressen, Größen- und Zeitlimits)
+   und schreibt mit Claude und dem offiziellen Anthropic-Skill `seo-audit` (`app/skills/`) einen Berichtsentwurf.
+5. Betreiber prüft und bearbeitet den Bericht, trägt die Prüfzeit ein und liefert. Der Kunde sieht Ergebnis und
+   Transparenzbericht (Modelle, Tokens, tatsächliche API-Kosten, Prüfzeit) auf seiner Statusseite.
+
+Der Stopp-Schalter verhindert auch das Starten von Aufträgen. Erstattungen gibt es nur manuell im Stripe-Dashboard;
+der Stripe-Schlüssel der App darf nur Checkout-Sessions anlegen. Einstellungen: Abschnitt „Client orders“ in `.env.example`.

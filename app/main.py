@@ -31,8 +31,11 @@ class _StripQuery(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and "?" in args[2]:
-            record.args = args[:2] + (args[2].split("?", 1)[0] + "?…",) + args[3:]
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            path = args[2].split("?", 1)[0] + ("?…" if "?" in args[2] else "")
+            if path.startswith("/auftrag/"):  # client status links are secrets
+                path = "/auftrag/…" + ("/" + path.rsplit("/", 1)[1] if path.count("/") > 2 else "")
+            record.args = args[:2] + (path,) + args[3:]
         return True
 
 
@@ -118,6 +121,7 @@ PUBLIC_PAGES = {
     "/datenschutz": "public/datenschutz.html",
     "/nutzungsbedingungen": "public/nutzungsbedingungen.html",
     "/kontakt": "public/kontakt.html",
+    "/agb": "public/agb.html",
 }
 
 
@@ -519,3 +523,6 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
     draft.status = "published" if ok_all else "failed"
     db.commit()
     return RedirectResponse(f"/admin/drafts/{draft_id}", status_code=303)
+
+# Client orders (phase 2): routes live in app/orders/routes.py
+from .orders import routes as _order_routes  # noqa: E402,F401

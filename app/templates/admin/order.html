@@ -1,0 +1,70 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Auftrag #{{ order.id }} – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h2>Auftrag #{{ order.id }} <span class="status {{ order.status }}">{{ order.status }}</span></h2>
+  <p>{{ svc.title }}</p>
+  <table>
+    <tr><th>Kunde</th><td>{{ order.customer_name }}{% if order.company %}, {{ order.company }}{% endif %} · <a href="mailto:{{ order.customer_email }}">{{ order.customer_email }}</a></td></tr>
+    <tr><th>Website</th><td>{{ inputs.url }}</td></tr>
+    {% if inputs.wettbewerber %}<tr><th>Wettbewerber</th><td>{{ inputs.wettbewerber|join(", ") }}</td></tr>{% endif %}
+    {% if inputs.region %}<tr><th>Region</th><td>{{ inputs.region }}</td></tr>{% endif %}
+    {% if inputs.zielgruppe %}<tr><th>Zielgruppe</th><td>{{ inputs.zielgruppe }}</td></tr>{% endif %}
+    {% if inputs.hinweise %}<tr><th>Hinweise</th><td class="preview">{{ inputs.hinweise }}</td></tr>{% endif %}
+    <tr><th>Zustimmungen</th><td>{{ order.consents }}</td></tr>
+    <tr><th>Kundenlink</th><td><a href="/auftrag/{{ order.token }}" target="_blank">Statusseite öffnen</a></td></tr>
+    {% if order.payment_ref %}<tr><th>Zahlung</th><td>{{ order.payment_ref }} · {{ order.paid_at.strftime("%d.%m.%Y %H:%M") if order.paid_at else "" }}</td></tr>{% endif %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>Preis</h2>
+  <p>Aktuell: <strong>{{ eur(order.gross_cents) }}</strong> brutto ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.)</p>
+  {% if breakdown %}<p class="muted">Formel: KI {{ "%.2f"|format(breakdown.api_eur) }} € + Server {{ "%.2f"|format(breakdown.server_eur) }} € + Prüfung {{ "%.2f"|format(breakdown.review_eur) }} € + Marge {{ "%.2f"|format(breakdown.margin_eur) }} €, aufgerundet.</p>{% endif %}
+  {% if order.status in ("new", "quoted") %}
+  <form method="post" action="/admin/orders/{{ order.id }}/quote">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nettopreis ändern (€, leer = Formelpreis behalten) <input name="net_eur" inputmode="decimal"></label>
+    <label>Notiz für den Kunden (optional) <textarea name="note" rows="2" maxlength="2000">{{ order.owner_note }}</textarea></label>
+    <button>{{ "Angebot aktualisieren" if order.status == "quoted" else "Preis freigeben → Angebot an Kunden" }}</button>
+  </form>
+  <div class="row">
+    {% if order.status == "quoted" %}
+    <form method="post" action="/admin/orders/{{ order.id }}/mark-paid" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Als bezahlt markieren (Überweisung / Test)</button></form>
+    {% endif %}
+    <form method="post" action="/admin/orders/{{ order.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="note" placeholder="Grund (optional, sieht der Kunde)"><button class="danger">Ablehnen</button></form>
+  </div>
+  {% endif %}
+</section>
+
+{% if order.status in ("paid", "running", "failed") %}
+<section class="card {{ 'stopped' if stopped else '' }}">
+  <h2>Ausführung</h2>
+  {% if order.status == "running" %}<p>Felix arbeitet. Seite in ein paar Minuten neu laden.</p>{% endif %}
+  {% if order.error %}<p class="error">Fehler: {{ order.error }}</p>{% endif %}
+  {% if stopped %}<p><strong>Stopp-Schalter aktiv</strong>, Felix startet nicht.</p>
+  {% elif order.status != "running" %}
+  <form method="post" action="/admin/orders/{{ order.id }}/run"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Erneut versuchen" if order.status == "failed" else "Felix starten" }}</button></form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if order.result_md %}
+<section class="card">
+  <h2>Ergebnis {% if order.status == "review" %}prüfen{% endif %}</h2>
+  {% if usage %}<p class="muted">Modell(e): {{ usage.models|join(", ") }} · {{ usage.input_tokens }} Input / {{ usage.output_tokens }} Output-Tokens · {{ usage.web_searches }} Websuchen · API {{ "%.2f"|format(usage.api_cost_eur or 0) }} € (Preis kalkuliert mit {{ eur(order.est_api_cents) }})</p>{% endif %}
+  <h3>Vorschau (so sieht es der Kunde)</h3>
+  <div class="report preview-report">{{ order.result_md|markdown|safe }}</div>
+  {% if order.status == "review" %}
+  <form method="post" action="/admin/orders/{{ order.id }}/result">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Bericht bearbeiten (Markdown) <textarea name="result_md" rows="24">{{ order.result_md }}</textarea></label>
+    <label>Ihre Prüfzeit in Minuten (erscheint im Transparenzbericht) <input name="review_minutes" type="number" min="0" max="1440" value="{{ order.review_minutes }}"></label>
+    <button>Speichern</button>
+  </form>
+  <form method="post" action="/admin/orders/{{ order.id }}/deliver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft → an Kunden liefern</button></form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
