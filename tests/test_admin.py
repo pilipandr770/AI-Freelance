@@ -182,3 +182,31 @@ def test_totp_helper():
     from app import security
     s = pyotp.random_base32()
     assert security.verify_totp(s, pyotp.TOTP(s).now())
+
+
+def test_meta_falls_back_to_granted_pages(logged_in):
+    calls = []
+    base = meta_handler(calls)
+
+    def handler(req):
+        path = req.url.path
+        if path.endswith("/me/accounts"):
+            calls.append(req)
+            return httpx.Response(200, json={"data": []})
+        if path.endswith("/debug_token"):
+            calls.append(req)
+            return httpx.Response(200, json={"data": {"granular_scopes": [
+                {"scope": "pages_show_list", "target_ids": ["p1"]},
+                {"scope": "pages_manage_posts", "target_ids": ["p1"]}]}})
+        if path.endswith("/p1"):
+            calls.append(req)
+            return httpx.Response(200, json={"id": "p1", "name": "Felix KI", "access_token": "page-token",
+                                             "instagram_business_account": {"id": "ig1", "username": "felix.ki.agent"}})
+        return base(req)
+    _mock(handler)
+    r = logged_in.get("/admin/connect/meta")
+    state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+    r = logged_in.get(f"/admin/oauth/meta/callback?code=abc&state={state}")
+    assert r.headers["location"] == "/admin"
+    page = logged_in.get("/admin").text
+    assert "Felix KI" in page and "@felix.ki.agent" in page

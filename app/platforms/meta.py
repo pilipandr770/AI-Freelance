@@ -53,12 +53,21 @@ class MetaProvider(Provider):
             "fb_exchange_token": short["access_token"],
         }))
         user_token = long["access_token"]
+        fields = "id,name,access_token,instagram_business_account{id,username}"
         pages = check(self.http.get(f"{self.graph}/me/accounts", params={
-            "fields": "id,name,access_token,instagram_business_account{id,username}",
-            "access_token": user_token,
-        }))
+            "fields": fields, "access_token": user_token,
+        })).get("data", [])
+        if not pages:
+            # Facebook Login for Business can grant a Page that /me/accounts does not list
+            # (e.g. access through a business portfolio). The granted Page IDs are in the
+            # token's granular scopes; read each Page directly.
+            pages = [check(self.http.get(f"{self.graph}/{page_id}", params={
+                "fields": fields, "access_token": user_token,
+            })) for page_id in self._granted_page_ids(user_token)]
         result: list[ConnectionData] = []
-        for page in pages.get("data", []):
+        for page in pages:
+            if not page.get("access_token"):
+                continue
             # Page tokens obtained from a long-lived user token do not expire.
             result.append(ConnectionData("facebook", page["id"], page.get("name", ""), page["access_token"],
                                          scopes=SCOPES))
@@ -69,6 +78,19 @@ class MetaProvider(Provider):
         if not result:
             raise OAuthError("Keine Facebook-Seite freigegeben. Bitte bei der Anmeldung eine Seite auswählen.")
         return result
+
+    def _granted_page_ids(self, user_token: str) -> list[str]:
+        info = check(self.http.get(f"{self.graph}/debug_token", params={
+            "input_token": user_token,
+            "access_token": f"{self.s.meta_app_id}|{self.s.meta_app_secret}",
+        })).get("data", {})
+        ids: list[str] = []
+        for grant in info.get("granular_scopes", []):
+            if grant.get("scope") in ("pages_show_list", "pages_manage_posts", "pages_read_engagement"):
+                for target in grant.get("target_ids", []):
+                    if target not in ids:
+                        ids.append(target)
+        return ids
 
     def publish(self, platform: str, external_id: str, token: str, text: str, image_url: str = "") -> str:
         if platform == "facebook":
