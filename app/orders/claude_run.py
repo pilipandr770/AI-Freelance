@@ -5,15 +5,15 @@ from ..config import Settings
 from .pricing import api_cost_usd
 
 
-def write_report(system: str, prompt: str, settings: Settings, *, client: anthropic.Anthropic | None = None,
-                 web_searches: int = 0, skill: str = "") -> tuple[str, dict]:
+def write_report(system: str, prompt: str | list, settings: Settings, *, client: anthropic.Anthropic | None = None,
+                 web_searches: int = 0, skill: str = "", max_tokens: int = 32000) -> tuple[str, dict]:
     client = client or anthropic.Anthropic(api_key=settings.anthropic_api_key)
     messages = [{"role": "user", "content": prompt}]
     tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": web_searches}] if web_searches else []
     totals = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "web_searches": 0}
     models: list[str] = []
     for _ in range(4):  # server-side web search may pause a long turn; continue it
-        kwargs = dict(model=settings.claude_model, max_tokens=32000, system=system, messages=messages,
+        kwargs = dict(model=settings.claude_model, max_tokens=max_tokens, system=system, messages=messages,
                       thinking={"type": "adaptive"}, output_config={"effort": "high"},
                       betas=["server-side-fallback-2026-07-01"], fallbacks="default")
         if tools:

@@ -19,6 +19,8 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://felix:${POSTGRES_PASSWORD}@db:5432/felix
+    volumes:
+      - appdata:/srv/data   # uploaded client images
     depends_on:
       db:
         condition: service_healthy
@@ -28,3 +30,4 @@ services:
 
 volumes:
   pgdata:
+  appdata:

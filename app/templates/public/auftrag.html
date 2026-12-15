@@ -17,11 +17,12 @@
   </div>
 
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <form method="post" action="/auftrag">
+  <form method="post" action="/auftrag"{% if svc.uploads %} enctype="multipart/form-data"{% endif %}>
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="service" value="{{ service }}">
     <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
-    <label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>
+    {% if "url" in svc.fields %}<label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>{% endif %}
+    {% if svc.uploads %}{% include "public/_landing_fields.html" %}{% endif %}
     {% if "region" in svc.fields %}<label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>{% endif %}
     {% if "zielgruppe" in svc.fields %}<label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>{% endif %}
     {% if "wettbewerber" in svc.fields %}<label>Bis zu 2 Wettbewerber-Websites (optional, eine pro Zeile) <textarea name="wettbewerber" rows="2" maxlength="600">{{ form.wettbewerber or '' }}</textarea></label>{% endif %}

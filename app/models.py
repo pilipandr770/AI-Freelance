@@ -117,5 +117,8 @@ class Order(Base):
     usage_json: Mapped[str] = mapped_column(Text, default="{}")  # models, tokens, real API cost
     error: Mapped[str] = mapped_column(Text, default="")
     review_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    files_json: Mapped[str] = mapped_column(Text, default="{}")  # generated files (landing page: name -> html)
+    revision_note: Mapped[str] = mapped_column(Text, default="")  # client's change request after delivery
+    revisions_used: Mapped[int] = mapped_column(Integer, default=0)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

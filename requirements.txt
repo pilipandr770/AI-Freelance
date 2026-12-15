@@ -13,3 +13,4 @@ qrcode==8.2
 anthropic==2.21.0
 markdown-it-py==4.3.0
 dnspython==2.9.2
+pillow==13.0.0

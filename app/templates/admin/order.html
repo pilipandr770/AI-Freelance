@@ -7,7 +7,9 @@
   <p>{{ svc.title }}</p>
   <table>
     <tr><th>Kunde</th><td>{{ order.customer_name }}{% if order.company %}, {{ order.company }}{% endif %} · <a href="mailto:{{ order.customer_email }}">{{ order.customer_email }}</a></td></tr>
-    <tr><th>Website</th><td>{{ inputs.url }}</td></tr>
+    {% for k, v in inputs.items() if k not in ("wettbewerber", "region", "zielgruppe", "hinweise", "bilder") %}<tr><th>{{ k }}</th><td class="preview">{{ v }}</td></tr>{% endfor %}
+    {% if inputs.bilder %}<tr><th>Bilder</th><td>{% for im in inputs.bilder %}<a href="/admin/orders/{{ order.id }}/website/img/{{ im.name }}" target="_blank">{{ im.name }}</a> ({{ im.width }}×{{ im.height }}) {% endfor %}</td></tr>{% endif %}
+    {% if order.revision_note %}<tr><th>Änderungswunsch</th><td class="preview">{{ order.revision_note }}</td></tr>{% endif %}
     {% if inputs.wettbewerber %}<tr><th>Wettbewerber</th><td>{{ inputs.wettbewerber|join(", ") }}</td></tr>{% endif %}
     {% if inputs.region %}<tr><th>Region</th><td>{{ inputs.region }}</td></tr>{% endif %}
     {% if inputs.zielgruppe %}<tr><th>Zielgruppe</th><td>{{ inputs.zielgruppe }}</td></tr>{% endif %}
@@ -38,14 +40,14 @@
   {% endif %}
 </section>
 
-{% if order.status in ("paid", "running", "failed") %}
+{% if order.status in ("paid", "running", "failed", "revision") %}
 <section class="card {{ 'stopped' if stopped else '' }}">
   <h2>Ausführung</h2>
   {% if order.status == "running" %}<p>Felix arbeitet. Seite in ein paar Minuten neu laden.</p>{% endif %}
   {% if order.error %}<p class="error">Fehler: {{ order.error }}</p>{% endif %}
   {% if stopped %}<p><strong>Stopp-Schalter aktiv</strong>, Felix startet nicht.</p>
   {% elif order.status != "running" %}
-  <form method="post" action="/admin/orders/{{ order.id }}/run"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Erneut versuchen" if order.status == "failed" else "Felix starten" }}</button></form>
+  <form method="post" action="/admin/orders/{{ order.id }}/run"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Erneut versuchen" if order.status == "failed" else ("Änderung umsetzen" if order.status == "revision" else "Felix starten") }}</button></form>
   {% endif %}
 </section>
 {% endif %}
@@ -54,12 +56,23 @@
 <section class="card">
   <h2>Ergebnis {% if order.status == "review" %}prüfen{% endif %}</h2>
   {% if usage %}<p class="muted">Modell(e): {{ usage.models|join(", ") }} · {{ usage.input_tokens }} Input / {{ usage.output_tokens }} Output-Tokens · {{ usage.web_searches }} Websuchen · API {{ "%.2f"|format(usage.api_cost_eur or 0) }} € (Preis kalkuliert mit {{ eur(order.est_api_cents) }})</p>{% endif %}
-  <h3>Vorschau (so sieht es der Kunde)</h3>
+  {% if usage.sanitized %}<p class="error">Automatisch entfernt: {{ usage.sanitized|join("; ") }}</p>{% endif %}
+  {% if usage.self_check %}<p><strong>Selbstprüfung:</strong></p><ul>{% for n in usage.self_check %}<li>{{ n }}</li>{% endfor %}</ul>{% elif files %}<p class="ok">Selbstprüfung ohne Befund.</p>{% endif %}
+  {% if files %}
+  <h3>Website</h3>
+  <p>{% for name in files %}<a href="/admin/orders/{{ order.id }}/website/{{ name }}" target="_blank">{{ name }}</a> {% endfor %}</p>
+  <iframe class="site-preview" src="/admin/orders/{{ order.id }}/website/index.html" title="Vorschau" sandbox="allow-same-origin"></iframe>
+  {% endif %}
+  <h3>{{ "Notiz an den Kunden" if files else "Vorschau (so sieht es der Kunde)" }}</h3>
   <div class="report preview-report">{{ order.result_md|markdown|safe }}</div>
   {% if order.status == "review" %}
   <form method="post" action="/admin/orders/{{ order.id }}/result">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Bericht bearbeiten (Markdown) <textarea name="result_md" rows="24">{{ order.result_md }}</textarea></label>
+    <label>{{ "Notiz bearbeiten (Markdown)" if files else "Bericht bearbeiten (Markdown)" }} <textarea name="result_md" rows="24">{{ order.result_md }}</textarea></label>
+    {% if files %}
+    <label>index.html bearbeiten <textarea name="index_html" rows="16" class="code">{{ files["index.html"] }}</textarea></label>
+    <label>style.css bearbeiten <textarea name="style_css" rows="10" class="code">{{ files["style.css"] }}</textarea></label>
+    {% endif %}
     <label>Ihre Prüfzeit in Minuten (erscheint im Transparenzbericht) <input name="review_minutes" type="number" min="0" max="1440" value="{{ order.review_minutes }}"></label>
     <button>Speichern</button>
   </form>

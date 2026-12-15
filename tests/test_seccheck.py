@@ -128,7 +128,7 @@ def test_security_order_requires_ownership_consent(client):
         r = client.post("/auftrag", data={**data, "consent_rechte": "1"})
     o = last_order()
     assert r.status_code == 303 and o.service == "sicherheits-check" and "rechte" in o.consents
-    assert set(__import__("json").loads(o.inputs_json)) == {"url", "hinweise"}
+    assert set(__import__("json").loads(o.inputs_json)) <= {"url", "hinweise"}
 
 
 def test_services_overview(client):

@@ -99,3 +99,13 @@ die DNS-Einträge SPF, DMARC, CAA. Keine Portscans, keine Suche nach versteckten
 Note (A–F) und Status berechnet der Code; Claude erklärt nur. Der Kunde muss bestätigen, dass er Inhaber oder
 berechtigt ist. Für diese Leistung gibt es keinen offiziellen Skill; die Prüfliste orientiert sich am OWASP Secure
 Headers Project.
+
+### Dritte Leistung: Website-Visitenkarte / Landingpage
+
+`app/orders/landing.py`: Brief (Firma, Leistungen, Stil, Impressumsangaben) plus bis zu 5 Bilder. Bilder werden mit
+Pillow neu kodiert (WebP, max. 1600 px) und im Volume `appdata` gespeichert (`DATA_DIR`). Claude gestaltet mit dem
+offiziellen Anthropic-Skill `frontend-design` genau `index.html` + `style.css` und sieht dabei Logo und Fotos.
+Impressum und Datenschutz kommen aus festen Vorlagen. Regeln: kein JavaScript, keine externen Ressourcen; Verstöße
+entfernt `sanitize` und zeigt sie dem Betreiber, ebenso die Selbstprüfung (Titel, Beschreibung, H1, alt, Platzhalter).
+Vorschau läuft mit CSP `sandbox`. Der Betreiber kann HTML/CSS bearbeiten; der Kunde bekommt Vorschau, ZIP und eine
+Änderungsrunde.

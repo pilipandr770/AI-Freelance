@@ -73,6 +73,8 @@ class Settings:
     # ---- Client orders (phase 2) ----
     # Orders stay closed on the public site until the owner sets ORDERS_ENABLED=true
     orders_enabled: bool = field(default_factory=lambda: _env("ORDERS_ENABLED", "false").lower() == "true")
+    # Uploaded client images (Docker volume)
+    data_dir: str = field(default_factory=lambda: _env("DATA_DIR", "/srv/data"))
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
     claude_model: str = field(default_factory=lambda: _env("CLAUDE_MODEL", "claude-opus-5-5"))
     # Stripe: use a restricted key that may only create Checkout Sessions (no refunds/payouts)

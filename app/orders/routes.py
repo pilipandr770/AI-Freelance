@@ -2,13 +2,15 @@
 
 Imported at the end of app.main (shares render, CSRF and owner login helpers).
 """
+import io
 import json
 import logging
 import secrets
+import zipfile
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markdown_it import MarkdownIt
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,7 +20,7 @@ from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf, templates
 from ..models import Order, Owner
 from ..services import audit, automation_stopped
-from . import mailer, pricing, stripe_pay
+from . import mailer, pricing, stripe_pay, uploads
 from .catalog import SERVICES
 from .sitecheck import UnsafeURL, normalize_url
 
@@ -30,6 +32,7 @@ STATUS_LABELS = {
     "new": "Eingegangen – Preis wird geprüft", "quoted": "Angebot bereit – bitte bezahlen",
     "paid": "Bezahlt – Felix legt los", "running": "Felix arbeitet", "review": "Ergebnis wird von einem Menschen geprüft",
     "delivered": "Geliefert", "rejected": "Abgelehnt", "failed": "Verzögert – wir kümmern uns",
+    "revision": "Änderungswunsch eingegangen",
 }
 _md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
 templates.env.globals.update(eur=pricing.eur, status_labels=STATUS_LABELS, services=SERVICES)
@@ -40,9 +43,10 @@ def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
     if runners is None:
-        from . import ki_check, seccheck
+        from . import ki_check, landing, seccheck
         runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
-                   "sicherheits-check": lambda inputs: seccheck.run(inputs, settings)}
+                   "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
+                   "landingpage": lambda inputs: landing.run(inputs, settings)}
     return runners
 
 
@@ -74,6 +78,13 @@ def order_form(request: Request, service: str = ""):
                   svc=SERVICES[service], quote=quote, error="", form={})
 
 
+FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 600, "hinweise": 2000,
+                "firma": 200, "inhaber": 200, "vertreten": 200, "anschrift": 400, "kontakt_telefon": 60,
+                "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
+                "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
+                "bestehende_website": 500}
+
+
 @router.post("/auftrag")
 async def order_submit(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
     form = await request.form()
@@ -86,8 +97,7 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     if service not in SERVICES:
         raise HTTPException(400, "Unbekannte Leistung.")
     svc = SERVICES[service]
-    f = {k: str(form.get(k, "")).strip() for k in
-         ("name", "email", "company", "url", "region", "zielgruppe", "wettbewerber", "hinweise")}
+    f = {k: str(form.get(k, "")).strip() for k in ("name", "email", "company", *svc["fields"])}
 
     def again(error: str):
         return render(request, "public/auftrag.html", open=True, service=service, svc=svc,
@@ -95,24 +105,41 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
 
     if not f["name"] or "@" not in f["email"] or len(f["email"]) > 255:
         return again("Bitte Name und eine gültige E-Mail-Adresse angeben.")
+    if any(not f.get(k) for k in svc.get("required", ["url"])):
+        return again("Bitte alle Pflichtfelder ausfüllen.")
     required = list(CONSENTS) + list(svc.get("extra_consents", {}))
     missing = [c for c in required if form.get(f"consent_{c}") != "1"]
     if missing:
         return again("Bitte alle Pflicht-Häkchen setzen.")
+    inputs = {k: f[k][:FIELD_LIMITS.get(k, 500)] for k in svc["fields"] if f.get(k)}
     try:
-        url = normalize_url(f["url"])
-        competitors = [normalize_url(u) for u in f["wettbewerber"].replace(",", "\n").split() if u.strip()][:2]
+        if "url" in svc["fields"]:
+            inputs["url"] = normalize_url(f["url"])
+        if f.get("bestehende_website"):
+            inputs["bestehende_website"] = normalize_url(f["bestehende_website"])
+        if "wettbewerber" in svc["fields"]:
+            inputs["wettbewerber"] = [normalize_url(u) for u in f["wettbewerber"].replace(",", "\n").split()
+                                      if u.strip()][:2]
     except UnsafeURL as exc:
         return again(str(exc))
+    images: list[tuple[str, bytes]] = []
+    if svc.get("uploads"):
+        for item in form.getlist("bilder"):
+            if getattr(item, "filename", "") and hasattr(item, "read"):
+                images.append((item.filename, await item.read(uploads.MAX_BYTES + 1)))
+        try:
+            if len(images) > uploads.MAX_FILES:
+                raise uploads.UploadError(f"Höchstens {uploads.MAX_FILES} Bilder.")
+            for i, (name, raw) in enumerate(images):
+                uploads.process(raw, name, i + 1)  # validate before anything is stored
+        except uploads.UploadError as exc:
+            return again(str(exc))
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
     if db.scalar(select(func.count()).select_from(Order).where(Order.created_at >= hour_ago)) >= MAX_ORDERS_PER_HOUR:
         raise HTTPException(429, "Gerade sind sehr viele Anfragen eingegangen. Bitte später erneut versuchen.")
 
     q = pricing.quote(svc, settings)
     consents = required + (["case_study"] if form.get("consent_case_study") == "1" else [])
-    inputs = {"url": url, "wettbewerber": competitors, "region": f["region"][:200],
-              "zielgruppe": f["zielgruppe"][:500], "hinweise": f["hinweise"][:2000]}
-    inputs = {k: v for k, v in inputs.items() if k in svc["fields"]}
     order = Order(
         token=secrets.token_urlsafe(24), service=service, customer_name=f["name"][:255],
         customer_email=f["email"].lower(), company=f["company"][:255],
@@ -122,13 +149,18 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     )
     db.add(order)
     db.commit()
-    audit(db, "client", "order_created", f"#{order.id} {service} {url}")
+    if images:
+        inputs["bilder"] = uploads.save_all(order.id, images)
+        order.inputs_json = json.dumps(inputs, ensure_ascii=False)
+        db.commit()
+    subject = inputs.get("url") or inputs.get("firma", "")
+    audit(db, "client", "order_created", f"#{order.id} {service} {subject}")
     background.add_task(_notify, order.customer_email, f"Ihr Auftrag #{order.id} bei Felix ist eingegangen",
                         f"Guten Tag {order.customer_name},\n\nIhr Auftrag „{svc['title']}“ ist eingegangen. "
                         "Ein Mensch prüft jetzt den Preis. Den Stand sehen Sie jederzeit hier:\n"
                         f"{_status_link(order)}\n\nBitte bewahren Sie diesen Link auf.")
     background.add_task(_notify, settings.owner_email, f"Neuer Auftrag #{order.id}",
-                        f"{svc['title']}\n{url}\n{settings.base_url}/admin/orders/{order.id}")
+                        f"{svc['title']}\n{subject}\n{settings.base_url}/admin/orders/{order.id}")
     return RedirectResponse(f"/auftrag/{order.token}", status_code=303)
 
 
@@ -200,26 +232,38 @@ def _mark_paid(db: Session, order: Order, ref: str, actor: str) -> None:
 
 
 def run_order(order_id: int) -> None:
-    """Runs the service for a paid order and leaves the draft for the owner's review."""
+    """Runs the service for a paid order (or a client's change request) and leaves the draft for review."""
     with SessionLocal() as db:
         order = db.get(Order, order_id)
-        if order is None or order.status not in ("paid", "failed"):
+        if order is None or order.status not in ("paid", "failed", "revision"):
             return
         if automation_stopped(db):
             audit(db, "system", "order_run_blocked", f"#{order_id}: Stopp-Schalter aktiv")
             return
+        inputs = json.loads(order.inputs_json)
+        inputs["_order_id"] = order.id
+        files = json.loads(order.files_json or "{}")
+        if order.revision_note and files:
+            inputs["_revision"] = {"feedback": order.revision_note, "index_html": files.get("index.html", ""),
+                                   "style_css": files.get("style.css", "")}
         order.status = "running"
         order.error = ""
         db.commit()
-        audit(db, "agent", "order_started", f"#{order_id}")
+        audit(db, "agent", "order_started", f"#{order_id}" + (" (Änderung)" if "_revision" in inputs else ""))
         try:
-            report, usage = _order_runners()[order.service](json.loads(order.inputs_json))
+            out = _order_runners()[order.service](inputs)
         except Exception as exc:
             order.status = "failed"
             order.error = f"{type(exc).__name__}: {exc}"[:2000]
             db.commit()
             audit(db, "agent", "order_failed", f"#{order_id}: {order.error[:300]}")
             return
+        report, usage = out[0], out[1]
+        if len(out) > 2:
+            order.files_json = json.dumps(out[2], ensure_ascii=False)
+        previous = json.loads(order.usage_json or "{}")
+        if previous.get("api_cost_usd") and "_revision" in inputs:  # the transparency report shows the total
+            usage["previous_runs_cost_usd"] = round(previous.get("api_cost_usd", 0) + previous.get("previous_runs_cost_usd", 0), 4)
         order.result_md = report
         order.usage_json = json.dumps(usage, ensure_ascii=False)
         order.status = "review"
@@ -252,6 +296,7 @@ def order_admin(order_id: int, request: Request, owner: Owner = Depends(current_
     return render(request, "admin/order.html", order=order, svc=SERVICES.get(order.service, {}),
                   inputs=json.loads(order.inputs_json), usage=json.loads(order.usage_json or "{}"),
                   breakdown=json.loads(order.price_breakdown or "{}"), stopped=automation_stopped(db),
+                  files=json.loads(order.files_json or "{}"),
                   flash=request.session.pop("flash", ""))
 
 
@@ -325,8 +370,8 @@ def order_run(order_id: int, request: Request, background: BackgroundTasks, csrf
     order = _order(db, order_id)
     if automation_stopped(db):
         raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
-    if order.status not in ("paid", "failed"):
-        raise HTTPException(400, "Nur bezahlte oder fehlgeschlagene Aufträge können gestartet werden.")
+    if order.status not in ("paid", "failed", "revision"):
+        raise HTTPException(400, "Nur bezahlte, fehlgeschlagene oder zu ändernde Aufträge können gestartet werden.")
     audit(db, owner.email, "order_run_requested", f"#{order.id}")
     background.add_task(run_order, order.id)
     request.session["flash"] = "Felix startet. Seite in ein paar Minuten neu laden."
@@ -335,12 +380,18 @@ def order_run(order_id: int, request: Request, background: BackgroundTasks, csrf
 
 @router.post("/admin/orders/{order_id}/result")
 def order_save_result(order_id: int, request: Request, csrf: str = Form(""), result_md: str = Form(""),
-                      review_minutes: int = Form(0), owner: Owner = Depends(current_owner),
-                      db: Session = Depends(get_db)):
+                      review_minutes: int = Form(0), index_html: str = Form(""), style_css: str = Form(""),
+                      owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     order = _order(db, order_id)
     if order.status != "review":
         raise HTTPException(400, "Nur Ergebnisse in Prüfung können bearbeitet werden.")
+    files = json.loads(order.files_json or "{}")
+    if files and index_html.strip():
+        from .landing import sanitize, sanitize_css  # owner edits follow the same rules as Felix
+        files["index.html"] = sanitize(index_html.replace("\r\n", "\n"))[0]
+        files["style.css"] = sanitize_css(style_css.replace("\r\n", "\n"))[0]
+        order.files_json = json.dumps(files, ensure_ascii=False)
     order.result_md = result_md.strip()[:200_000]
     order.review_minutes = max(0, min(int(review_minutes), 24 * 60))
     db.commit()
@@ -358,12 +409,89 @@ def order_deliver(order_id: int, request: Request, background: BackgroundTasks, 
         raise HTTPException(400, "Nur geprüfte Ergebnisse können geliefert werden.")
     order.status = "delivered"
     order.delivered_at = datetime.now(timezone.utc)
+    order.revision_note = ""
     db.commit()
     audit(db, owner.email, "order_delivered", f"#{order.id}")
     background.add_task(_notify, order.customer_email, f"Ihr Ergebnis für Auftrag #{order.id} ist fertig",
                         f"Guten Tag {order.customer_name},\n\nIhr Ergebnis ist fertig und wurde von einem Menschen "
                         f"geprüft. Sie finden es hier, zusammen mit dem Transparenzbericht:\n{_status_link(order)}")
     return _back(order_id)
+
+
+# ---------------------------------------------------------------- generated websites: preview, download, change request
+
+SITE_CSP = ("sandbox allow-same-origin; default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+SITE_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp"}
+
+
+def _site_file(order: Order, path: str) -> Response:
+    files = json.loads(order.files_json or "{}")
+    if path.startswith("img/"):
+        body = uploads.read(order.id, path[4:])
+    else:
+        body = files.get(path or "index.html")
+        body = body.encode() if body is not None else None
+    if body is None:
+        raise HTTPException(404)
+    ext = "." + path.rsplit(".", 1)[-1] if "." in path else ".html"
+    return Response(body, media_type=SITE_TYPES.get(ext, "application/octet-stream"),
+                    headers={"Content-Security-Policy": SITE_CSP, "X-Frame-Options": "SAMEORIGIN",
+                             "X-Robots-Tag": "noindex", "Cache-Control": "no-store"})
+
+
+def _site_zip(order: Order) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, content in json.loads(order.files_json or "{}").items():
+            z.writestr(name, content)
+        for im in json.loads(order.inputs_json).get("bilder", []):
+            raw = uploads.read(order.id, im["name"])
+            if raw:
+                z.writestr(f"img/{im['name']}", raw)
+    return buf.getvalue()
+
+
+@router.get("/auftrag/{token}/website/{path:path}")
+def client_site(token: str, path: str, db: Session = Depends(get_db)):
+    order = _by_token(db, token)
+    if order.status != "delivered":
+        raise HTTPException(404)
+    return _site_file(order, path)
+
+
+@router.get("/auftrag/{token}/website.zip")
+def client_site_zip(token: str, db: Session = Depends(get_db)):
+    order = _by_token(db, token)
+    if order.status != "delivered" or order.files_json in ("", "{}"):
+        raise HTTPException(404)
+    return Response(_site_zip(order), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="website-auftrag-{order.id}.zip"'})
+
+
+@router.post("/auftrag/{token}/aenderung")
+def client_revision(token: str, request: Request, background: BackgroundTasks, csrf: str = Form(""),
+                    feedback: str = Form(""), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    order = _by_token(db, token)
+    allowed = SERVICES.get(order.service, {}).get("revisions", 0)
+    if order.status != "delivered" or order.revisions_used >= allowed:
+        raise HTTPException(400, "Für diesen Auftrag ist keine Änderung mehr möglich.")
+    if len(feedback.strip()) < 10:
+        raise HTTPException(400, "Bitte beschreiben Sie, was geändert werden soll.")
+    order.revision_note = feedback.strip()[:3000]
+    order.revisions_used += 1
+    order.status = "revision"
+    db.commit()
+    audit(db, "client", "order_revision_requested", f"#{order.id}")
+    background.add_task(_notify, settings.owner_email, f"Auftrag #{order.id}: Änderungswunsch",
+                        f"{settings.base_url}/admin/orders/{order.id}")
+    return RedirectResponse(f"/auftrag/{order.token}", status_code=303)
+
+
+@router.get("/admin/orders/{order_id}/website/{path:path}")
+def admin_site(order_id: int, path: str, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    return _site_file(_order(db, order_id), path)
 
 
 app.include_router(router)

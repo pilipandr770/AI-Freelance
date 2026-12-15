@@ -84,12 +84,12 @@ templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS, asset_
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers.setdefault("X-Frame-Options", "DENY")  # client site previews set their own, stricter policy
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Content-Security-Policy"] = (
+    response.headers.setdefault("Content-Security-Policy", (
         "default-src 'self'; img-src 'self' https: data:; style-src 'self'; form-action 'self' https:; "
         "frame-ancestors 'none'"
-    )
+    ))
     return response
 
 
