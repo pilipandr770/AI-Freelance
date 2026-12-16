@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 
 import httpx
 import pytest
@@ -21,7 +22,11 @@ PLAN = {
     "categories": [{"ref": "c1", "name": "Kaffee", "image": "bild:1"}],
     "products": [{"name": "Espresso 250 g", "price": 8.9, "category_ref": "c1", "short_description": "Kräftig"}],
     "homepage_blocks": [{"id": 5, "title": "Unser Kaffee", "link_type": "category", "category_ref": "c1"}],
-    "blog_posts": [{"title": "Willkommen", "content": "<p>Hallo</p>"}],
+    "blog_posts": [{"title": "Willkommen", "content": "<p>Hallo</p>", "tags": "Kaffee"}],
+    "ai_settings": {"chatbot_name": "Röstberater", "chatbot_tone": "friendly",
+                    "chatbot_system_prompt": "Du berätst Kunden der Rösterei auf Deutsch.",
+                    "blogger_language": "de", "blogger_min_words": 600, "blogger_max_words": 1200},
+    "blog_plan": [{"plan_date": (date.today() + timedelta(days=3)).isoformat(), "topic": "Filterkaffee brühen", "keywords": "Filterkaffee"}],
     "hinweise": "Preise bitte prüfen.",
 }
 FORM = {"service": "shop-einrichtung", "shop_url": "https://roesterei.shop.example/admin", "api_token": TOKEN,
@@ -39,8 +44,9 @@ def shop_domain():
 class FakeShop:
     """In-memory SmartShop API v1 behind httpx.MockTransport (checks the bearer token)."""
 
-    def __init__(self, scopes=("read", "catalog:write", "content:write")):
+    def __init__(self, scopes=("read", "catalog:write", "content:write"), new_api=True):
         self.scopes = list(scopes)
+        self.new_api = new_api
         self.calls = []
         self.next_id = 100
 
@@ -54,7 +60,13 @@ class FakeShop:
             data = {"/store": {"id": 1, "presets": PRESETS, "homepage_link_types": ["shop", "category", "custom"],
                                "token": {"scopes": self.scopes}},
                     "/settings": {"site_name": "SmartShop"}, "/categories": {"items": []},
-                    "/products": {"items": []}, "/homepage-blocks": {"items": [{"id": 5, "title": "About"}]}}
+                    "/products": {"items": []}, "/homepage-blocks": {"items": [{"id": 5, "title": "About"}]},
+                    "/blog-posts": {"items": []}}
+            if self.new_api:
+                data["/ai-settings"] = {"chatbot_name": "ШІ-продавець", "readonly": {"chatbot_enabled": True}}
+                data["/blog-plans"] = {"items": []}
+            if path not in data:
+                return httpx.Response(404, json={"error": "not_found"})
             return httpx.Response(200, json=data[path])
         self.next_id += 1
         if path == "/images":
@@ -90,6 +102,11 @@ def test_token_format():
 def test_validate_plan_ok_and_rules():
     plan = shop_setup.validate_plan(PLAN, n_images=1, presets=PRESETS)
     assert plan["products"][0]["category_ref"] == "c1" and plan["hinweise"]
+    assert plan["ai_settings"]["chatbot_name"] == "Röstberater" and plan["blog_plan"][0]["topic"]
+    # a plan reviewed a few days late is moved to today instead of failing
+    late = shop_setup.validate_plan({"blog_plan": [{"topic": "X", "plan_date": "2026-01-01"}]}, 0,
+                                    today=date(2026, 1, 5))
+    assert late["blog_plan"][0]["plan_date"] == "2026-01-05"
     bad_cases = [
         {"settings": {"custom_head_code": "<script>"}},
         {"settings": {"theme_preset": "hacker"}},
@@ -102,6 +119,14 @@ def test_validate_plan_ok_and_rules():
         {"products": [{"name": f"P{i}", "price": 1} for i in range(31)]},
         {"homepage_blocks": [{"title": "X", "link_type": "custom", "link_value": "javascript:x"}]},
         {"orders": []},
+        {"ai_settings": {"chatbot_enabled": False}},     # switching the bot on/off is the owner's decision
+        {"ai_settings": {"blogger_auto_generate": True}},
+        {"ai_settings": {"chatbot_tone": "aggressive"}},
+        {"ai_settings": {"blogger_min_words": 2000, "blogger_max_words": 900}},
+        {"blog_plan": [{"topic": "X"}]},
+        {"blog_plan": [{"topic": "X", "plan_date": "2001-01-01"}]},
+        {"blog_plan": [{"topic": "X", "plan_date": (date.today() + timedelta(days=400)).isoformat()}]},
+        {"blog_plan": [{"topic": f"T{i}", "plan_date": date.today().isoformat()} for i in range(15)]},
     ]
     for case in bad_cases:
         with pytest.raises(shop_setup.PlanError):
@@ -128,7 +153,18 @@ def test_run_reads_shop_and_builds_plan(monkeypatch):
     assert "Plan für Ihren Shop" in md and extra["_plan"]["categories"][0]["name"] == "Kaffee"
     assert extra["_presets"] == PRESETS
     assert TOKEN not in seen["prompt"] and "<shop_zustand>" in seen["prompt"]
+    assert "<handbuch>" in seen["prompt"] and "KI-Verkäufer" in seen["prompt"]
+    assert extra["_plan"]["blog_plan"] and extra["_plan"]["ai_settings"]
     assert all(m == "GET" for m, _, _ in fake.calls)  # step 1 never writes
+
+
+def test_run_on_older_platform_drops_ai_sections(monkeypatch):
+    fake = FakeShop(new_api=False)
+    monkeypatch.setattr(shop_setup, "write_report",
+                        lambda *a, **kw: ("```json\n" + json.dumps(PLAN) + "\n```", {"api_cost_eur": 0.1}))
+    _, _, extra = shop_setup.run({"_order_id": 1, "shop_url": "x", "bilder": [{"name": "a", "width": 1,
+                                  "height": 1}]}, settings, TOKEN, shop=fake.client())
+    assert extra["_plan"]["ai_settings"] == {} and extra["_plan"]["blog_plan"] == []
 
 
 def test_run_requires_write_scopes(monkeypatch):
@@ -214,6 +250,9 @@ def test_plan_review_apply_deliver(logged_in, tmp_path, monkeypatch):
         methods = [(m, p) for m, p, _ in fake.calls if m != "GET"]
         assert ("POST", "/images") in methods and ("PATCH", "/settings") in methods
         assert ("PATCH", "/homepage-blocks/5") in methods and ("POST", "/blog-posts") in methods
+        assert ("PATCH", "/ai-settings") in methods and ("POST", "/blog-plans") in methods
+        ai_body = next(json.loads(b) for m, p, b in fake.calls if p == "/ai-settings" and m == "PATCH")
+        assert ai_body["blogger_language"] == "de" and "chatbot_enabled" not in ai_body
         settings_body = next(json.loads(b) for m, p, b in fake.calls if p == "/settings" and m == "PATCH")
         assert settings_body["logo_url"].startswith("/images/")
         block_body = next(json.loads(b) for m, p, b in fake.calls if p == "/homepage-blocks/5")

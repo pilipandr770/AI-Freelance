@@ -57,13 +57,14 @@ SERVICES = {
     "shop-einrichtung": {
         "title": "SmartShop einrichten",
         "short": "Sie haben einen Shop auf SmartShop eröffnet, aber er ist noch leer? Felix richtet ihn ein: Texte, "
-                 "Gestaltung, Kategorien, Produkte mit Beschreibungen, Startseite und bis zu 3 Blog-Entwürfe.",
+                 "Gestaltung, Kategorien, Produkte mit Beschreibungen, Startseite, SEO, den KI-Verkäufer im Shop, den "
+                 "KI-Blogger mit einem Redaktionsplan und bis zu 3 Blog-Entwürfe.",
         "deliverable": "Ein Mensch prüft Felix' Plan, bevor etwas in Ihrem Shop geändert wird. Produkte werden deaktiviert "
                        "angelegt, Blogartikel als Entwurf: Sie schalten selbst frei. Bis zu 12 Kategorien und 30 Produkte. "
                        "Lieferung in der Regel innerhalb von 3 Werktagen nach Zahlung.",
-        "skill": "eigene Anleitung (SmartShop API v1)",
-        "est_input_tokens": 40_000,
-        "est_output_tokens": 14_000,
+        "skill": "eigene Anleitung (SmartShop-Handbuch, API v1)",
+        "est_input_tokens": 48_000,
+        "est_output_tokens": 18_000,
         "est_web_searches": 0,
         "server_eur": 0.50,
         "review_minutes": 45,
@@ -120,7 +121,7 @@ SERVICES = {
                        "prüft die Datei vor der Lieferung. Eine Änderungsrunde ist im Preis enthalten. Felix erfindet keine "
                        "Zahlen: Fehlendes wird als Platzhalter markiert. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
         "skill": "pptx / docx / xlsx (Anthropic, vorgefertigte Agent Skills)",
-        "est_input_tokens": 150_000,
+        "est_input_tokens": 600_000,  # measured 2026-12-16: an 8-slide deck read ~617k tokens in the skill container
         "est_output_tokens": 40_000,
         "est_web_searches": 0,
         "server_eur": 1.00,

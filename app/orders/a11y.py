@@ -162,13 +162,44 @@ def css_rules(css: str) -> list[tuple[str, dict]]:
     return rules
 
 
+VAR_RE = re.compile(r"var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)")
+ROOT_SELECTORS = {":root", "html", "body", "html, body", "body, html", ":root, html"}
+
+
+def resolve_vars(value: str, variables: dict) -> str:
+    """Replaces var(--name, fallback) with the custom property value (themes often define colours this way)."""
+    for _ in range(6):
+        new = VAR_RE.sub(lambda m: variables.get(m.group(1), (m.group(2) or "").strip()), value)
+        if new == value:
+            break
+        value = new
+    return value.strip()
+
+
+def _bg(d: dict, variables: dict):
+    raw = d.get("background-color") or d.get("background")
+    raw = resolve_vars(raw, variables) if raw else raw
+    return parse_color(raw) if raw and "url(" not in raw and "gradient" not in raw else None
+
+
 def css_findings(css: str) -> dict:
     low_contrast, focus_removed, checked = [], [], 0
-    for sel, d in css_rules(css):
-        fg = parse_color(d["color"]) if "color" in d else None
-        bg_raw = d.get("background-color") or d.get("background")
-        bg = parse_color(bg_raw) if bg_raw and "url(" not in bg_raw and "gradient" not in bg_raw else None
-        if fg and bg:
+    rules = css_rules(css)
+    variables = {k: v for _, d in rules for k, v in d.items() if k.startswith("--")}
+    root_fg = root_bg = None
+    for sel, d in rules:  # the page's default text and background colour, often split over html/body/:root
+        if sel.lower() in ROOT_SELECTORS:
+            root_fg = parse_color(resolve_vars(d["color"], variables)) if "color" in d else root_fg
+            root_bg = _bg(d, variables) or root_bg
+    # Only colour pairs that are certain: both set in one rule, or the page defaults. Pairing a lone text colour
+    # with the body background would flag light text inside dark sections by mistake.
+    pairs = [("body (Standardtext)", {"_fg": root_fg, "_bg": root_bg})] if root_fg and root_bg else []
+    seen = set()
+    for sel, d in pairs + rules:
+        fg = d.get("_fg") or (parse_color(resolve_vars(d["color"], variables)) if "color" in d else None)
+        bg = d.get("_bg") or _bg(d, variables)
+        if fg and bg and (fg, bg) not in seen:
+            seen.add((fg, bg))
             checked += 1
             ratio = contrast(fg, bg)
             if ratio < 4.5:

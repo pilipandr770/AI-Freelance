@@ -120,7 +120,11 @@ Felix kontaktiert nur `https://<slug>.<SMARTSHOP_DOMAIN>` ohne Redirects.
 Ablauf in zwei Schritten: (1) Felix liest den Shop-Zustand und schreibt einen JSON-Plan, den Code gegen eine Allowlist
 prüft; (2) der Betreiber prüft/bearbeitet den Plan und klickt „Plan im Shop anwenden“ (genau einmal, Stopp-Schalter
 wirkt). Produkte entstehen deaktiviert, Blogartikel als Entwurf. Der Bericht an den Kunden listet alle Änderungen und
-erinnert daran, den Token zu widerrufen. Es gibt keinen offiziellen Skill dafür; die Anleitung steht in `SYSTEM`.
+erinnert daran, den Token zu widerrufen. Es gibt keinen offiziellen Skill dafür; die Anleitung steht in `SYSTEM`,
+das Wissen über die Plattform im eigenen Handbuch `app/orders/knowledge/smartshop.md` (Seiten, Sprachen, Design-Presets,
+Startseiten-Blöcke, KI-Verkäufer, KI-Blogger, Grenzen). Felix setzt auch Texte und Stil des KI-Verkäufers und
+KI-Bloggers und bis zu 14 Themen im Redaktionsplan (SmartShop ab API v1.1: `/ai-settings`, `/blog-plans`); Ein-/Ausschalten
+und Automatik bleiben beim Inhaber. Ältere SmartShop-Versionen ohne diese Endpunkte: die Abschnitte entfallen.
 
 ### Fünfte Leistung: KI-Testpanel (synthetische Marktforschung)
 
