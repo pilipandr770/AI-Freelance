@@ -1,0 +1,20 @@
+<fieldset>
+  <legend>Ihr Angebot</legend>
+  <label>Produkt oder Leistung * <input name="produkt" required maxlength="200" placeholder="z. B. Lieferservice für Bio-Gemüse-Kisten" value="{{ form.produkt or '' }}"></label>
+  <label>Website mit dem Angebot (optional, Felix liest die Startseite) <input name="url" maxlength="500" placeholder="https://www.ihre-firma.de/angebot" value="{{ form.url or '' }}"></label>
+  <label>Beschreibung, so wie Kund:innen sie lesen würden * <textarea name="angebot" rows="6" required maxlength="5000">{{ form.angebot or '' }}</textarea></label>
+  <label>Geplante Funktionen, die getestet werden sollen (optional, eine pro Zeile, höchstens 8) <textarea name="funktionen" rows="5" maxlength="2000" placeholder="z. B. Lieferung am selben Tag&#10;App mit Rezeptvorschlägen&#10;Abo jederzeit pausieren">{{ form.funktionen or '' }}</textarea></label>
+  <label>Geplanter Preis (optional) <input name="preis" maxlength="200" placeholder="z. B. 29 € pro Monat" value="{{ form.preis or '' }}"></label>
+  <label>Wer soll gefragt werden?
+    <select name="zielgruppe_typ">
+      <option value="beide" {% if form.zielgruppe_typ in (None, '', 'beide') %}selected{% endif %}>Privat- und Geschäftskund:innen</option>
+      <option value="privat" {% if form.zielgruppe_typ == 'privat' %}selected{% endif %}>nur Privatkund:innen</option>
+      <option value="business" {% if form.zielgruppe_typ == 'business' %}selected{% endif %}>nur Geschäftskund:innen</option>
+    </select></label>
+  <label>Region
+    <select name="region_typ">
+      <option value="de" {% if form.region_typ != 'rhein-main' %}selected{% endif %}>ganz Deutschland</option>
+      <option value="rhein-main" {% if form.region_typ == 'rhein-main' %}selected{% endif %}>Rhein-Main</option>
+    </select></label>
+  <p class="muted">Alle Personas sind fiktiv. Das Ergebnis sind Hinweise und Hypothesen, keine Meinung echter Menschen.</p>
+</fieldset>

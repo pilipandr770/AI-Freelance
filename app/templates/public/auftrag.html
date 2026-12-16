@@ -21,7 +21,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="service" value="{{ service }}">
     <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
-    {% if "url" in svc.fields %}<label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>{% endif %}
+    {% if "url" in svc.fields and not svc.form %}<label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>{% endif %}
     {% if svc.form %}{% include svc.form %}{% endif %}
     {% if "region" in svc.fields %}<label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>{% endif %}
     {% if "zielgruppe" in svc.fields %}<label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>{% endif %}

@@ -121,3 +121,14 @@ Ablauf in zwei Schritten: (1) Felix liest den Shop-Zustand und schreibt einen JS
 prüft; (2) der Betreiber prüft/bearbeitet den Plan und klickt „Plan im Shop anwenden“ (genau einmal, Stopp-Schalter
 wirkt). Produkte entstehen deaktiviert, Blogartikel als Entwurf. Der Bericht an den Kunden listet alle Änderungen und
 erinnert daran, den Token zu widerrufen. Es gibt keinen offiziellen Skill dafür; die Anleitung steht in `SYSTEM`.
+
+### Fünfte Leistung: KI-Testpanel (synthetische Marktforschung)
+
+`app/orders/panel.py` + `app/orders/personas.py` (übernommen aus dem Club-Projekt `pilipandr770/club`, Markt-Panel):
+200 fiktive Personas aus 100 Rollen-Archetypen (62 privat, 38 geschäftlich) mit reproduzierbaren Zufallsmerkmalen lesen
+das Angebot (Beschreibung + optional die Startseite) und beantworten einzeln einen festen Fragebogen: Verständnis,
+Klarheit, Vertrauen, Kaufabsicht, Preisgrenze und Bewertung von bis zu 8 geplanten Funktionen
+(unverzichtbar/nützlich/egal/störend). Der Angebotsblock ist für alle Personas identisch und wird gecacht; Effort `low`,
+8 parallele Aufrufe, eine Wiederholung bei unbrauchbarer Antwort. Alle Zahlen (Kennzahlen, Funktions-Score,
+Preiskurve, Segmente) zählt Code; Claude gruppiert nur Freitexte zu Themen, Nennungen werden per ID exakt gezählt.
+Einzelantworten werden nicht gespeichert. Der Bericht kennzeichnet das Ergebnis klar als synthetisch.

@@ -44,11 +44,12 @@ def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
     if runners is None:
-        from . import ki_check, landing, seccheck
+        from . import ki_check, landing, panel, seccheck
         runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
                    "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
                    "landingpage": lambda inputs: landing.run(inputs, settings),
-                   "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", ""))}
+                   "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", "")),
+                   "ki-testpanel": lambda inputs: panel.run(inputs, settings)}
     return runners
 
 
@@ -84,7 +85,8 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "firma": 200, "inhaber": 200, "vertreten": 200, "anschrift": 400, "kontakt_telefon": 60,
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
-                "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000}
+                "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000,
+                "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20}
 
 
 @router.post("/auftrag")
@@ -113,6 +115,9 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     missing = [c for c in required if form.get(f"consent_{c}") != "1"]
     if missing:
         return again("Bitte alle Pflicht-Häkchen setzen.")
+    for key, allowed in svc.get("choices", {}).items():
+        if f.get(key) and f[key] not in allowed:
+            return again("Ungültige Auswahl.")
     secret_field = svc.get("secret_field", "")
     inputs = {k: f[k][:FIELD_LIMITS.get(k, 500)] for k in svc["fields"] if f.get(k) and k != secret_field}
     secret = f.get(secret_field, "") if secret_field else ""
@@ -124,7 +129,7 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         if not shop_setup.valid_token(secret):
             return again("Der API-Token sieht nicht richtig aus. Er beginnt mit ssk_ und wird im Shop-Admin unter „API-Token“ erstellt.")
     try:
-        if "url" in svc["fields"]:
+        if "url" in svc["fields"] and f.get("url"):
             inputs["url"] = normalize_url(f["url"])
         if f.get("bestehende_website"):
             inputs["bestehende_website"] = normalize_url(f["bestehende_website"])

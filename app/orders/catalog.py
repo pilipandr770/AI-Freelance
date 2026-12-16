@@ -76,4 +76,23 @@ SERVICES = {
                                       "den Plan geprüft hat. Ich widerrufe den Token nach der Lieferung.",
                            "rechte": "Ich habe die Rechte an den hochgeladenen Bildern und Texten."},
     },
+    "ki-testpanel": {
+        "title": "KI-Testpanel: 200 Personas prüfen Ihr Angebot",
+        "short": "Bevor Sie etwas starten: 200 fiktive KI-Personas, von der Studentin bis zum Geschäftsführer, lesen Ihre "
+                 "Website oder Ihr Angebot und sagen, ob sie es verstehen, ihm vertrauen, es kaufen würden, was es kosten "
+                 "darf und welche geplanten Funktionen ihnen wirklich wichtig sind.",
+        "deliverable": "Bericht (Deutsch) mit Kennzahlen, Ranking Ihrer geplanten Funktionen, Preiskurve, Zielgruppen, den "
+                       "häufigsten Bedenken und Empfehlungen. Synthetische Marktforschung: Hinweise und Hypothesen, kein "
+                       "Ersatz für Gespräche mit echten Kund:innen. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "eigene Anleitung (Markt-Panel aus dem Club-Projekt)",
+        "est_input_tokens": 220_000,
+        "est_output_tokens": 160_000,
+        "est_web_searches": 0,
+        "server_eur": 1.00,
+        "review_minutes": 30,
+        "form": "public/_panel_fields.html",
+        "fields": ["url", "produkt", "angebot", "funktionen", "preis", "zielgruppe_typ", "region_typ", "hinweise"],
+        "required": ["produkt", "angebot"],
+        "choices": {"zielgruppe_typ": ["beide", "privat", "business"], "region_typ": ["de", "rhein-main"]},
+    },
 }
