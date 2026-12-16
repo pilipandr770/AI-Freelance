@@ -70,6 +70,26 @@ class Settings:
     # Bearer token the agent uses to propose drafts (it can never publish)
     agent_api_token: str = field(default_factory=lambda: _env("AGENT_API_TOKEN"))
 
+    # ---- Client orders (phase 2) ----
+    # Orders stay closed on the public site until the owner sets ORDERS_ENABLED=true
+    orders_enabled: bool = field(default_factory=lambda: _env("ORDERS_ENABLED", "false").lower() == "true")
+    # Uploaded client images (Docker volume)
+    data_dir: str = field(default_factory=lambda: _env("DATA_DIR", "/srv/data"))
+    anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
+    claude_model: str = field(default_factory=lambda: _env("CLAUDE_MODEL", "claude-opus-5-5"))
+    # Stripe: use a restricted key that may only create Checkout Sessions (no refunds/payouts)
+    stripe_secret_key: str = field(default_factory=lambda: _env("STRIPE_SECRET_KEY"))
+    stripe_webhook_secret: str = field(default_factory=lambda: _env("STRIPE_WEBHOOK_SECRET"))
+    # Optional Stripe Tax Rate (19 %, inclusive) so the Stripe invoice shows the VAT line
+    stripe_tax_rate_id: str = field(default_factory=lambda: _env("STRIPE_TAX_RATE_ID"))
+    # Pricing inputs (EUR unless noted); the formula lives in app/orders/pricing.py
+    usd_eur: float = field(default_factory=lambda: float(_env("USD_EUR", "0.92") or 0.92))
+    review_hourly_eur: float = field(default_factory=lambda: float(_env("REVIEW_HOURLY_EUR", "60") or 60))
+    margin_pct: float = field(default_factory=lambda: float(_env("MARGIN_PCT", "30") or 30))
+    vat_pct: float = field(default_factory=lambda: float(_env("VAT_PCT", "19") or 19))
+    # SmartShop platform: Felix only talks to shops on <slug>.<SMARTSHOP_DOMAIN> (service "shop-einrichtung")
+    smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
+
     def validate(self) -> None:
         missing = [n for n, v in (("SECRET_KEY", self.secret_key), ("TOKEN_ENCRYPTION_KEY", self.token_key)) if not v]
         if missing:

@@ -1,0 +1,104 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Auftrag #{{ order.id }} – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h2>Auftrag #{{ order.id }} <span class="status {{ order.status }}">{{ order.status }}</span></h2>
+  <p>{{ svc.title }}</p>
+  <table>
+    <tr><th>Kunde</th><td>{{ order.customer_name }}{% if order.company %}, {{ order.company }}{% endif %} · <a href="mailto:{{ order.customer_email }}">{{ order.customer_email }}</a></td></tr>
+    {% for k, v in inputs.items() if k not in ("wettbewerber", "region", "zielgruppe", "hinweise", "bilder") %}<tr><th>{{ k }}</th><td class="preview">{{ v }}</td></tr>{% endfor %}
+    {% if inputs.bilder %}<tr><th>Bilder</th><td>{% for im in inputs.bilder %}<a href="/admin/orders/{{ order.id }}/website/img/{{ im.name }}" target="_blank">{{ im.name }}</a> ({{ im.width }}×{{ im.height }}) {% endfor %}</td></tr>{% endif %}
+    {% if order.revision_note %}<tr><th>Änderungswunsch</th><td class="preview">{{ order.revision_note }}</td></tr>{% endif %}
+    {% if inputs.wettbewerber %}<tr><th>Wettbewerber</th><td>{{ inputs.wettbewerber|join(", ") }}</td></tr>{% endif %}
+    {% if inputs.region %}<tr><th>Region</th><td>{{ inputs.region }}</td></tr>{% endif %}
+    {% if inputs.zielgruppe %}<tr><th>Zielgruppe</th><td>{{ inputs.zielgruppe }}</td></tr>{% endif %}
+    {% if inputs.hinweise %}<tr><th>Hinweise</th><td class="preview">{{ inputs.hinweise }}</td></tr>{% endif %}
+    <tr><th>Zustimmungen</th><td>{{ order.consents }}</td></tr>
+    <tr><th>Kundenlink</th><td><a href="/auftrag/{{ order.token }}" target="_blank">Statusseite öffnen</a></td></tr>
+    {% if order.payment_ref %}<tr><th>Zahlung</th><td>{{ order.payment_ref }} · {{ order.paid_at.strftime("%d.%m.%Y %H:%M") if order.paid_at else "" }}</td></tr>{% endif %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>Preis</h2>
+  <p>Aktuell: <strong>{{ eur(order.gross_cents) }}</strong> brutto ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.)</p>
+  {% if breakdown %}<p class="muted">Formel: KI {{ "%.2f"|format(breakdown.api_eur) }} € + Server {{ "%.2f"|format(breakdown.server_eur) }} € + Prüfung {{ "%.2f"|format(breakdown.review_eur) }} € + Marge {{ "%.2f"|format(breakdown.margin_eur) }} €, aufgerundet.</p>{% endif %}
+  {% if order.status in ("new", "quoted") %}
+  <form method="post" action="/admin/orders/{{ order.id }}/quote">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nettopreis ändern (€, leer = Formelpreis behalten) <input name="net_eur" inputmode="decimal"></label>
+    <label>Notiz für den Kunden (optional) <textarea name="note" rows="2" maxlength="2000">{{ order.owner_note }}</textarea></label>
+    <button>{{ "Angebot aktualisieren" if order.status == "quoted" else "Preis freigeben → Angebot an Kunden" }}</button>
+  </form>
+  <div class="row">
+    {% if order.status == "quoted" %}
+    <form method="post" action="/admin/orders/{{ order.id }}/mark-paid" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Als bezahlt markieren (Überweisung / Test)</button></form>
+    {% endif %}
+    <form method="post" action="/admin/orders/{{ order.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="note" placeholder="Grund (optional, sieht der Kunde)"><button class="danger">Ablehnen</button></form>
+  </div>
+  {% endif %}
+</section>
+
+{% if order.status in ("paid", "running", "failed", "revision") %}
+<section class="card {{ 'stopped' if stopped else '' }}">
+  <h2>Ausführung</h2>
+  {% if order.status == "running" %}<p>Felix arbeitet. Seite in ein paar Minuten neu laden.</p>{% endif %}
+  {% if order.error %}<p class="error">Fehler: {{ order.error }}</p>{% endif %}
+  {% if stopped %}<p><strong>Stopp-Schalter aktiv</strong>, Felix startet nicht.</p>
+  {% elif order.status != "running" %}
+  <form method="post" action="/admin/orders/{{ order.id }}/run"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Erneut versuchen" if order.status == "failed" else ("Änderung umsetzen" if order.status == "revision" else "Felix starten") }}</button></form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if plan %}
+<section class="card {{ 'stopped' if stopped else '' }}">
+  <h2>Shop-Plan {% if order.applied_at %}<span class="status delivered">angewendet {{ order.applied_at.strftime("%d.%m.%Y %H:%M") }}</span>{% endif %}</h2>
+  <p>Shop: <a href="{{ inputs.shop_url }}" target="_blank" rel="noopener">{{ inputs.shop_url }}</a> · Token {{ "gespeichert (verschlüsselt)" if order.secret_enc else "gelöscht" }}</p>
+  <p class="muted">{{ plan.settings|length }} Einstellungen · {{ plan.categories|length }} Kategorien · {{ plan.products|length }} Produkte (deaktiviert) · {{ plan.homepage_blocks|length }} Startseiten-Blöcke · {{ plan.blog_posts|length }} Blog-Entwürfe</p>
+  {% if order.error %}<p class="error">{{ order.error }}</p>{% endif %}
+  {% if order.status == "review" and not order.applied_at %}
+  <form method="post" action="/admin/orders/{{ order.id }}/plan">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Plan prüfen und bearbeiten (JSON, wird vor dem Speichern geprüft) <textarea name="plan_json" rows="28" class="code">{{ plan|tojson(indent=2) }}</textarea></label>
+    <button>Plan speichern</button>
+  </form>
+  {% if stopped %}<p><strong>Stopp-Schalter aktiv</strong>, nichts wird angewendet.</p>{% else %}
+  <form method="post" action="/admin/orders/{{ order.id }}/apply"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft → Plan im Shop anwenden</button></form>
+  <p class="muted">Läuft genau einmal. Danach Bericht prüfen und liefern; bei der Lieferung wird der Token gelöscht.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if order.result_md %}
+<section class="card">
+  <h2>Ergebnis {% if order.status == "review" %}prüfen{% endif %}</h2>
+  {% if usage %}<p class="muted">Modell(e): {{ usage.models|join(", ") }} · {{ usage.input_tokens }} Input / {{ usage.output_tokens }} Output-Tokens · {{ usage.web_searches }} Websuchen · API {{ "%.2f"|format(usage.api_cost_eur or 0) }} € (Preis kalkuliert mit {{ eur(order.est_api_cents) }})</p>{% endif %}
+  {% if usage.sanitized %}<p class="error">Automatisch entfernt: {{ usage.sanitized|join("; ") }}</p>{% endif %}
+  {% if usage.self_check %}<p><strong>Selbstprüfung:</strong></p><ul>{% for n in usage.self_check %}<li>{{ n }}</li>{% endfor %}</ul>{% elif files %}<p class="ok">Selbstprüfung ohne Befund.</p>{% endif %}
+  {% if files %}
+  <h3>Website</h3>
+  <p>{% for name in files %}<a href="/admin/orders/{{ order.id }}/website/{{ name }}" target="_blank">{{ name }}</a> {% endfor %}</p>
+  <iframe class="site-preview" src="/admin/orders/{{ order.id }}/website/index.html" title="Vorschau" sandbox="allow-same-origin"></iframe>
+  {% endif %}
+  <h3>{{ "Notiz an den Kunden" if files else "Vorschau (so sieht es der Kunde)" }}</h3>
+  <div class="report preview-report">{{ order.result_md|markdown|safe }}</div>
+  {% if order.status == "review" %}
+  <form method="post" action="/admin/orders/{{ order.id }}/result">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ "Notiz bearbeiten (Markdown)" if files else "Bericht bearbeiten (Markdown)" }} <textarea name="result_md" rows="24">{{ order.result_md }}</textarea></label>
+    {% if files %}
+    <label>index.html bearbeiten <textarea name="index_html" rows="16" class="code">{{ files["index.html"] }}</textarea></label>
+    <label>style.css bearbeiten <textarea name="style_css" rows="10" class="code">{{ files["style.css"] }}</textarea></label>
+    {% endif %}
+    <label>Ihre Prüfzeit in Minuten (erscheint im Transparenzbericht) <input name="review_minutes" type="number" min="0" max="1440" value="{{ order.review_minutes }}"></label>
+    <button>Speichern</button>
+  </form>
+  {% if plan and not order.applied_at %}<p class="muted">Liefern ist erst nach dem Anwenden des Plans möglich.</p>{% else %}
+  <form method="post" action="/admin/orders/{{ order.id }}/deliver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft → an Kunden liefern</button></form>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

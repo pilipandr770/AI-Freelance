@@ -72,3 +72,63 @@ aktuelle offizielle Dokumentation prüfen, die Regeln ändern sich.
 - LinkedIn (nur Unternehmensseite) und WhatsApp (nur Auftragsannahme/-status) folgen später.
 - Bilder für X (Media-Upload) folgen in Phase 2.
 - Schema wird beim Start mit `create_all` angelegt; für spätere Schemaänderungen Alembic einführen.
+
+## Phase 2: Kundenaufträge
+
+Erste Leistung: **„Sieht mich die KI?“** (SEO- und KI-Sichtbarkeits-Check einer Website).
+
+1. Kunde füllt `/auftrag` aus (nur Unternehmer, AGB, Datenschutz, KI-Hinweis). Der Preis wird per Formel berechnet
+   (`app/orders/pricing.py`: KI-Kosten × 1,5 + Server + Prüfzeit + Marge + USt.).
+2. Betreiber gibt den Preis in `/admin/orders` frei (oder ändert ihn / lehnt ab).
+3. Kunde bezahlt über Stripe Checkout (Rechnung von Stripe). Webhook `/stripe/webhook` markiert den Auftrag als bezahlt.
+   Ohne Stripe: „als bezahlt markieren“ (Überweisung oder eigener Test).
+4. Felix sammelt Fakten zur Website (`app/orders/sitecheck.py`: nur öffentliche Adressen, Größen- und Zeitlimits)
+   und schreibt mit Claude und dem offiziellen Anthropic-Skill `seo-audit` (`app/skills/`) einen Berichtsentwurf.
+5. Betreiber prüft und bearbeitet den Bericht, trägt die Prüfzeit ein und liefert. Der Kunde sieht Ergebnis und
+   Transparenzbericht (Modelle, Tokens, tatsächliche API-Kosten, Prüfzeit) auf seiner Statusseite.
+
+Der Stopp-Schalter verhindert auch das Starten von Aufträgen. Erstattungen gibt es nur manuell im Stripe-Dashboard;
+der Stripe-Schlüssel der App darf nur Checkout-Sessions anlegen. Einstellungen: Abschnitt „Client orders“ in `.env.example`.
+
+### Zweite Leistung: Sicherheits-Check von außen (passiv)
+
+`app/orders/seccheck.py` prüft nur, was ein Browser sieht: TLS-Zertifikat und -Version, Umleitung http→https,
+Sicherheits-Header (HSTS, CSP, Clickjacking, nosniff, Referrer-, Permissions-Policy), Versionsangaben in Headern und
+Quelltext, Cookie-Flags, gemischte Inhalte, unverschlüsselte Formulare, fremde Skripte ohne SRI, security.txt und
+die DNS-Einträge SPF, DMARC, CAA. Keine Portscans, keine Suche nach versteckten Pfaden, keine Angriffe.
+Note (A–F) und Status berechnet der Code; Claude erklärt nur. Der Kunde muss bestätigen, dass er Inhaber oder
+berechtigt ist. Für diese Leistung gibt es keinen offiziellen Skill; die Prüfliste orientiert sich am OWASP Secure
+Headers Project.
+
+### Dritte Leistung: Website-Visitenkarte / Landingpage
+
+`app/orders/landing.py`: Brief (Firma, Leistungen, Stil, Impressumsangaben) plus bis zu 5 Bilder. Bilder werden mit
+Pillow neu kodiert (WebP, max. 1600 px) und im Volume `appdata` gespeichert (`DATA_DIR`). Claude gestaltet mit dem
+offiziellen Anthropic-Skill `frontend-design` genau `index.html` + `style.css` und sieht dabei Logo und Fotos.
+Impressum und Datenschutz kommen aus festen Vorlagen. Regeln: kein JavaScript, keine externen Ressourcen; Verstöße
+entfernt `sanitize` und zeigt sie dem Betreiber, ebenso die Selbstprüfung (Titel, Beschreibung, H1, alt, Platzhalter).
+Vorschau läuft mit CSP `sandbox`. Der Betreiber kann HTML/CSS bearbeiten; der Kunde bekommt Vorschau, ZIP und eine
+Änderungsrunde.
+
+### Vierte Leistung: SmartShop einrichten
+
+`app/orders/shop_setup.py`: Der Kunde erstellt in seinem SmartShop-Admin einen API-Token (SmartShop API v1, Rechte
+`read`, `catalog:write`, `content:write`) und gibt ihn mit Sortiment, Texten und Bildern im Formular an. Der Token wird
+mit Fernet verschlüsselt (`Order.secret_enc`), nie in `inputs_json` oder Logs, und bei Lieferung/Ablehnung gelöscht.
+Felix kontaktiert nur `https://<slug>.<SMARTSHOP_DOMAIN>` ohne Redirects.
+
+Ablauf in zwei Schritten: (1) Felix liest den Shop-Zustand und schreibt einen JSON-Plan, den Code gegen eine Allowlist
+prüft; (2) der Betreiber prüft/bearbeitet den Plan und klickt „Plan im Shop anwenden“ (genau einmal, Stopp-Schalter
+wirkt). Produkte entstehen deaktiviert, Blogartikel als Entwurf. Der Bericht an den Kunden listet alle Änderungen und
+erinnert daran, den Token zu widerrufen. Es gibt keinen offiziellen Skill dafür; die Anleitung steht in `SYSTEM`.
+
+### Fünfte Leistung: KI-Testpanel (synthetische Marktforschung)
+
+`app/orders/panel.py` + `app/orders/personas.py` (übernommen aus dem Club-Projekt `pilipandr770/club`, Markt-Panel):
+200 fiktive Personas aus 100 Rollen-Archetypen (62 privat, 38 geschäftlich) mit reproduzierbaren Zufallsmerkmalen lesen
+das Angebot (Beschreibung + optional die Startseite) und beantworten einzeln einen festen Fragebogen: Verständnis,
+Klarheit, Vertrauen, Kaufabsicht, Preisgrenze und Bewertung von bis zu 8 geplanten Funktionen
+(unverzichtbar/nützlich/egal/störend). Der Angebotsblock ist für alle Personas identisch und wird gecacht; Effort `low`,
+8 parallele Aufrufe, eine Wiederholung bei unbrauchbarer Antwort. Alle Zahlen (Kennzahlen, Funktions-Score,
+Preiskurve, Segmente) zählt Code; Claude gruppiert nur Freitexte zu Themen, Nennungen werden per ID exakt gezählt.
+Einzelantworten werden nicht gespeichert. Der Bericht kennzeichnet das Ergebnis klar als synthetisch.

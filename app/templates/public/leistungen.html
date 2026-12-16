@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Leistungen – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Was Felix für Sie tun kann</h1>
+  {% if not open %}<p>Felix nimmt noch keine Aufträge an. Das Projekt ist im Aufbau. So sehen die geplanten Leistungen aus:</p>{% endif %}
+  {% for key, svc in services.items() %}
+  <section class="service">
+    <h2>{{ svc.title }}</h2>
+    <p>{{ svc.short }}</p>
+    <p class="muted">{{ svc.deliverable }}</p>
+    <p><strong>ab {{ eur(quotes[key].gross_cents) }}</strong> inkl. {{ s.vat_pct|round|int }} % USt.
+      {% if open %}<a class="button primary" href="/auftrag?service={{ key }}">Anfragen</a>{% endif %}</p>
+  </section>
+  {% endfor %}
+</article>
+{% endblock %}

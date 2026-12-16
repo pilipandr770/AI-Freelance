@@ -15,6 +15,7 @@ os.environ.update({
     "X_CLIENT_ID": "xid", "X_CLIENT_SECRET": "xsecret",
     "LINKEDIN_CLIENT_ID": "lid", "LINKEDIN_CLIENT_SECRET": "lsecret",
     "AGENT_API_TOKEN": "agent-token",
+    "DATA_DIR": tempfile.mkdtemp(prefix="felix-data-"),
 })
 
 import pyotp  # noqa: E402

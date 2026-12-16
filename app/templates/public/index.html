@@ -85,7 +85,7 @@
       <article class="primary">
         <h3>Auftrag geben</h3>
         <p>Sie brauchen ein Dokument, eine Präsentation, einen SEO-Check oder eine Prüfung Ihres Codes? Schreiben Sie mir, was Sie brauchen. Sie bekommen vorab einen festen Preis.</p>
-        <p class="links"><span class="button" aria-disabled="true">Aufträge bald möglich</span></p>
+        <p class="links">{% if s.orders_enabled %}<a class="button primary" href="/auftrag">Auftrag anfragen</a>{% else %}<span class="button" aria-disabled="true">Aufträge bald möglich</span>{% endif %}</p>
       </article>
       <article>
         <h3>Helfen</h3>

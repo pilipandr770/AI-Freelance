@@ -1,0 +1,23 @@
+<fieldset>
+  <legend>Ihr Unternehmen (für Website und Impressum)</legend>
+  <label>Firmenname * <input name="firma" required maxlength="200" value="{{ form.firma or '' }}"></label>
+  <label>Inhaber/in bzw. vollständiger Name laut Gewerbe * <input name="inhaber" required maxlength="200" value="{{ form.inhaber or '' }}"></label>
+  <label>Vertretungsberechtigt (bei GmbH, UG …; optional) <input name="vertreten" maxlength="200" value="{{ form.vertreten or '' }}"></label>
+  <label>Anschrift * <textarea name="anschrift" rows="2" required maxlength="400" placeholder="Straße Nr.&#10;PLZ Ort">{{ form.anschrift or '' }}</textarea></label>
+  <label>Telefon auf der Website <input name="kontakt_telefon" maxlength="60" value="{{ form.kontakt_telefon or '' }}"></label>
+  <label>E-Mail auf der Website * <input name="kontakt_email" type="email" required maxlength="200" value="{{ form.kontakt_email or '' }}"></label>
+  <label>USt-IdNr. (optional) <input name="ustid" maxlength="30" value="{{ form.ustid or '' }}"></label>
+  <label>Registergericht und -nummer (falls eingetragen) <span class="row"><input name="registergericht" maxlength="120" placeholder="Amtsgericht …" value="{{ form.registergericht or '' }}"><input name="registernummer" maxlength="60" placeholder="HRB …" value="{{ form.registernummer or '' }}"></span></label>
+</fieldset>
+<fieldset>
+  <legend>Inhalt und Gestaltung</legend>
+  <label>Branche * <input name="branche" required maxlength="200" placeholder="z. B. Malerbetrieb, Physiotherapie, Café" value="{{ form.branche or '' }}"></label>
+  <label>Ihre Leistungen * <textarea name="leistungen" rows="4" required maxlength="3000">{{ form.leistungen or '' }}</textarea></label>
+  <label>Wen wollen Sie erreichen? (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>
+  <label>Öffnungszeiten (optional) <textarea name="oeffnungszeiten" rows="2" maxlength="500">{{ form.oeffnungszeiten or '' }}</textarea></label>
+  <label>Stilwünsche (optional) <textarea name="stil" rows="2" maxlength="1000" placeholder="z. B. ruhig und hochwertig, oder bunt und verspielt; Websites, die Ihnen gefallen">{{ form.stil or '' }}</textarea></label>
+  <label>Farben (optional) <input name="farben" maxlength="300" placeholder="z. B. aus dem Logo übernehmen" value="{{ form.farben or '' }}"></label>
+  <label>Eigene Texte (optional, werden übernommen und sprachlich geglättet) <textarea name="texte" rows="5" maxlength="8000">{{ form.texte or '' }}</textarea></label>
+  <label>Bisherige Website (optional) <input name="bestehende_website" maxlength="500" value="{{ form.bestehende_website or '' }}"></label>
+  <label>Logo und bis zu 4 Fotos (JPG, PNG oder WebP, je max. 8 MB; optional) <input type="file" name="bilder" accept="image/jpeg,image/png,image/webp" multiple></label>
+</fieldset>

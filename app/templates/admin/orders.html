@@ -1,0 +1,26 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Aufträge – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Bereitschaft</h2>
+  <ul>
+    <li>Öffentliche Aufträge: {% if orders_enabled %}<span class="ok">offen</span>{% else %}<span class="error">geschlossen</span> (ORDERS_ENABLED=true in .env; Sie selbst können <a href="/auftrag">das Formular</a> schon testen){% endif %}</li>
+    <li>Claude API: {% if ai_ready %}<span class="ok">Schlüssel vorhanden</span>{% else %}<span class="error">ANTHROPIC_API_KEY fehlt</span>{% endif %}</li>
+    <li>Stripe: {% if stripe_ready %}<span class="ok">eingerichtet</span>{% else %}<span class="error">STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET fehlen</span> (Test-Aufträge: „als bezahlt markieren“){% endif %}</li>
+    <li>E-Mails: {% if mail_ready %}<span class="ok">SMTP eingerichtet</span>{% else %}<span class="muted">aus (SMTP_* in .env); Kunden sehen den Stand nur über ihren Link</span>{% endif %}</li>
+  </ul>
+</section>
+<section class="card">
+  <h2>Aufträge</h2>
+  <table>
+    <tr><th>#</th><th>Eingang</th><th>Kunde</th><th>Leistung</th><th>Preis</th><th>Status</th></tr>
+    {% for o in orders %}
+    <tr><td><a href="/admin/orders/{{ o.id }}">{{ o.id }}</a></td><td>{{ o.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+      <td>{{ o.customer_name }}{% if o.company %}, {{ o.company }}{% endif %}</td><td>{{ services[o.service].title if o.service in services else o.service }}</td>
+      <td>{{ eur(o.gross_cents) }}</td><td><span class="status {{ o.status }}">{{ o.status }}</span></td></tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">Noch keine Aufträge.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

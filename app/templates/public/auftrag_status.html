@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Auftrag #{{ order.id }} – Felix{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Auftrag #{{ order.id }}</h1>
+  <p><span class="status {{ order.status }}">{{ status_labels.get(order.status, order.status) }}</span></p>
+  <p>{{ svc.title }} · {{ inputs.url or inputs.firma }}</p>
+  <p class="muted">Bitte bewahren Sie den Link dieser Seite auf. Wer ihn kennt, sieht den Auftrag.</p>
+
+  {% if just_paid and order.status == "quoted" %}<p class="notice">Danke! Die Zahlung wird gerade bestätigt. Laden Sie die Seite in einer Minute neu.</p>{% endif %}
+
+  {% if order.status == "new" %}
+    <p>Ein Mensch prüft jetzt den Preis. Richtwert: <strong>{{ eur(order.gross_cents) }}</strong> inkl. USt.</p>
+  {% elif order.status == "quoted" %}
+    <h2>Angebot</h2>
+    <p><strong>{{ eur(order.gross_cents) }}</strong> inkl. {{ s.vat_pct|round|int }} % USt. ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.)</p>
+    {% if order.owner_note %}<p>{{ order.owner_note }}</p>{% endif %}
+    {% if stripe_ready %}
+    <form method="post" action="/auftrag/{{ order.token }}/bezahlen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="button primary">Jetzt bezahlen</button>
+    </form>
+    <p class="muted">Mit der Zahlung kommt der Vertrag nach den <a href="/agb">AGB</a> zustande. Sie erhalten eine Rechnung von Stripe.</p>
+    {% else %}
+    <p>Die Online-Zahlung wird gerade eingerichtet. Wir melden uns per E-Mail.</p>
+    {% endif %}
+  {% elif order.status == "revision" %}
+    <p>Ihr Änderungswunsch ist eingegangen. Felix überarbeitet die Website, danach prüft ein Mensch erneut.</p>
+  {% elif order.status in ("paid", "running", "failed") %}
+    <p>Bezahlt am {{ order.paid_at.strftime("%d.%m.%Y") if order.paid_at else "–" }}. Felix arbeitet, danach prüft ein Mensch das Ergebnis.</p>
+  {% elif order.status == "review" %}
+    <p>Das Ergebnis ist fertig und wird gerade von einem Menschen geprüft.</p>
+  {% elif order.status == "rejected" %}
+    <p>Diesen Auftrag können wir leider nicht annehmen. Es wurde nichts berechnet.</p>
+    {% if order.owner_note %}<p>{{ order.owner_note }}</p>{% endif %}
+  {% elif order.status == "delivered" %}
+    <p class="muted">KI-generiert, geprüft von {{ s.owner_name }} am {{ order.delivered_at.strftime("%d.%m.%Y") if order.delivered_at else "" }}.</p>
+    <div class="report">{{ order.result_md|markdown|safe }}</div>
+    {% if order.files_json and order.files_json != "{}" %}
+    <h2>Ihre Website</h2>
+    <p><a class="button primary" href="/auftrag/{{ order.token }}/website/index.html" target="_blank" rel="noopener">Vorschau öffnen</a>
+       <a class="button" href="/auftrag/{{ order.token }}/website.zip">Als ZIP herunterladen</a></p>
+    <p class="muted">Laden Sie den Inhalt der ZIP-Datei bei Ihrem Hoster hoch (Ordner der Domain). Bitte prüfen Sie vorher Impressum und Datenschutzerklärung und füllen Sie Platzhalter in eckigen Klammern aus.</p>
+    {% if order.revisions_used < (svc.revisions or 0) %}
+    <h3>Änderung wünschen</h3>
+    <form method="post" action="/auftrag/{{ order.token }}/aenderung">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Was soll anders werden? (eine Änderungsrunde ist im Preis enthalten) <textarea name="feedback" rows="4" minlength="10" maxlength="3000" required></textarea></label>
+      <button class="button">Änderung anfragen</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    <h2>Transparenzbericht</h2>
+    <table>
+      <tr><th>Modell(e)</th><td>{{ usage.models|join(", ") if usage.models else "–" }}</td></tr>
+      <tr><th>Methode</th><td>Offizieller Anthropic-Skill: {{ usage.skill or svc.skill }}</td></tr>
+      <tr><th>Tokens</th><td>{{ "{:,}".format((usage.input_tokens or 0) + (usage.cache_read_tokens or 0) + (usage.cache_write_tokens or 0)).replace(",", ".") }} gelesen, {{ "{:,}".format(usage.output_tokens or 0).replace(",", ".") }} geschrieben, {{ usage.web_searches or 0 }} Websuchen</td></tr>
+      <tr><th>Tatsächliche API-Kosten</th><td>{{ "%.4f"|format(usage.api_cost_usd or 0) }} USD{% if usage.previous_runs_cost_usd %} (plus {{ "%.4f"|format(usage.previous_runs_cost_usd) }} USD für die erste Version){% endif %}, rund {{ "%.2f"|format(usage.api_cost_eur or 0) | replace(".", ",") }} €</td></tr>
+      <tr><th>Prüfzeit Mensch</th><td>{{ order.review_minutes }} Minuten</td></tr>
+      <tr><th>Gezahlt</th><td>{{ eur(order.gross_cents) }}</td></tr>
+    </table>
+    <p class="muted">Fehler entdeckt? Schreiben Sie innerhalb von 14 Tagen an <a href="mailto:{{ s.owner_email }}?subject=Auftrag%20{{ order.id }}">{{ s.owner_email }}</a>, wir korrigieren kostenlos.</p>
+  {% endif %}
+</article>
+{% endblock %}

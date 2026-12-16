@@ -1,0 +1,98 @@
+"""Services Felix offers. Only services listed here can be ordered."""
+
+SERVICES = {
+    "ki-sichtbarkeit": {
+        "title": "Sieht mich die KI? SEO- und KI-Sichtbarkeits-Check",
+        "short": "SEO-Check Ihrer Website plus Prüfung, ob ChatGPT, Claude, Perplexity & Co. Ihre Seite lesen dürfen und verstehen.",
+        "deliverable": "Bericht (Deutsch) mit Ampel-Checkliste, Prioritäten und konkreten Korrekturen. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "seo-audit (Anthropic, marketing plugin)",
+        # inputs for the price estimate
+        "est_input_tokens": 80_000,
+        "est_output_tokens": 16_000,
+        "est_web_searches": 5,
+        "server_eur": 0.50,
+        "review_minutes": 20,
+        "fields": ["url", "region", "zielgruppe", "wettbewerber", "hinweise"],
+    },
+    "sicherheits-check": {
+        "title": "Sicherheits-Check von außen (passiv)",
+        "short": "Wie gut ist Ihre Website von außen geschützt? Felix prüft, was jeder Browser sieht: HTTPS und Zertifikat, "
+                 "Sicherheits-Header, Cookies, sichtbare Software-Versionen, fremde Skripte und den Schutz Ihrer E-Mail-Domain "
+                 "vor Fälschung (SPF, DMARC). Mit Note von A bis F.",
+        "deliverable": "Bericht (Deutsch) mit Note, den 3 wichtigsten Punkten und einer Anleitung zum Beheben. "
+                       "Kein Penetrationstest: Felix greift nichts an und sucht keine versteckten Dateien. "
+                       "Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "eigene Prüfliste nach OWASP Secure Headers",
+        "est_input_tokens": 20_000,
+        "est_output_tokens": 10_000,
+        "est_web_searches": 0,
+        "server_eur": 0.50,
+        "review_minutes": 15,
+        "fields": ["url", "hinweise"],
+        "extra_consents": {"rechte": "Ich bin Inhaber dieser Website und Domain oder ausdrücklich berechtigt, sie prüfen zu lassen."},
+    },
+    "landingpage": {
+        "title": "Website-Visitenkarte / Landingpage",
+        "short": "Eine moderne, schnelle Website auf einer Seite für Ihr Unternehmen: Leistungen, Kontakt, Bilder, "
+                 "dazu Impressum und Datenschutzerklärung. Ohne Cookies, ohne Tracking, ohne Google Fonts.",
+        "deliverable": "Fertige Website als ZIP zum Hochladen bei Ihrem Hoster, mit Vorschau. Eine Änderungsrunde "
+                       "ist im Preis enthalten. Lieferung in der Regel innerhalb von 3 Werktagen nach Zahlung.",
+        "skill": "frontend-design (Anthropic)",
+        "est_input_tokens": 40_000,
+        "est_output_tokens": 40_000,
+        "est_web_searches": 0,
+        "server_eur": 1.00,
+        "review_minutes": 60,
+        "revisions": 1,
+        "uploads": True,
+        "form": "public/_landing_fields.html",
+        "fields": ["firma", "inhaber", "vertreten", "anschrift", "kontakt_telefon", "kontakt_email", "ustid",
+                   "registergericht", "registernummer", "branche", "leistungen", "zielgruppe", "oeffnungszeiten",
+                   "stil", "farben", "texte", "bestehende_website", "hinweise"],
+        "required": ["firma", "inhaber", "anschrift", "kontakt_email", "branche", "leistungen"],
+        "extra_consents": {"rechte": "Ich habe die Rechte an den hochgeladenen Bildern und Texten.",
+                           "rechtstexte": "Mir ist klar, dass ich Impressum und Datenschutzerklärung vor der "
+                                          "Veröffentlichung selbst prüfen muss (keine Rechtsberatung)."},
+    },
+    "shop-einrichtung": {
+        "title": "SmartShop einrichten",
+        "short": "Sie haben einen Shop auf SmartShop eröffnet, aber er ist noch leer? Felix richtet ihn ein: Texte, "
+                 "Gestaltung, Kategorien, Produkte mit Beschreibungen, Startseite und bis zu 3 Blog-Entwürfe.",
+        "deliverable": "Ein Mensch prüft Felix' Plan, bevor etwas in Ihrem Shop geändert wird. Produkte werden deaktiviert "
+                       "angelegt, Blogartikel als Entwurf: Sie schalten selbst frei. Bis zu 12 Kategorien und 30 Produkte. "
+                       "Lieferung in der Regel innerhalb von 3 Werktagen nach Zahlung.",
+        "skill": "eigene Anleitung (SmartShop API v1)",
+        "est_input_tokens": 40_000,
+        "est_output_tokens": 14_000,
+        "est_web_searches": 0,
+        "server_eur": 0.50,
+        "review_minutes": 45,
+        "uploads": True,
+        "form": "public/_shop_fields.html",
+        "secret_field": "api_token",
+        "fields": ["shop_url", "api_token", "firma", "branche", "sortiment", "zielgruppe", "stil", "texte", "hinweise"],
+        "required": ["shop_url", "api_token", "firma", "branche", "sortiment"],
+        "extra_consents": {"zugriff": "Ich erlaube Felix, meinen Shop über den API-Token einzurichten, nachdem ein Mensch "
+                                      "den Plan geprüft hat. Ich widerrufe den Token nach der Lieferung.",
+                           "rechte": "Ich habe die Rechte an den hochgeladenen Bildern und Texten."},
+    },
+    "ki-testpanel": {
+        "title": "KI-Testpanel: 200 Personas prüfen Ihr Angebot",
+        "short": "Bevor Sie etwas starten: 200 fiktive KI-Personas, von der Studentin bis zum Geschäftsführer, lesen Ihre "
+                 "Website oder Ihr Angebot und sagen, ob sie es verstehen, ihm vertrauen, es kaufen würden, was es kosten "
+                 "darf und welche geplanten Funktionen ihnen wirklich wichtig sind.",
+        "deliverable": "Bericht (Deutsch) mit Kennzahlen, Ranking Ihrer geplanten Funktionen, Preiskurve, Zielgruppen, den "
+                       "häufigsten Bedenken und Empfehlungen. Synthetische Marktforschung: Hinweise und Hypothesen, kein "
+                       "Ersatz für Gespräche mit echten Kund:innen. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "eigene Anleitung (Markt-Panel aus dem Club-Projekt)",
+        "est_input_tokens": 220_000,
+        "est_output_tokens": 160_000,
+        "est_web_searches": 0,
+        "server_eur": 1.00,
+        "review_minutes": 30,
+        "form": "public/_panel_fields.html",
+        "fields": ["url", "produkt", "angebot", "funktionen", "preis", "zielgruppe_typ", "region_typ", "hinweise"],
+        "required": ["produkt", "angebot"],
+        "choices": {"zielgruppe_typ": ["beide", "privat", "business"], "region_typ": ["de", "rhein-main"]},
+    },
+}
