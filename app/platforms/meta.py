@@ -1,0 +1,121 @@
+"""Facebook Pages + Instagram professional accounts via Facebook Login for Business.
+
+Docs: https://developers.facebook.com/documentation/instagram-platform/content-publishing
+Only the permissions shown in the review screencast are requested.
+"""
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+
+from .base import ConnectionData, OAuthError, Provider, PublishError, check
+
+SCOPES = [
+    "pages_show_list",
+    "pages_read_engagement",
+    "pages_manage_posts",
+    "instagram_basic",
+    "instagram_content_publish",
+    "business_management",
+]
+
+
+class MetaProvider(Provider):
+    key = "meta"
+    label = "Facebook-Seite & Instagram"
+
+    @property
+    def graph(self) -> str:
+        return f"https://graph.facebook.com/{self.s.meta_graph_version}"
+
+    def configured(self) -> bool:
+        return bool(self.s.meta_app_id and self.s.meta_app_secret)
+
+    def authorize_url(self, state: str, code_verifier: str) -> str:
+        q = {
+            "client_id": self.s.meta_app_id,
+            "redirect_uri": self.redirect_uri,
+            "state": state,
+            "response_type": "code",
+            "scope": ",".join(SCOPES),
+        }
+        return f"https://www.facebook.com/{self.s.meta_graph_version}/dialog/oauth?{urlencode(q)}"
+
+    def exchange(self, code: str, code_verifier: str) -> list[ConnectionData]:
+        short = check(self.http.get(f"{self.graph}/oauth/access_token", params={
+            "client_id": self.s.meta_app_id,
+            "client_secret": self.s.meta_app_secret,
+            "redirect_uri": self.redirect_uri,
+            "code": code,
+        }))
+        long = check(self.http.get(f"{self.graph}/oauth/access_token", params={
+            "grant_type": "fb_exchange_token",
+            "client_id": self.s.meta_app_id,
+            "client_secret": self.s.meta_app_secret,
+            "fb_exchange_token": short["access_token"],
+        }))
+        user_token = long["access_token"]
+        fields = "id,name,access_token,instagram_business_account{id,username}"
+        pages = check(self.http.get(f"{self.graph}/me/accounts", params={
+            "fields": fields, "access_token": user_token,
+        })).get("data", [])
+        if not pages:
+            # Facebook Login for Business can grant a Page that /me/accounts does not list
+            # (e.g. access through a business portfolio). The granted Page IDs are in the
+            # token's granular scopes; read each Page directly.
+            pages = [check(self.http.get(f"{self.graph}/{page_id}", params={
+                "fields": fields, "access_token": user_token,
+            })) for page_id in self._granted_page_ids(user_token)]
+        result: list[ConnectionData] = []
+        for page in pages:
+            if not page.get("access_token"):
+                continue
+            # Page tokens obtained from a long-lived user token do not expire.
+            result.append(ConnectionData("facebook", page["id"], page.get("name", ""), page["access_token"],
+                                         scopes=SCOPES))
+            ig = page.get("instagram_business_account")
+            if ig:
+                result.append(ConnectionData("instagram", ig["id"], "@" + ig.get("username", ig["id"]),
+                                             page["access_token"], scopes=SCOPES))
+        if not result:
+            raise OAuthError("Keine Facebook-Seite freigegeben. Bitte bei der Anmeldung eine Seite auswählen.")
+        return result
+
+    def _granted_page_ids(self, user_token: str) -> list[str]:
+        info = check(self.http.get(f"{self.graph}/debug_token", params={
+            "input_token": user_token,
+            "access_token": f"{self.s.meta_app_id}|{self.s.meta_app_secret}",
+        })).get("data", {})
+        ids: list[str] = []
+        for grant in info.get("granular_scopes", []):
+            if grant.get("scope") in ("pages_show_list", "pages_manage_posts", "pages_read_engagement"):
+                for target in grant.get("target_ids", []):
+                    if target not in ids:
+                        ids.append(target)
+        return ids
+
+    def publish(self, platform: str, external_id: str, token: str, text: str, image_url: str = "") -> str:
+        if platform == "facebook":
+            if image_url:
+                data = check(self.http.post(f"{self.graph}/{external_id}/photos",
+                                            data={"url": image_url, "caption": text, "access_token": token}),
+                             PublishError)
+                return data.get("post_id") or data["id"]
+            data = check(self.http.post(f"{self.graph}/{external_id}/feed",
+                                        data={"message": text, "access_token": token}), PublishError)
+            return data["id"]
+        if platform == "instagram":
+            if not image_url:
+                raise PublishError("Instagram braucht ein Bild (öffentliche Bild-URL).")
+            container = check(self.http.post(f"{self.graph}/{external_id}/media",
+                                             data={"image_url": image_url, "caption": text, "access_token": token}),
+                              PublishError)
+            data = check(self.http.post(f"{self.graph}/{external_id}/media_publish",
+                                        data={"creation_id": container["id"], "access_token": token}),
+                         PublishError)
+            return data["id"]
+        raise PublishError(f"Unbekannte Plattform {platform}")
+
+
+def parse_expiry(seconds) -> datetime | None:
+    if not seconds:
+        return None
+    return datetime.now(timezone.utc) + timedelta(seconds=int(seconds))

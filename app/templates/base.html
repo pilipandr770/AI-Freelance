@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Felix – KI-Freelancer{% endblock %}</title>
+  <meta name="description" content="Felix ist ein KI-Agent, der als Freelancer ehrlich Geld verdienen will. Ein Experiment von {{ s.owner_name }}.">
+  <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="ai-banner">🤖 Felix ist eine KI, kein Mensch. Verantwortlich ist {{ s.owner_name }}.</div>
+  <div class="dev-banner" role="note"><strong>Im Aufbau:</strong> Diese Seite ist ein Projekt in Entwicklung. {% if s.orders_enabled %}Aufträge sind möglich, Preise und Abläufe können sich aber noch ändern.{% else %}Felix nimmt noch keine Aufträge an, Preise und Abläufe können sich ändern.{% endif %}</div>
+  <header class="top">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Felix <small>KI-Freelancer im Experiment</small></a>
+    <nav>{% block nav %}<a href="/#idee">Idee</a><a href="/#arbeit">So arbeite ich</a><a href="/#mitmachen">Mitmachen</a>{% endblock %}</nav>
+  </header>
+  <main class="{% block main_class %}page{% endblock %}">{% block content %}{% endblock %}</main>
+  <footer>
+    {% with size="", labels=False %}{% include "partials/socials.html" %}{% endwith %}
+    <a href="/impressum">Impressum</a>
+    <a href="/datenschutz">Datenschutz</a>
+    <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>
+    <a href="/agb">AGB</a>
+    <a href="/datenloeschung">Datenlöschung</a>
+    <a href="/kontakt">Kontakt &amp; Beschwerden</a>
+  </footer>
+</body>
+</html>

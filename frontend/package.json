@@ -1,0 +1,12 @@
+{
+  "name": "felix-frontend",
+  "private": true,
+  "description": "Builds app/static/js/felix3d.js (Three.js scene). Run: npm ci && npm run build",
+  "scripts": {
+    "build": "esbuild src/felix3d.js --bundle --minify --format=esm --target=es2020 --outfile=../app/static/js/felix3d.js --legal-comments=linked"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

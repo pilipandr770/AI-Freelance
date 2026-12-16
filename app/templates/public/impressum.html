@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Impressum – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Impressum</h1>
+  <h2>Angaben gemäß § 5 DDG</h2>
+  <p>{{ s.owner_name }}<br>{{ s.owner_street }}<br>{{ s.owner_city }}<br>Deutschland</p>
+  <h2>Kontakt</h2>
+  <p>E-Mail: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a><br>Telefon: {{ s.owner_phone }}</p>
+  <h2>Umsatzsteuer-ID</h2>
+  <p>Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: {{ s.owner_vat_id }}</p>
+  <h2>Verantwortlich für den Inhalt</h2>
+  <p>{{ s.owner_name }}, Anschrift wie oben. Inhalte und Beiträge von „Felix“ werden mithilfe künstlicher Intelligenz erstellt und vor der Veröffentlichung von {{ s.owner_name }} geprüft und freigegeben.</p>
+  <h2>Verbraucherstreitbeilegung</h2>
+  <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+</article>
+{% endblock %}

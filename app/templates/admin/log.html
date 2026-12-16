@@ -1,0 +1,10 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Protokoll – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Protokoll</h1>
+  <table><tr><th>Zeit (UTC)</th><th>Wer</th><th>Aktion</th><th>Details</th></tr>
+  {% for e in entries %}<tr><td>{{ e.created_at.strftime("%d.%m.%Y %H:%M:%S") }}</td><td>{{ e.actor }}</td><td>{{ e.action }}</td><td>{{ e.detail }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Entwurf #{{ draft.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Entwurf #{{ draft.id }} <span class="status {{ draft.status }}">{{ draft.status }}</span></h1>
+  <p class="muted">Erstellt von {{ "Felix (KI)" if draft.created_by == "agent" else "Betreiber" }} am {{ draft.created_at.strftime("%d.%m.%Y %H:%M") }}</p>
+  <h2>Vorschau (so wird veröffentlicht)</h2>
+  <div class="preview">{% if draft.image_url %}<img src="{{ draft.image_url }}" alt="Bild zum Beitrag">{% endif %}<p>{{ final_text }}</p></div>
+</section>
+
+<section class="card">
+  <h2>Zielkonten</h2>
+  <form method="post" action="/admin/drafts/{{ draft.id }}/targets">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}" {{ "checked" if c.id in selected }} {{ "disabled" if draft.status == "published" }}> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}</label>{% endfor %}
+    {% if draft.status != "published" %}<button class="secondary">Ziele speichern (Freigabe wird zurückgesetzt)</button>{% endif %}
+  </form>
+</section>
+
+<section class="card row">
+  {% if draft.status == "draft" %}
+    <form method="post" action="/admin/drafts/{{ draft.id }}/approve"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Freigeben</button></form>
+  {% endif %}
+  {% if draft.status in ("approved", "failed") %}
+    {% if stopped %}<p class="error">Stopp-Schalter aktiv – Veröffentlichen gesperrt.</p>
+    {% else %}<form method="post" action="/admin/drafts/{{ draft.id }}/publish"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt veröffentlichen</button></form>{% endif %}
+  {% endif %}
+  {% if draft.status != "published" and draft.status != "rejected" %}
+    <form method="post" action="/admin/drafts/{{ draft.id }}/reject"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Ablehnen</button></form>
+  {% endif %}
+</section>
+
+{% if pubs %}
+<section class="card">
+  <h2>Ergebnisse</h2>
+  <table><tr><th>Plattform</th><th>OK</th><th>Post-ID / Fehler</th><th>Zeit</th></tr>
+  {% for p in pubs %}<tr><td>{{ platform_labels.get(p.platform, p.platform) }}</td><td>{{ "✓" if p.ok else "✗" }}</td><td>{{ p.external_post_id or p.error }}</td><td>{{ p.created_at.strftime("%d.%m.%Y %H:%M") }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

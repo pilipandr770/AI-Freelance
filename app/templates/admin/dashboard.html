@@ -1,0 +1,67 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Dashboard – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+
+<section class="card {{ 'stopped' if stopped else '' }}">
+  <h2>Stopp-Schalter</h2>
+  {% if stopped %}
+    <p><strong>Alle automatischen Aktionen sind gestoppt.</strong> Felix kann keine Entwürfe einreichen, nichts wird veröffentlicht.</p>
+    <form method="post" action="/admin/resume"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Wieder aktivieren</button></form>
+  {% else %}
+    <p>Aktiv. Ein Klick stoppt sofort alle Veröffentlichungen und Eingaben des Agenten.</p>
+    <form method="post" action="/admin/stop"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">STOPP</button></form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Verbundene Konten</h2>
+  <table>
+    <tr><th>Plattform</th><th>Konto</th><th>Läuft ab</th><th></th></tr>
+    {% for c in connections %}
+    <tr>
+      <td>{{ platform_labels.get(c.platform, c.platform) }}</td>
+      <td>{{ c.display_name }}</td>
+      <td>{{ c.expires_at.strftime("%d.%m.%Y") if c.expires_at else "–" }}</td>
+      <td><form method="post" action="/admin/connections/{{ c.id }}/delete" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Trennen</button></form></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">Noch keine Konten verbunden.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="row">
+    {% for key, p in providers %}
+      {% if p.configured() %}<a class="button" href="/admin/connect/{{ key }}">{{ p.label }} verbinden</a>
+      {% else %}<span class="button disabled" title="Zugangsdaten in .env fehlen">{{ p.label }} (nicht konfiguriert)</span>{% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Neuer Entwurf</h2>
+  <form method="post" action="/admin/drafts">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Text <textarea name="text" rows="5" required maxlength="5000"></textarea></label>
+    <label>Bild-URL (https, öffentlich erreichbar; für Instagram Pflicht) <input name="image_url" type="url"></label>
+    <label class="check"><input type="checkbox" name="ai_generated_media" value="true"> Bild ist KI-generiert (wird gekennzeichnet)</label>
+    {% if connections %}<fieldset><legend>Zielkonten</legend>
+      {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}"> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}</label>{% endfor %}
+    </fieldset>{% endif %}
+    <button type="submit">Entwurf speichern</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Entwürfe</h2>
+  <table>
+    <tr><th>#</th><th>Text</th><th>Von</th><th>Status</th></tr>
+    {% for d in drafts %}
+    <tr><td><a href="/admin/drafts/{{ d.id }}">{{ d.id }}</a></td><td>{{ d.text[:80] }}{% if d.text|length > 80 %}…{% endif %}</td>
+        <td>{{ "Felix" if d.created_by == "agent" else "Betreiber" }}</td><td><span class="status {{ d.status }}">{{ d.status }}</span></td></tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">Keine Entwürfe.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}
