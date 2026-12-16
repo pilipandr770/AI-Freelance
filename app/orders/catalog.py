@@ -95,4 +95,20 @@ SERVICES = {
         "required": ["produkt", "angebot"],
         "choices": {"zielgruppe_typ": ["beide", "privat", "business"], "region_typ": ["de", "rhein-main"]},
     },
+    "barrierefreiheit": {
+        "title": "Barrierefreiheits-Check (BFSG)",
+        "short": "Können Menschen mit Seh-, Hör- oder motorischen Einschränkungen Ihre Website nutzen? Felix prüft bis zu "
+                 "3 Seiten automatisch nach den Grundregeln der WCAG 2.1: Alternativtexte, Beschriftung von Formularen, "
+                 "Kontraste, Überschriften, Tastatur-Fokus, Zoom und den Hinweis zur Barrierefreiheit. Mit Note von A bis F.",
+        "deliverable": "Bericht (Deutsch) mit Note, den 3 wichtigsten Punkten, Tabelle aller Prüfungen und konkreten "
+                       "Korrekturen mit Code-Beispielen. Automatische Tests finden nur einen Teil der Barrieren; keine "
+                       "Rechtsberatung. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "eigene Prüfliste nach WCAG 2.1 AA",
+        "est_input_tokens": 40_000,
+        "est_output_tokens": 12_000,
+        "est_web_searches": 0,
+        "server_eur": 0.50,
+        "review_minutes": 20,
+        "fields": ["url", "weitere_seiten", "hinweise"],
+    },
 }

@@ -44,12 +44,13 @@ def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
     if runners is None:
-        from . import ki_check, landing, panel, seccheck
+        from . import a11y, ki_check, landing, panel, seccheck
         runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
                    "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
                    "landingpage": lambda inputs: landing.run(inputs, settings),
                    "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", "")),
-                   "ki-testpanel": lambda inputs: panel.run(inputs, settings)}
+                   "ki-testpanel": lambda inputs: panel.run(inputs, settings),
+                   "barrierefreiheit": lambda inputs: a11y.run(inputs, settings)}
     return runners
 
 
@@ -86,7 +87,8 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
                 "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000,
-                "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20}
+                "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20,
+                "weitere_seiten": 1000}
 
 
 @router.post("/auftrag")
@@ -131,6 +133,9 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     try:
         if "url" in svc["fields"] and f.get("url"):
             inputs["url"] = normalize_url(f["url"])
+        if f.get("weitere_seiten") and inputs.get("url"):
+            from .a11y import extra_pages
+            inputs["weitere_seiten"] = "\n".join(extra_pages(f["weitere_seiten"], inputs["url"]))
         if f.get("bestehende_website"):
             inputs["bestehende_website"] = normalize_url(f["bestehende_website"])
         if "wettbewerber" in svc["fields"]:

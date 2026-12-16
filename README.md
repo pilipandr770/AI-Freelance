@@ -132,3 +132,13 @@ Klarheit, Vertrauen, Kaufabsicht, Preisgrenze und Bewertung von bis zu 8 geplant
 8 parallele Aufrufe, eine Wiederholung bei unbrauchbarer Antwort. Alle Zahlen (Kennzahlen, Funktions-Score,
 Preiskurve, Segmente) zählt Code; Claude gruppiert nur Freitexte zu Themen, Nennungen werden per ID exakt gezählt.
 Einzelantworten werden nicht gespeichert. Der Bericht kennzeichnet das Ergebnis klar als synthetisch.
+
+### Sechste Leistung: Barrierefreiheits-Check (BFSG)
+
+`app/orders/a11y.py`: Passiv, bis zu 3 Seiten derselben Website (Startseite + 2 vom Kunden genannte) und bis zu 3
+eigene Stylesheets. Ein kleiner DOM-Baum (stdlib `HTMLParser`) prüft Grundregeln der WCAG 2.1 AA: `lang`, Titel,
+Zoom-Sperre, Alternativtexte, Formular-Beschriftungen, Namen von Links/Schaltflächen, unklare Linktexte,
+Überschriften, Sprunglink, Landmarks, iframe-Titel, positiver `tabindex`, Autoplay, doppelte IDs, Tabellenköpfe,
+Link zur Barrierefreiheits-Erklärung, Farbkontrast (eindeutige Farbpaare im CSS) und entfernter Fokusrahmen. Note A–F
+per Code (gleiche Gewichtung wie beim Sicherheits-Check); Claude erklärt nur. Kein offizieller Skill vorhanden; keine
+Rechtsberatung, der Bericht nennt die Grenzen automatischer Tests.
