@@ -18,10 +18,10 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf, templates
-from ..models import Order, Owner
+from ..models import Order, Owner, Watch, WatchReport
 from ..security import decrypt, encrypt
 from ..services import audit, automation_stopped
-from . import mailer, pricing, shop_setup, stripe_pay, uploads
+from . import mailer, pricing, shop_setup, stripe_pay, uploads, waechter
 from .catalog import SERVICES
 from .sitecheck import UnsafeURL, normalize_url
 
@@ -44,12 +44,15 @@ def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
     if runners is None:
-        from . import ki_check, landing, panel, seccheck
+        from . import a11y, documents, ki_check, landing, panel, seccheck
         runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
                    "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
                    "landingpage": lambda inputs: landing.run(inputs, settings),
                    "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", "")),
-                   "ki-testpanel": lambda inputs: panel.run(inputs, settings)}
+                   "ki-testpanel": lambda inputs: panel.run(inputs, settings),
+                   "barrierefreiheit": lambda inputs: a11y.run(inputs, settings),
+                   "dokumente": lambda inputs: documents.run(inputs, settings),
+                   "website-waechter": lambda inputs: waechter.run(inputs, settings)}
     return runners
 
 
@@ -86,7 +89,9 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
                 "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000,
-                "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20}
+                "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20,
+                "weitere_seiten": 1000, "dokumenttyp": 20, "titel": 200, "zweck": 500, "inhalt": 15000,
+                "umfang": 200}
 
 
 @router.post("/auftrag")
@@ -131,6 +136,9 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     try:
         if "url" in svc["fields"] and f.get("url"):
             inputs["url"] = normalize_url(f["url"])
+        if f.get("weitere_seiten") and inputs.get("url"):
+            from .a11y import extra_pages
+            inputs["weitere_seiten"] = "\n".join(extra_pages(f["weitere_seiten"], inputs["url"]))
         if f.get("bestehende_website"):
             inputs["bestehende_website"] = normalize_url(f["bestehende_website"])
         if "wettbewerber" in svc["fields"]:
@@ -193,6 +201,8 @@ def order_status(token: str, request: Request, bezahlt: str = "", db: Session = 
     order = _by_token(db, token)
     return render(request, "public/auftrag_status.html", order=order, svc=SERVICES.get(order.service, {}),
                   inputs=json.loads(order.inputs_json), usage=json.loads(order.usage_json or "{}"),
+                  files=json.loads(order.files_json or "{}"), watch=_watch_of(db, order),
+                  watch_reports=_watch_reports(db, order, sent_only=True),
                   just_paid=bool(bezahlt), stripe_ready=stripe_pay.configured(settings))
 
 
@@ -260,7 +270,10 @@ def run_order(order_id: int) -> None:
         inputs = json.loads(order.inputs_json)
         inputs["_order_id"] = order.id
         files = json.loads(order.files_json or "{}")
-        if order.revision_note and files:
+        if order.revision_note and files.get("_docs"):
+            inputs["_revision"] = {"feedback": order.revision_note, "document": files["_docs"][0]["name"],
+                                   "round": order.revisions_used + 1}
+        elif order.revision_note and files:
             inputs["_revision"] = {"feedback": order.revision_note, "index_html": files.get("index.html", ""),
                                    "style_css": files.get("style.css", "")}
         if order.secret_enc:  # only in memory for this run, never written back to inputs_json
@@ -320,6 +333,7 @@ def order_admin(order_id: int, request: Request, owner: Owner = Depends(current_
                   breakdown=json.loads(order.price_breakdown or "{}"), stopped=automation_stopped(db),
                   files=json.loads(order.files_json or "{}"),
                   plan=json.loads(order.plan_json).get("plan") if order.plan_json else None,
+                  watch=_watch_of(db, order), watch_reports=_watch_reports(db, order),
                   flash=request.session.pop("flash", ""))
 
 
@@ -439,6 +453,8 @@ def order_deliver(order_id: int, request: Request, background: BackgroundTasks, 
     order.revision_note = ""
     db.commit()
     audit(db, owner.email, "order_delivered", f"#{order.id}")
+    if order.service == "website-waechter" and waechter.start_watch(db, order):
+        audit(db, owner.email, "watch_started", f"#{order.id}")
     background.add_task(_notify, order.customer_email, f"Ihr Ergebnis für Auftrag #{order.id} ist fertig",
                         f"Guten Tag {order.customer_name},\n\nIhr Ergebnis ist fertig und wurde von einem Menschen "
                         f"geprüft. Sie finden es hier, zusammen mit dem Transparenzbericht:\n{_status_link(order)}")
@@ -526,6 +542,8 @@ SITE_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=ut
 
 def _site_file(order: Order, path: str) -> Response:
     files = json.loads(order.files_json or "{}")
+    if "index.html" not in files and not path.startswith("img/"):
+        raise HTTPException(404)
     if path.startswith("img/"):
         body = uploads.read(order.id, path[4:])
     else:
@@ -562,7 +580,7 @@ def client_site(token: str, path: str, db: Session = Depends(get_db)):
 @router.get("/auftrag/{token}/website.zip")
 def client_site_zip(token: str, db: Session = Depends(get_db)):
     order = _by_token(db, token)
-    if order.status != "delivered" or order.files_json in ("", "{}"):
+    if order.status != "delivered" or "index.html" not in json.loads(order.files_json or "{}"):
         raise HTTPException(404)
     return Response(_site_zip(order), media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="website-auftrag-{order.id}.zip"'})
@@ -588,9 +606,156 @@ def client_revision(token: str, request: Request, background: BackgroundTasks, c
     return RedirectResponse(f"/auftrag/{order.token}", status_code=303)
 
 
+# ---------------------------------------------------------------- generated documents: download, owner replacement
+
+def _doc_response(order: Order, name: str) -> Response:
+    from .documents import mime_for, read_doc
+    listed = {d["name"] for d in json.loads(order.files_json or "{}").get("_docs", [])}
+    body = read_doc(order.id, name) if name in listed else None
+    if body is None:
+        raise HTTPException(404)
+    return Response(body, media_type=mime_for(name),
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Content-Type-Options": "nosniff",
+                             "Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+@router.get("/auftrag/{token}/dokument/{name}")
+def client_document(token: str, name: str, db: Session = Depends(get_db)):
+    order = _by_token(db, token)
+    if order.status != "delivered":
+        raise HTTPException(404)
+    return _doc_response(order, name)
+
+
+@router.get("/admin/orders/{order_id}/dokument/{name}")
+def admin_document(order_id: int, name: str, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    return _doc_response(_order(db, order_id), name)
+
+
+@router.post("/admin/orders/{order_id}/dokument")
+async def admin_document_replace(order_id: int, request: Request, owner: Owner = Depends(current_owner),
+                                 db: Session = Depends(get_db)):
+    """The owner fixes the file in PowerPoint/Word/Excel and uploads the corrected version before delivery."""
+    from .documents import MAX_FILE_BYTES, DocumentError, docs_dir, inspect_file
+    form = await request.form()
+    require_csrf(request, str(form.get("csrf", "")))
+    order = _order(db, order_id)
+    files = json.loads(order.files_json or "{}")
+    docs = files.get("_docs", [])
+    name = str(form.get("name", ""))
+    item = form.get("datei")
+    if order.status != "review" or name not in {d["name"] for d in docs} or not hasattr(item, "read"):
+        raise HTTPException(400, "Nur Dateien in Prüfung können ersetzt werden.")
+    data = await item.read(MAX_FILE_BYTES + 1)
+    if not str(getattr(item, "filename", "")).lower().endswith(name.rsplit(".", 1)[-1]):
+        request.session["flash"] = "Bitte eine Datei mit derselben Endung hochladen."
+        return _back(order_id)
+    try:
+        info = inspect_file(name, data)
+    except DocumentError as exc:
+        request.session["flash"] = f"Nicht ersetzt: {exc}"
+        return _back(order_id)
+    (docs_dir(order.id) / name).write_bytes(data)
+    for d in docs:
+        if d["name"] == name:
+            d.clear()
+            d.update({"name": name, "size": len(data), "edited_by_owner": True, **info})
+    order.files_json = json.dumps(files, ensure_ascii=False)
+    db.commit()
+    audit(db, owner.email, "order_document_replaced", f"#{order.id} {name}")
+    request.session["flash"] = f"{name} ersetzt."
+    return _back(order_id)
+
+
+# ---------------------------------------------------------------- Website-Wächter: monthly reports
+
+def _watch_of(db: Session, order: Order) -> Watch | None:
+    return db.scalar(select(Watch).where(Watch.order_id == order.id))
+
+
+def _watch_reports(db: Session, order: Order, sent_only: bool = False) -> list[WatchReport]:
+    watch = _watch_of(db, order)
+    if watch is None:
+        return []
+    q = select(WatchReport).where(WatchReport.watch_id == watch.id)
+    if sent_only:
+        q = q.where(WatchReport.status == "sent")
+    return list(db.scalars(q.order_by(WatchReport.number.desc())).all())
+
+
+def _watch_notify(order: Order, number: int, alerts: int) -> None:
+    flag = "❗ " if alerts else ""
+    _notify(settings.owner_email, f"{flag}Wächter #{order.id}: Prüfung {number} zur Freigabe",
+            f"{alerts} Warnung(en).\n{settings.base_url}/admin/orders/{order.id}")
+
+
+def run_watches() -> int:
+    return waechter.run_due(SessionLocal, notify=_watch_notify, stopped=automation_stopped)
+
+
+def _report(db: Session, order_id: int, report_id: int) -> tuple[Order, WatchReport]:
+    order = _order(db, order_id)
+    watch = _watch_of(db, order)
+    rep = db.get(WatchReport, report_id)
+    if watch is None or rep is None or rep.watch_id != watch.id:
+        raise HTTPException(404)
+    return order, rep
+
+
+@router.post("/admin/orders/{order_id}/waechter/{report_id}")
+def watch_report_action(order_id: int, report_id: int, request: Request, background: BackgroundTasks,
+                        csrf: str = Form(""), action: str = Form(""), report_md: str = Form(""),
+                        owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    order, rep = _report(db, order_id, report_id)
+    if rep.status != "review" or action not in ("send", "skip", "save"):
+        raise HTTPException(400, "Dieser Bericht ist schon erledigt.")
+    if report_md.strip():
+        rep.report_md = report_md.strip()[:100_000]
+    if action == "send":
+        rep.status, rep.sent_at = "sent", datetime.now(timezone.utc)
+        background.add_task(_notify, order.customer_email, f"Website-Wächter: Prüfung {rep.number} für Auftrag #{order.id}",
+                            f"Guten Tag {order.customer_name},\n\nFelix hat Ihre Website erneut geprüft"
+                            f"{' und etwas gefunden, das Sie sich bald ansehen sollten' if rep.alerts else ''}. "
+                            f"Den Bericht finden Sie hier:\n{_status_link(order)}")
+    elif action == "skip":
+        rep.status = "skipped"
+    db.commit()
+    audit(db, owner.email, f"watch_report_{action}", f"#{order.id} Prüfung {rep.number}")
+    request.session["flash"] = {"send": "An den Kunden gesendet.", "skip": "Nicht gesendet.", "save": "Gespeichert."}[action]
+    return _back(order_id)
+
+
+@router.post("/admin/orders/{order_id}/waechter-jetzt")
+def watch_run_now(order_id: int, request: Request, background: BackgroundTasks, csrf: str = Form(""),
+                  owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    """Brings the next scheduled check forward (it still counts as one of the paid checks)."""
+    require_csrf(request, csrf)
+    order = _order(db, order_id)
+    watch = _watch_of(db, order)
+    if watch is None or not watch.active:
+        raise HTTPException(400, "Kein aktiver Wächter.")
+    if automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    watch.next_run_at = datetime.now(timezone.utc)
+    db.commit()
+    audit(db, owner.email, "watch_run_now", f"#{order.id}")
+    background.add_task(run_watches)
+    request.session["flash"] = "Prüfung läuft. Seite in einer Minute neu laden."
+    return _back(order_id)
+
+
 @router.get("/admin/orders/{order_id}/website/{path:path}")
 def admin_site(order_id: int, path: str, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     return _site_file(_order(db, order_id), path)
 
 
 app.include_router(router)
+
+
+def _start_watch_scheduler() -> None:
+    if settings.watch_scheduler:
+        waechter.Scheduler(SessionLocal, _watch_notify, automation_stopped).start()
+
+
+app.router.on_startup.append(_start_watch_scheduler)

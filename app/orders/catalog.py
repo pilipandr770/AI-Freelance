@@ -95,4 +95,60 @@ SERVICES = {
         "required": ["produkt", "angebot"],
         "choices": {"zielgruppe_typ": ["beide", "privat", "business"], "region_typ": ["de", "rhein-main"]},
     },
+    "barrierefreiheit": {
+        "title": "Barrierefreiheits-Check (BFSG)",
+        "short": "Können Menschen mit Seh-, Hör- oder motorischen Einschränkungen Ihre Website nutzen? Felix prüft bis zu "
+                 "3 Seiten automatisch nach den Grundregeln der WCAG 2.1: Alternativtexte, Beschriftung von Formularen, "
+                 "Kontraste, Überschriften, Tastatur-Fokus, Zoom und den Hinweis zur Barrierefreiheit. Mit Note von A bis F.",
+        "deliverable": "Bericht (Deutsch) mit Note, den 3 wichtigsten Punkten, Tabelle aller Prüfungen und konkreten "
+                       "Korrekturen mit Code-Beispielen. Automatische Tests finden nur einen Teil der Barrieren; keine "
+                       "Rechtsberatung. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "eigene Prüfliste nach WCAG 2.1 AA",
+        "est_input_tokens": 40_000,
+        "est_output_tokens": 12_000,
+        "est_web_searches": 0,
+        "server_eur": 0.50,
+        "review_minutes": 20,
+        "fields": ["url", "weitere_seiten", "hinweise"],
+    },
+    "dokumente": {
+        "title": "Präsentation, Word-Dokument oder Excel-Tabelle",
+        "short": "Sie liefern Stichpunkte, Texte oder Zahlen, Felix macht daraus eine fertige PowerPoint-Präsentation, "
+                 "ein gegliedertes Word-Dokument (z. B. Angebot, Konzept, Handout) oder eine Excel-Tabelle mit Formeln, "
+                 "auf Wunsch mit Ihrem Logo und Ihren Farben.",
+        "deliverable": "Bearbeitbare Datei (.pptx, .docx oder .xlsx), auf Wunsch zusätzlich als PDF. Ein Mensch öffnet und "
+                       "prüft die Datei vor der Lieferung. Eine Änderungsrunde ist im Preis enthalten. Felix erfindet keine "
+                       "Zahlen: Fehlendes wird als Platzhalter markiert. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "pptx / docx / xlsx (Anthropic, vorgefertigte Agent Skills)",
+        "est_input_tokens": 150_000,
+        "est_output_tokens": 40_000,
+        "est_web_searches": 0,
+        "server_eur": 1.00,
+        "review_minutes": 30,
+        "revisions": 1,
+        "uploads": True,
+        "form": "public/_dokument_fields.html",
+        "fields": ["dokumenttyp", "titel", "zweck", "zielgruppe", "inhalt", "umfang", "firma", "stil", "farben", "hinweise"],
+        "required": ["dokumenttyp", "titel", "inhalt"],
+        "choices": {"dokumenttyp": ["praesentation", "dokument", "tabelle"]},
+        "extra_consents": {"rechte": "Ich habe die Rechte an den hochgeladenen Bildern, Texten und Zahlen."},
+    },
+    "website-waechter": {
+        "title": "Website-Wächter: 6 Monate im Blick",
+        "short": "Felix prüft Ihre Website einmal im Monat von außen: Erreichbarkeit, HTTPS-Zertifikat, Sicherheits-Header, "
+                 "Barrierefreiheit der Startseite und ob Google und KI-Suchmaschinen Ihre Seite noch lesen dürfen. "
+                 "Sie erfahren, was sich verändert hat, bevor Kunden es merken.",
+        "deliverable": "Sofort ein Bericht zur Ausgangslage, danach 5 Monatsberichte (nach etwa 30, 60 … 150 Tagen) mit "
+                       "Warnungen, Verschlechterungen und Verbesserungen. Einmal zahlen, kein Abo, endet automatisch. "
+                       "Jeder Bericht wird von einem Menschen geprüft. Passiv: keine Angriffe, keine Garantie.",
+        "skill": "eigene Prüfliste (Code, ohne KI-Text)",
+        "est_input_tokens": 0,
+        "est_output_tokens": 0,
+        "est_web_searches": 0,
+        "server_eur": 3.00,
+        "review_minutes": 30,
+        "fields": ["url", "hinweise"],
+        "extra_consents": {"rechte": "Ich bin Inhaber dieser Website und Domain oder ausdrücklich berechtigt, sie "
+                                     "6 Monate lang regelmäßig prüfen zu lassen."},
+    },
 }

@@ -72,13 +72,45 @@
 </section>
 {% endif %}
 
+{% if watch %}
+<section class="card">
+  <h2>Website-Wächter</h2>
+  <p>{{ watch.url }} · Prüfung {{ watch.checks_done }} von {{ watch.checks_total }} ·
+     {% if watch.active %}nächste am {{ watch.next_run_at.strftime("%d.%m.%Y") if watch.next_run_at else "–" }}{% else %}abgeschlossen{% endif %}</p>
+  {% if watch.active %}<form method="post" action="/admin/orders/{{ order.id }}/waechter-jetzt" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Nächste Prüfung jetzt ausführen</button></form>{% endif %}
+  {% for r in watch_reports %}
+  <details{% if r.status == "review" %} open{% endif %}>
+    <summary>Prüfung {{ r.number }} · {{ r.created_at.strftime("%d.%m.%Y") }} · {{ {"review": "zur Freigabe", "sent": "gesendet", "skipped": "nicht gesendet"}[r.status] }}{% if r.alerts %} · ❗ {{ r.alerts }} Warnung(en){% endif %}</summary>
+    <div class="report preview-report">{{ r.report_md|markdown|safe }}</div>
+    {% if r.status == "review" %}
+    <form method="post" action="/admin/orders/{{ order.id }}/waechter/{{ r.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Bericht bearbeiten (Markdown) <textarea name="report_md" rows="14">{{ r.report_md }}</textarea></label>
+      <button name="action" value="save">Speichern</button>
+      <button name="action" value="send" class="button primary">Geprüft → an Kunden senden</button>
+      <button name="action" value="skip">Nicht senden</button>
+    </form>
+    {% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+
 {% if order.result_md %}
 <section class="card">
   <h2>Ergebnis {% if order.status == "review" %}prüfen{% endif %}</h2>
   {% if usage %}<p class="muted">Modell(e): {{ usage.models|join(", ") }} · {{ usage.input_tokens }} Input / {{ usage.output_tokens }} Output-Tokens · {{ usage.web_searches }} Websuchen · API {{ "%.2f"|format(usage.api_cost_eur or 0) }} € (Preis kalkuliert mit {{ eur(order.est_api_cents) }})</p>{% endif %}
   {% if usage.sanitized %}<p class="error">Automatisch entfernt: {{ usage.sanitized|join("; ") }}</p>{% endif %}
-  {% if usage.self_check %}<p><strong>Selbstprüfung:</strong></p><ul>{% for n in usage.self_check %}<li>{{ n }}</li>{% endfor %}</ul>{% elif files %}<p class="ok">Selbstprüfung ohne Befund.</p>{% endif %}
-  {% if files %}
+  {% if usage.self_check %}<p><strong>Selbstprüfung:</strong></p><ul>{% for n in usage.self_check %}<li>{{ n }}</li>{% endfor %}</ul>{% elif files["index.html"] or files._docs %}<p class="ok">Selbstprüfung ohne Befund.</p>{% endif %}
+  {% if files._docs %}
+  <h3>Datei(en)</h3>
+  <ul>{% for d in files._docs %}<li><a href="/admin/orders/{{ order.id }}/dokument/{{ d.name }}">{{ d.name }}</a> ({{ (d.size / 1024)|round|int }} KB{% if d.slides %}, {{ d.slides }} Folien{% endif %}{% if d.words %}, {{ d.words }} Wörter{% endif %}{% if d.sheets %}, {{ d.sheets }} Blätter{% endif %}{% if d.pages %}, {{ d.pages }} Seiten{% endif %}{% if d.edited_by_owner %}, von Ihnen ersetzt{% endif %})
+    {% if order.status == "review" %}<form method="post" action="/admin/orders/{{ order.id }}/dokument" enctype="multipart/form-data" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ d.name }}">
+      <label>Korrigierte Fassung hochladen <input type="file" name="datei" required></label> <button>Ersetzen</button></form>{% endif %}</li>{% endfor %}</ul>
+  <p class="muted">Bitte die Datei öffnen und prüfen (Inhalt, Platzhalter, Layout), bevor Sie liefern.</p>
+  {% endif %}
+  {% if files["index.html"] %}
   <h3>Website</h3>
   <p>{% for name in files %}<a href="/admin/orders/{{ order.id }}/website/{{ name }}" target="_blank">{{ name }}</a> {% endfor %}</p>
   <iframe class="site-preview" src="/admin/orders/{{ order.id }}/website/index.html" title="Vorschau" sandbox="allow-same-origin"></iframe>
@@ -89,7 +121,7 @@
   <form method="post" action="/admin/orders/{{ order.id }}/result">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>{{ "Notiz bearbeiten (Markdown)" if files else "Bericht bearbeiten (Markdown)" }} <textarea name="result_md" rows="24">{{ order.result_md }}</textarea></label>
-    {% if files %}
+    {% if files["index.html"] %}
     <label>index.html bearbeiten <textarea name="index_html" rows="16" class="code">{{ files["index.html"] }}</textarea></label>
     <label>style.css bearbeiten <textarea name="style_css" rows="10" class="code">{{ files["style.css"] }}</textarea></label>
     {% endif %}

@@ -37,12 +37,18 @@
   {% elif order.status == "delivered" %}
     <p class="muted">KI-generiert, geprüft von {{ s.owner_name }} am {{ order.delivered_at.strftime("%d.%m.%Y") if order.delivered_at else "" }}.</p>
     <div class="report">{{ order.result_md|markdown|safe }}</div>
-    {% if order.files_json and order.files_json != "{}" %}
+    {% if files._docs %}
+    <h2>Ihre Datei</h2>
+    <p>{% for d in files._docs %}<a class="button{% if loop.first %} primary{% endif %}" href="/auftrag/{{ order.token }}/dokument/{{ d.name }}">{{ d.name }} herunterladen</a> {% endfor %}</p>
+    <p class="muted">Bitte prüfen Sie Inhalte und Zahlen vor der Verwendung und füllen Sie Platzhalter in eckigen Klammern aus.</p>
+    {% endif %}
+    {% if files["index.html"] %}
     <h2>Ihre Website</h2>
     <p><a class="button primary" href="/auftrag/{{ order.token }}/website/index.html" target="_blank" rel="noopener">Vorschau öffnen</a>
        <a class="button" href="/auftrag/{{ order.token }}/website.zip">Als ZIP herunterladen</a></p>
     <p class="muted">Laden Sie den Inhalt der ZIP-Datei bei Ihrem Hoster hoch (Ordner der Domain). Bitte prüfen Sie vorher Impressum und Datenschutzerklärung und füllen Sie Platzhalter in eckigen Klammern aus.</p>
-    {% if order.revisions_used < (svc.revisions or 0) %}
+    {% endif %}
+    {% if (files._docs or files["index.html"]) and order.revisions_used < (svc.revisions or 0) %}
     <h3>Änderung wünschen</h3>
     <form method="post" action="/auftrag/{{ order.token }}/aenderung">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -50,6 +56,13 @@
       <button class="button">Änderung anfragen</button>
     </form>
     {% endif %}
+    {% if watch %}
+    <h2>Website-Wächter</h2>
+    <p>{% if watch.active %}Aktiv: {{ watch.checks_done }} von {{ watch.checks_total }} Prüfungen erledigt, die nächste folgt um den {{ watch.next_run_at.strftime("%d.%m.%Y") if watch.next_run_at else "–" }}.{% else %}Abgeschlossen: alle {{ watch.checks_total }} Prüfungen sind erledigt.{% endif %} Die obige Ausgangslage ist Prüfung 1.</p>
+    {% for r in watch_reports %}
+    <details{% if loop.first %} open{% endif %}><summary>Prüfung {{ r.number }} vom {{ r.sent_at.strftime("%d.%m.%Y") if r.sent_at else "" }}{% if r.alerts %} · ❗ bitte ansehen{% endif %}</summary>
+      <div class="report">{{ r.report_md|markdown|safe }}</div></details>
+    {% endfor %}
     {% endif %}
     <h2>Transparenzbericht</h2>
     <table>

@@ -23,6 +23,7 @@
     <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
     {% if "url" in svc.fields and not svc.form %}<label>Website, die geprüft werden soll <input name="url" required maxlength="500" placeholder="https://www.ihre-firma.de" value="{{ form.url or '' }}"></label>{% endif %}
     {% if svc.form %}{% include svc.form %}{% endif %}
+    {% if "weitere_seiten" in svc.fields %}<label>Bis zu 2 weitere Seiten derselben Website (optional, z. B. Kontaktformular oder Warenkorb; eine pro Zeile) <textarea name="weitere_seiten" rows="2" maxlength="1000" placeholder="https://www.ihre-firma.de/kontakt">{{ form.weitere_seiten or '' }}</textarea></label>{% endif %}
     {% if "region" in svc.fields %}<label>Region / Einzugsgebiet (optional) <input name="region" maxlength="200" placeholder="z. B. Frankfurt am Main" value="{{ form.region or '' }}"></label>{% endif %}
     {% if "zielgruppe" in svc.fields %}<label>Zielgruppe und wichtigste Leistung (optional) <textarea name="zielgruppe" rows="2" maxlength="500">{{ form.zielgruppe or '' }}</textarea></label>{% endif %}
     {% if "wettbewerber" in svc.fields %}<label>Bis zu 2 Wettbewerber-Websites (optional, eine pro Zeile) <textarea name="wettbewerber" rows="2" maxlength="600">{{ form.wettbewerber or '' }}</textarea></label>{% endif %}

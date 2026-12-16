@@ -132,3 +132,37 @@ Klarheit, Vertrauen, Kaufabsicht, Preisgrenze und Bewertung von bis zu 8 geplant
 8 parallele Aufrufe, eine Wiederholung bei unbrauchbarer Antwort. Alle Zahlen (Kennzahlen, Funktions-Score,
 Preiskurve, Segmente) zählt Code; Claude gruppiert nur Freitexte zu Themen, Nennungen werden per ID exakt gezählt.
 Einzelantworten werden nicht gespeichert. Der Bericht kennzeichnet das Ergebnis klar als synthetisch.
+
+### Sechste Leistung: Barrierefreiheits-Check (BFSG)
+
+`app/orders/a11y.py`: Passiv, bis zu 3 Seiten derselben Website (Startseite + 2 vom Kunden genannte) und bis zu 3
+eigene Stylesheets. Ein kleiner DOM-Baum (stdlib `HTMLParser`) prüft Grundregeln der WCAG 2.1 AA: `lang`, Titel,
+Zoom-Sperre, Alternativtexte, Formular-Beschriftungen, Namen von Links/Schaltflächen, unklare Linktexte,
+Überschriften, Sprunglink, Landmarks, iframe-Titel, positiver `tabindex`, Autoplay, doppelte IDs, Tabellenköpfe,
+Link zur Barrierefreiheits-Erklärung, Farbkontrast (eindeutige Farbpaare im CSS) und entfernter Fokusrahmen. Note A–F
+per Code (gleiche Gewichtung wie beim Sicherheits-Check); Claude erklärt nur. Kein offizieller Skill vorhanden; keine
+Rechtsberatung, der Bericht nennt die Grenzen automatischer Tests.
+
+### Siebte Leistung: Präsentation, Word-Dokument oder Excel-Tabelle
+
+`app/orders/documents.py`: nutzt die offiziellen, vorgefertigten Anthropic Agent Skills `pptx`, `docx` und `xlsx`
+über die Messages API (`container.skills` + Code-Execution-Tool). Die Skills laufen im Container von Anthropic; die
+fertige Datei kommt über die Files API zurück und liegt unter `DATA_DIR/orders/<id>/docs/`. Logo und Bilder des
+Kunden werden als PNG per `container_upload` mitgegeben. Danach löscht Felix alle hochgeladenen und erzeugten Dateien
+bei Anthropic. Code prüft jede Datei: echtes OOXML bzw. PDF, keine Makros (`vbaProject.bin`), keine PDF-Skripte,
+zählt Folien/Wörter/Blätter und meldet externe Verknüpfungen. Der Betreiber öffnet die Datei, kann eine korrigierte
+Fassung hochladen (gleiche Prüfung) und liefert dann. Eine Änderungsrunde: die bisherige Datei geht mit dem
+Änderungswunsch zurück in den Container, das Ergebnis heißt `…-v2`.
+
+### Achte Leistung: Website-Wächter (6 Monate, einmal bezahlt)
+
+`app/orders/waechter.py`: kein Abo. Der Kunde zahlt einmal und bekommt 6 Prüfungen einer Website im Abstand von etwa
+30 Tagen. Jede Prüfung nutzt die passiven Sammler der anderen Leistungen (Sicherheits-Check, Barrierefreiheit der
+Startseite, SEO-/KI-Fakten) und speichert nur eine kurze Zusammenfassung. Der Vergleich mit dem Vormonat läuft per
+Code. Er meldet Warnungen (nicht erreichbar, Zertifikat läuft in unter 35 Tagen ab, neu `noindex`, neu gesperrte Bots,
+neu fehlgeschlagene Sicherheitsprüfung), Verschlechterungen und Verbesserungen. Es gibt keinen KI-Text und keine
+API-Kosten. Prüfung 1 ist der normale Auftragsbericht; beim Liefern entsteht der Eintrag in `watches`. Ein
+Hintergrund-Thread im App-Prozess (`WATCH_SCHEDULER=true`, alle 30 Minuten) führt fällige Prüfungen aus. Jede Prüfung
+wird zuerst beansprucht, damit sie nie doppelt läuft, und der Stopp-Schalter gilt auch hier. Jeder Monatsbericht
+wartet in der Auftragsseite auf Freigabe („an Kunden senden“ oder „nicht senden“). Erst dann sieht ihn der Kunde und
+bekommt eine E-Mail. Die neuen Tabellen legt `create_all` beim Start an.
