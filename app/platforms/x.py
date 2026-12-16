@@ -11,7 +11,8 @@ from urllib.parse import urlencode
 from .base import ConnectionData, Provider, PublishError, check
 from .meta import parse_expiry
 
-SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access"]
+# media.write + users.write: upload and set the profile picture (connections made before need a reconnect)
+SCOPES = ["tweet.read", "tweet.write", "users.read", "users.write", "media.write", "offline.access"]
 API = "https://api.x.com/2"
 
 
@@ -65,3 +66,15 @@ class XProvider(Provider):
         data = check(self.http.post(f"{API}/tweets", json={"text": text},
                                     headers={"Authorization": f"Bearer {token}"}), PublishError)
         return data["data"]["id"]
+
+    def set_profile_picture(self, token: str, image: bytes) -> str:
+        """Upload the JPEG (POST /2/media/upload) and make it the profile image (PUT /2/users/me/profile_image)."""
+        auth = {"Authorization": f"Bearer {token}"}
+        up = check(self.http.post(f"{API}/media/upload", headers=auth,
+                                  files={"media": ("avatar.jpg", image, "image/jpeg")},
+                                  data={"media_category": "tweet_image"}), PublishError)
+        media_id = str((up.get("data") or {}).get("id") or up.get("media_id_string") or "")
+        if not media_id:
+            raise PublishError("X hat keine Medien-ID geliefert.")
+        check(self.http.put(f"{API}/users/me/profile_image", headers=auth, json={"media_id": media_id}), PublishError)
+        return media_id

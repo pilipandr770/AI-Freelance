@@ -121,6 +121,7 @@ table { width:100%; border-collapse:collapse; } th, td { text-align:left; paddin
 .preview { border:2px dashed var(--line); border-radius:12px; padding:1rem; white-space:pre-wrap; } .preview img { max-width:100%; max-height:360px; border-radius:8px; }
 .slides { display:flex; gap:.75rem; overflow-x:auto; padding-bottom:.5rem; white-space:normal; } .slides img { width:216px; height:270px; max-height:none; object-fit:cover; border-radius:8px; flex:0 0 auto; }
 .pre { white-space:pre-wrap; }
+.avatar-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:1rem; } .avatar-item { margin:0; } .avatar-item img, .avatar-now { border-radius:50%; } .avatar-item img { width:216px; height:216px; }
 
 @media (max-width: 860px) {
   .hero { grid-template-columns:1fr; min-height:auto; padding-top:0; }
