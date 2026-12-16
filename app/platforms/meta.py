@@ -3,6 +3,7 @@
 Docs: https://developers.facebook.com/documentation/instagram-platform/content-publishing
 Only the permissions shown in the review screencast are requested.
 """
+import json
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
@@ -111,6 +112,35 @@ class MetaProvider(Provider):
             data = check(self.http.post(f"{self.graph}/{external_id}/media_publish",
                                         data={"creation_id": container["id"], "access_token": token}),
                          PublishError)
+            return data["id"]
+        raise PublishError(f"Unbekannte Plattform {platform}")
+
+    def publish_carousel(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
+        image_urls = image_urls[:10]
+        if platform == "facebook":
+            # multi-photo post: upload unpublished photos, then attach them to one feed post
+            ids = [check(self.http.post(f"{self.graph}/{external_id}/photos",
+                                        data={"url": u, "published": "false", "access_token": token}),
+                         PublishError)["id"] for u in image_urls]
+            data = check(self.http.post(f"{self.graph}/{external_id}/feed", data={
+                "message": text, "access_token": token,
+                "attached_media": json.dumps([{"media_fbid": i} for i in ids])}), PublishError)
+            return data["id"]
+        if platform == "instagram":
+            children = []
+            for u in image_urls:
+                item = check(self.http.post(f"{self.graph}/{external_id}/media", data={
+                    "image_url": u, "is_carousel_item": "true", "access_token": token}), PublishError)
+                children.append(item["id"])
+            for cid in children:
+                self.wait_ready(f"{self.graph}/{cid}", {"fields": "status_code", "access_token": token}, "status_code")
+            container = check(self.http.post(f"{self.graph}/{external_id}/media", data={
+                "media_type": "CAROUSEL", "children": ",".join(children), "caption": text,
+                "access_token": token}), PublishError)
+            self.wait_ready(f"{self.graph}/{container['id']}", {"fields": "status_code", "access_token": token},
+                            "status_code")
+            data = check(self.http.post(f"{self.graph}/{external_id}/media_publish",
+                                        data={"creation_id": container["id"], "access_token": token}), PublishError)
             return data["id"]
         raise PublishError(f"Unbekannte Plattform {platform}")
 

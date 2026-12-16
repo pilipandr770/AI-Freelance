@@ -350,8 +350,11 @@ def dashboard(request: Request, owner: Owner = Depends(current_owner), db: Sessi
     connections = db.scalars(select(Connection).order_by(Connection.platform)).all()
     drafts = db.scalars(select(Draft).order_by(Draft.created_at.desc()).limit(50)).all()
     providers = [(k, provider_for(k)) for k in PROVIDERS]
+    from .models import Carousel
+    carousels = db.scalars(select(Carousel).order_by(Carousel.created_at.desc()).limit(10)).all()
     return render(request, "admin/dashboard.html", owner=owner, connections=connections, drafts=drafts,
-                  providers=providers, stopped=automation_stopped(db), flash=request.session.pop("flash", ""))
+                  providers=providers, stopped=automation_stopped(db), flash=request.session.pop("flash", ""),
+                  carousels=carousels)
 
 
 @app.post("/admin/stop")
@@ -496,7 +499,18 @@ def draft_view(draft_id: int, request: Request, owner: Owner = Depends(current_o
     pubs = db.scalars(select(Publication).where(Publication.draft_id == draft_id)).all()
     selected = {int(x) for x in draft.targets.split(",") if x}
     return render(request, "admin/draft.html", draft=draft, connections=connections, selected=selected,
-                  pubs=pubs, final_text=final_text(draft), stopped=automation_stopped(db))
+                  pubs=pubs, final_text=final_text(draft), stopped=automation_stopped(db),
+                  images=draft_images(db, draft))
+
+
+def draft_images(db: Session, draft: Draft) -> list[str]:
+    """All image URLs of a draft: the slides of its carousel, otherwise the single image URL."""
+    from .media.carousel import urls
+    from .models import Carousel
+    c = db.scalars(select(Carousel).where(Carousel.draft_id == draft.id)).first()
+    if c is not None:
+        return urls(c)
+    return [draft.image_url] if draft.image_url else []
 
 
 def final_text(draft: Draft) -> str:
@@ -578,6 +592,7 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
     if draft.status not in ("approved", "failed"):
         raise HTTPException(400, "Nur freigegebene Entwürfe können veröffentlicht werden.")
     text = final_text(draft)
+    images = draft_images(db, draft)
     ok_all = True
     done = {p.connection_id for p in db.scalars(select(Publication).where(
         Publication.draft_id == draft.id, Publication.ok.is_(True))).all()}
@@ -591,7 +606,7 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
         provider = provider_for(provider_key)
         try:
             token = _fresh_token(db, conn, provider)
-            post_id = provider.publish(conn.platform, conn.external_id, token, text, draft.image_url)
+            post_id = provider.publish_media(conn.platform, conn.external_id, token, text, images)
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
                                external_post_id=str(post_id)))
             audit(db, owner.email, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")
@@ -606,3 +621,4 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
 
 # Client orders (phase 2): routes live in app/orders/routes.py
 from .orders import routes as _order_routes  # noqa: E402,F401
+from .media import routes as _media_routes  # noqa: E402,F401

@@ -53,6 +53,29 @@
 </section>
 
 <section class="card">
+  <h2>Karussell erstellen (Nano Banana)</h2>
+  <p class="muted">Felix schreibt die Folien, Nano Banana malt die Hintergründe, den Text setzt Felix selbst.
+    Ergebnis ist ein Entwurf, der erst nach deiner Freigabe veröffentlicht wird. Jede Folie trägt „KI-generiert“.
+    {% if not s.gemini_api_key %}<strong>GEMINI_API_KEY fehlt – Folien bekommen nur einfarbige Hintergründe.</strong>{% endif %}</p>
+  <form method="post" action="/admin/carousels">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Thema <input name="topic" required maxlength="500" placeholder="z. B. 5 Fragen: Sieht die KI Ihre Website?"></label>
+    <label>Notizen (Fakten, Tonfall, was rein soll) <textarea name="notes" rows="3" maxlength="3000"></textarea></label>
+    <div class="row">
+      <label>Folien <input name="slide_count" type="number" min="2" max="10" value="6"></label>
+      <label>davon mit KI-Bild <input name="image_count" type="number" min="0" max="4" value="{{ 2 if s.gemini_api_key else 0 }}"></label>
+    </div>
+    <button type="submit">Karussell erstellen</button>
+  </form>
+  {% if carousels %}<table>
+    <tr><th>#</th><th>Thema</th><th>Status</th><th>Entwurf</th></tr>
+    {% for c in carousels %}<tr><td><a href="/admin/carousels/{{ c.id }}">{{ c.id }}</a></td><td>{{ c.topic[:70] }}</td>
+      <td><span class="status {{ c.status }}">{{ c.status }}</span></td>
+      <td>{% if c.draft_id %}<a href="/admin/drafts/{{ c.draft_id }}">#{{ c.draft_id }}</a>{% endif %}</td></tr>{% endfor %}
+  </table>{% endif %}
+</section>
+
+<section class="card">
   <h2>Entwürfe</h2>
   <table>
     <tr><th>#</th><th>Text</th><th>Von</th><th>Status</th></tr>
