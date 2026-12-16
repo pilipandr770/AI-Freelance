@@ -37,19 +37,24 @@
   {% elif order.status == "delivered" %}
     <p class="muted">KI-generiert, geprüft von {{ s.owner_name }} am {{ order.delivered_at.strftime("%d.%m.%Y") if order.delivered_at else "" }}.</p>
     <div class="report">{{ order.result_md|markdown|safe }}</div>
-    {% if order.files_json and order.files_json != "{}" %}
+    {% if files._docs %}
+    <h2>Ihre Datei</h2>
+    <p>{% for d in files._docs %}<a class="button{% if loop.first %} primary{% endif %}" href="/auftrag/{{ order.token }}/dokument/{{ d.name }}">{{ d.name }} herunterladen</a> {% endfor %}</p>
+    <p class="muted">Bitte prüfen Sie Inhalte und Zahlen vor der Verwendung und füllen Sie Platzhalter in eckigen Klammern aus.</p>
+    {% endif %}
+    {% if files["index.html"] %}
     <h2>Ihre Website</h2>
     <p><a class="button primary" href="/auftrag/{{ order.token }}/website/index.html" target="_blank" rel="noopener">Vorschau öffnen</a>
        <a class="button" href="/auftrag/{{ order.token }}/website.zip">Als ZIP herunterladen</a></p>
     <p class="muted">Laden Sie den Inhalt der ZIP-Datei bei Ihrem Hoster hoch (Ordner der Domain). Bitte prüfen Sie vorher Impressum und Datenschutzerklärung und füllen Sie Platzhalter in eckigen Klammern aus.</p>
-    {% if order.revisions_used < (svc.revisions or 0) %}
+    {% endif %}
+    {% if (files._docs or files["index.html"]) and order.revisions_used < (svc.revisions or 0) %}
     <h3>Änderung wünschen</h3>
     <form method="post" action="/auftrag/{{ order.token }}/aenderung">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Was soll anders werden? (eine Änderungsrunde ist im Preis enthalten) <textarea name="feedback" rows="4" minlength="10" maxlength="3000" required></textarea></label>
       <button class="button">Änderung anfragen</button>
     </form>
-    {% endif %}
     {% endif %}
     <h2>Transparenzbericht</h2>
     <table>

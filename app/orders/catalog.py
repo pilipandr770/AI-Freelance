@@ -111,4 +111,26 @@ SERVICES = {
         "review_minutes": 20,
         "fields": ["url", "weitere_seiten", "hinweise"],
     },
+    "dokumente": {
+        "title": "Präsentation, Word-Dokument oder Excel-Tabelle",
+        "short": "Sie liefern Stichpunkte, Texte oder Zahlen, Felix macht daraus eine fertige PowerPoint-Präsentation, "
+                 "ein gegliedertes Word-Dokument (z. B. Angebot, Konzept, Handout) oder eine Excel-Tabelle mit Formeln, "
+                 "auf Wunsch mit Ihrem Logo und Ihren Farben.",
+        "deliverable": "Bearbeitbare Datei (.pptx, .docx oder .xlsx), auf Wunsch zusätzlich als PDF. Ein Mensch öffnet und "
+                       "prüft die Datei vor der Lieferung. Eine Änderungsrunde ist im Preis enthalten. Felix erfindet keine "
+                       "Zahlen: Fehlendes wird als Platzhalter markiert. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "pptx / docx / xlsx (Anthropic, vorgefertigte Agent Skills)",
+        "est_input_tokens": 150_000,
+        "est_output_tokens": 40_000,
+        "est_web_searches": 0,
+        "server_eur": 1.00,
+        "review_minutes": 30,
+        "revisions": 1,
+        "uploads": True,
+        "form": "public/_dokument_fields.html",
+        "fields": ["dokumenttyp", "titel", "zweck", "zielgruppe", "inhalt", "umfang", "firma", "stil", "farben", "hinweise"],
+        "required": ["dokumenttyp", "titel", "inhalt"],
+        "choices": {"dokumenttyp": ["praesentation", "dokument", "tabelle"]},
+        "extra_consents": {"rechte": "Ich habe die Rechte an den hochgeladenen Bildern, Texten und Zahlen."},
+    },
 }

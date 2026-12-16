@@ -142,3 +142,14 @@ Zoom-Sperre, Alternativtexte, Formular-Beschriftungen, Namen von Links/Schaltfl�
 Link zur Barrierefreiheits-Erklärung, Farbkontrast (eindeutige Farbpaare im CSS) und entfernter Fokusrahmen. Note A–F
 per Code (gleiche Gewichtung wie beim Sicherheits-Check); Claude erklärt nur. Kein offizieller Skill vorhanden; keine
 Rechtsberatung, der Bericht nennt die Grenzen automatischer Tests.
+
+### Siebte Leistung: Präsentation, Word-Dokument oder Excel-Tabelle
+
+`app/orders/documents.py`: nutzt die offiziellen, vorgefertigten Anthropic Agent Skills `pptx`, `docx` und `xlsx`
+über die Messages API (`container.skills` + Code-Execution-Tool). Die Skills laufen im Container von Anthropic; die
+fertige Datei kommt über die Files API zurück und liegt unter `DATA_DIR/orders/<id>/docs/`. Logo und Bilder des
+Kunden werden als PNG per `container_upload` mitgegeben. Danach löscht Felix alle hochgeladenen und erzeugten Dateien
+bei Anthropic. Code prüft jede Datei: echtes OOXML bzw. PDF, keine Makros (`vbaProject.bin`), keine PDF-Skripte,
+zählt Folien/Wörter/Blätter und meldet externe Verknüpfungen. Der Betreiber öffnet die Datei, kann eine korrigierte
+Fassung hochladen (gleiche Prüfung) und liefert dann. Eine Änderungsrunde: die bisherige Datei geht mit dem
+Änderungswunsch zurück in den Container, das Ergebnis heißt `…-v2`.

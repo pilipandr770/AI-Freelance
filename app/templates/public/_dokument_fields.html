@@ -1,0 +1,19 @@
+<fieldset>
+  <legend>Ihre Datei</legend>
+  <label>Was soll entstehen? *
+    <select name="dokumenttyp" required>
+      <option value="praesentation" {% if form.dokumenttyp in (None, '', 'praesentation') %}selected{% endif %}>PowerPoint-Präsentation (.pptx)</option>
+      <option value="dokument" {% if form.dokumenttyp == 'dokument' %}selected{% endif %}>Word-Dokument (.docx), z. B. Angebot, Konzept, Handout</option>
+      <option value="tabelle" {% if form.dokumenttyp == 'tabelle' %}selected{% endif %}>Excel-Tabelle (.xlsx), z. B. Kalkulation, Planung, Liste</option>
+    </select></label>
+  <label>Titel oder Thema * <input name="titel" required maxlength="200" placeholder="z. B. Unser Angebot für Hausverwaltungen 2027" value="{{ form.titel or '' }}"></label>
+  <label>Wofür wird die Datei gebraucht? (optional) <input name="zweck" maxlength="500" placeholder="z. B. Vortrag beim Kunden, 15 Minuten" value="{{ form.zweck or '' }}"></label>
+  <label>Für wen? (optional) <input name="zielgruppe" maxlength="500" placeholder="z. B. Geschäftsführung, Einkauf" value="{{ form.zielgruppe or '' }}"></label>
+  <label>Inhalt: Stichpunkte, Texte, Zahlen * <textarea name="inhalt" rows="12" required maxlength="15000" placeholder="Alles, was hinein soll. Felix erfindet keine Zahlen oder Zitate; was fehlt, wird als [Platzhalter] markiert.">{{ form.inhalt or '' }}</textarea></label>
+  <label>Umfang (optional) <input name="umfang" maxlength="200" placeholder="z. B. 10–12 Folien, 3 Seiten, 2 Tabellenblätter" value="{{ form.umfang or '' }}"></label>
+  <label>Firma (optional) <input name="firma" maxlength="200" value="{{ form.firma or '' }}"></label>
+  <label>Stil (optional) <input name="stil" maxlength="1000" placeholder="z. B. sachlich, viel Weißraum" value="{{ form.stil or '' }}"></label>
+  <label>Farben (optional) <input name="farben" maxlength="300" placeholder="z. B. Dunkelblau #1F3A5F und Orange" value="{{ form.farben or '' }}"></label>
+  <label>Logo und bis zu 4 Bilder (JPG, PNG oder WebP, je max. 8 MB; optional) <input type="file" name="bilder" accept="image/jpeg,image/png,image/webp" multiple></label>
+  <p class="muted">Bitte keine Gesundheitsdaten, Passwörter oder personenbezogenen Kundenlisten eintragen.</p>
+</fieldset>
