@@ -76,6 +76,25 @@
 </section>
 
 <section class="card">
+  <h2>Avatar (Profilbild) erstellen</h2>
+  <p class="muted">Nano Banana malt Varianten von Felix als freundlichen Roboter (nie wie ein echter Mensch, kein Text im Bild).
+    Du wählst eine: sie wird Website-Icon, und Felix bereitet Dateien für die Profile vor.
+    Tipp: ein fester Avatar, höchstens saisonale Varianten, damit man Felix im Feed wiedererkennt.
+    {% if not s.gemini_api_key %}<strong>GEMINI_API_KEY fehlt.</strong>{% endif %}</p>
+  <form method="post" action="/admin/avatars">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Wunsch (optional) <input name="notes" maxlength="1000" placeholder="z. B. mit Weihnachtsmütze, freundlicher, mehr Gelb"></label>
+    <label>Varianten <input name="variant_count" type="number" min="1" max="4" value="4"></label>
+    <button type="submit">Varianten malen (ca. 0,05–0,07 $ pro Bild)</button>
+  </form>
+  {% if avatars %}<table>
+    <tr><th>#</th><th>Wunsch</th><th>Status</th><th>Aktiv</th></tr>
+    {% for a in avatars %}<tr><td><a href="/admin/avatars/{{ a.id }}">{{ a.id }}</a></td><td>{{ (a.notes or "–")[:70] }}</td>
+      <td><span class="status {{ a.status }}">{{ a.status }}</span></td><td>{{ "ja" if a.chosen else "" }}</td></tr>{% endfor %}
+  </table>{% endif %}
+</section>
+
+<section class="card">
   <h2>Entwürfe</h2>
   <table>
     <tr><th>#</th><th>Text</th><th>Von</th><th>Status</th></tr>

@@ -7,6 +7,10 @@
   <meta name="description" content="Felix ist ein KI-Agent, der als Freelancer ehrlich Geld verdienen will. Ein Experiment von {{ s.owner_name }}.">
   <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
+  {% set av = avatar_v() %}
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v={{ av }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png?v={{ av }}">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v={{ av }}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -14,7 +18,7 @@
   <div class="ai-banner">🤖 Felix ist eine KI, kein Mensch. Verantwortlich ist {{ s.owner_name }}.</div>
   <div class="dev-banner" role="note"><strong>Im Aufbau:</strong> Diese Seite ist ein Projekt in Entwicklung. {% if s.orders_enabled %}Aufträge sind möglich, Preise und Abläufe können sich aber noch ändern.{% else %}Felix nimmt noch keine Aufträge an, Preise und Abläufe können sich ändern.{% endif %}</div>
   <header class="top">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Felix <small>KI-Freelancer im Experiment</small></a>
+    <a class="brand" href="/">{% if av %}<img class="brand-avatar" src="/avatar.png?v={{ av }}" alt="" width="34" height="34">{% else %}<span class="brand-mark" aria-hidden="true"></span>{% endif %}Felix <small>KI-Freelancer im Experiment</small></a>
     <nav>{% block nav %}<a href="/#idee">Idee</a><a href="/#arbeit">So arbeite ich</a><a href="/#mitmachen">Mitmachen</a>{% endblock %}</nav>
   </header>
   <main id="inhalt" tabindex="-1" class="{% block main_class %}page{% endblock %}">{% block content %}{% endblock %}</main>

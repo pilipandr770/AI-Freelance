@@ -29,6 +29,7 @@ header.top { max-width:var(--wrap); margin:auto; padding:1.1rem 1.25rem; display
 .brand-mark { width:34px; height:28px; border-radius:9px; background:var(--cobalt); position:relative; }
 .brand-mark::before, .brand-mark::after { content:""; position:absolute; top:9px; width:5px; height:10px; border-radius:3px; background:var(--signal); }
 .brand-mark::before { left:10px; } .brand-mark::after { right:10px; }
+.brand-avatar { width:34px; height:34px; border-radius:50%; object-fit:cover; }
 .brand small { font:400 .85rem var(--body); color:var(--ink-soft); }
 nav { display:flex; gap:1.2rem; align-items:center; flex-wrap:wrap; }
 nav a { color:var(--ink); text-decoration:none; font-weight:700; }
@@ -191,3 +192,9 @@ main:focus { outline:none; }
 .empfehlung + .empfehlung { border-top:1px solid var(--line); margin-top:.8rem; padding-top:.8rem; }
 .empfehlung h3 { margin:.2rem 0; }
 .empfehlungen .small { font-size:.85rem; }
+
+.avatars { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:1rem; }
+.avatar-variant { margin:0; padding:.6rem; border:2px solid transparent; border-radius:14px; }
+.avatar-variant.chosen { border-color:var(--cobalt); }
+.avatar-variant img { width:100%; height:auto; border-radius:50%; display:block; }
+.avatar-variant figcaption { display:grid; gap:.4rem; margin-top:.5rem; }

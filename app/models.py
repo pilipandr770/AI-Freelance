@@ -176,3 +176,20 @@ class Carousel(Base):
     error: Mapped[str] = mapped_column(Text, default="")
     draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AvatarSet(Base):
+    """Profile picture options for Felix: Nano Banana paints a few variants, the owner picks one.
+    The chosen one becomes the site icon; for Instagram, Threads, LinkedIn etc. Felix prepares sized files
+    (those platforms have no API for profile pictures, the owner uploads them by hand)."""
+
+    __tablename__ = "avatar_sets"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    variant_count: Mapped[int] = mapped_column(Integer, default=4)
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued | running | ready | failed
+    variants_json: Mapped[str] = mapped_column(Text, default="[]")  # [{file, prompt}] or [{error, prompt}]
+    chosen: Mapped[str] = mapped_column(String(64), default="")  # file name of the variant now in use
+    cost_json: Mapped[str] = mapped_column(Text, default="{}")
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -1,0 +1,40 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Avatar #{{ a.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Avatar-Varianten #{{ a.id }} <span class="status {{ a.status }}">{{ a.status }}</span></h1>
+  {% if a.notes %}<p><strong>Wunsch:</strong> {{ a.notes }}</p>{% endif %}
+  {% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+  {% if a.status in ("queued", "running") %}<p class="notice">Felix malt (meist unter 2 Minuten). Seite neu laden.</p>{% endif %}
+  {% if a.status == "failed" %}<p class="error">{{ a.error }}</p>
+    <form method="post" action="/admin/avatars/{{ a.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>{% endif %}
+</section>
+{% if variants %}
+<section class="card">
+  <h2>Varianten</h2>
+  <p class="muted">Eine wählen: sie wird sofort Website-Icon (Favicon, Kopfzeile). Instagram, Threads, Facebook, X und
+    LinkedIn erlauben keinen Profilbild-Wechsel per API: dort die Datei laden und im Profil selbst hochladen
+    (1080 px für Instagram, Facebook, Threads; 400 px für X und LinkedIn).</p>
+  <div class="avatars">
+  {% for v in variants %}
+    <figure class="avatar-variant{% if v.file and v.file == a.chosen %} chosen{% endif %}">
+      {% if v.file %}
+        <img src="/admin/avatars/{{ a.id }}/img/{{ v.file }}" alt="Avatar-Variante {{ loop.index }}" width="240" height="240" loading="lazy">
+        <figcaption>
+          {% if v.file == a.chosen %}<strong>Aktiv auf der Website</strong>{% else %}
+          <form method="post" action="/admin/avatars/{{ a.id }}/use"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="name" value="{{ v.file }}"><button>Als Avatar verwenden</button></form>{% endif %}
+          <span>Laden: {% for sz in sizes %}<a href="/admin/avatars/{{ a.id }}/img/{{ v.file }}?size={{ sz }}">{{ sz }} px</a>{% if not loop.last %} · {% endif %}{% endfor %}</span>
+        </figcaption>
+      {% else %}
+        <p class="error">Variante {{ loop.index }}: {{ v.error }}</p>
+      {% endif %}
+    </figure>
+  {% endfor %}
+  </div>
+  <h2>Kosten</h2>
+  <p>Bilder: {{ cost.get("images", 0) }} × {{ cost.get("image_model") or "–" }}, ca. {{ "%.4f"|format(cost.get("image_cost_usd", 0)) }} $
+     (≈ {{ "%.2f"|format(cost.get("total_cost_eur", 0)) }} €)</p>
+</section>
+{% endif %}
+{% endblock %}

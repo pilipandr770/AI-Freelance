@@ -354,9 +354,11 @@ def dashboard(request: Request, owner: Owner = Depends(current_owner), db: Sessi
     providers = [(k, provider_for(k)) for k in PROVIDERS]
     from .models import Carousel
     carousels = db.scalars(select(Carousel).order_by(Carousel.created_at.desc()).limit(10)).all()
+    from .models import AvatarSet
+    avatars = db.scalars(select(AvatarSet).order_by(AvatarSet.created_at.desc()).limit(10)).all()
     return render(request, "admin/dashboard.html", owner=owner, connections=connections, drafts=drafts,
                   providers=providers, stopped=automation_stopped(db), flash=request.session.pop("flash", ""),
-                  carousels=carousels)
+                  carousels=carousels, avatars=avatars)
 
 
 @app.post("/admin/stop")
