@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
@@ -86,6 +86,11 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers.setdefault("X-Frame-Options", "DENY")  # client site previews set their own, stricter policy
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    if settings.cookie_secure:  # production runs behind HTTPS only
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if request.url.path.startswith(("/auftrag/", "/admin")):
+        response.headers.setdefault("X-Robots-Tag", "noindex")
     response.headers.setdefault("Content-Security-Policy", (
         "default-src 'self'; img-src 'self' https: data:; style-src 'self'; form-action 'self' https:; "
         "frame-ancestors 'none'"
@@ -122,6 +127,7 @@ PUBLIC_PAGES = {
     "/nutzungsbedingungen": "public/nutzungsbedingungen.html",
     "/kontakt": "public/kontakt.html",
     "/agb": "public/agb.html",
+    "/barrierefreiheit": "public/barrierefreiheit.html",
 }
 
 
@@ -141,6 +147,34 @@ def deletion_page(request: Request, code: str = "", db: Session = Depends(get_db
     if code:
         req = db.scalar(select(DeletionRequest).where(DeletionRequest.confirmation_code == code[:64]))
     return render(request, "public/datenloeschung.html", code=code, req=req)
+
+
+SITEMAP_PATHS = ["/", "/auftrag", "/impressum", "/datenschutz", "/agb", "/nutzungsbedingungen", "/kontakt",
+                 "/barrierefreiheit"]
+
+
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+def robots_txt():
+    # client status pages (/auftrag/<token>) and the admin must never be indexed
+    return (f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auftrag/\n\n"
+            f"Sitemap: {settings.base_url}/sitemap.xml\n")
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+def sitemap_xml():
+    from .orders.catalog import SERVICES
+    paths = SITEMAP_PATHS + [f"/auftrag?service={k}" for k in SERVICES]
+    urls = "".join(f"<url><loc>{settings.base_url}{p.replace('&', '&amp;')}</loc></url>" for p in paths)
+    body = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
+    return Response(body, media_type="application/xml")
+
+
+@app.api_route("/.well-known/security.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+def security_txt():
+    from datetime import datetime, timedelta, timezone
+    expires = (datetime.now(timezone.utc) + timedelta(days=180)).strftime("%Y-%m-%dT00:00:00Z")
+    return (f"Contact: mailto:{settings.owner_email}\nExpires: {expires}\nPreferred-Languages: de, en\n"
+            f"Canonical: {settings.base_url}/.well-known/security.txt\n")
 
 
 @app.api_route("/healthz", methods=["GET", "HEAD"])

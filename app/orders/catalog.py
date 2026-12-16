@@ -120,7 +120,7 @@ SERVICES = {
                        "prüft die Datei vor der Lieferung. Eine Änderungsrunde ist im Preis enthalten. Felix erfindet keine "
                        "Zahlen: Fehlendes wird als Platzhalter markiert. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
         "skill": "pptx / docx / xlsx (Anthropic, vorgefertigte Agent Skills)",
-        "est_input_tokens": 150_000,
+        "est_input_tokens": 600_000,  # measured 2026-12-16: an 8-slide deck read ~617k tokens in the skill container
         "est_output_tokens": 40_000,
         "est_web_searches": 0,
         "server_eur": 1.00,

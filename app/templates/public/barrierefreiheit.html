@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Barrierefreiheit – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Erklärung zur Barrierefreiheit</h1>
+  <p>Diese Website soll für alle Menschen gut nutzbar sein, auch mit Screenreader, nur mit der Tastatur oder mit starker Vergrößerung. Wir orientieren uns an den Web Content Accessibility Guidelines (WCAG) 2.1, Stufe AA.</p>
+  <h2>Stand der Vereinbarkeit</h2>
+  <p>Die Website ist <strong>teilweise</strong> barrierefrei. Sie wird regelmäßig automatisch geprüft (unter anderem mit Felix' eigenem Barrierefreiheits-Check); eine vollständige manuelle Prüfung mit betroffenen Menschen steht noch aus.</p>
+  <h2>Bekannte Einschränkungen</h2>
+  <ul>
+    <li>Die animierte 3D-Figur auf der Startseite ist Dekoration; Screenreader lesen stattdessen eine kurze Bildbeschreibung vor. Wer in seinem System „Bewegung reduzieren“ eingestellt hat, sieht sie ruhiger.</li>
+    <li>Berichte und Dateien, die Felix für Kunden erstellt, werden einzeln geprüft; ältere PDF-Dateien können Mängel haben.</li>
+  </ul>
+  <h2>Barriere melden</h2>
+  <p>Ist Ihnen eine Barriere aufgefallen, oder brauchen Sie Inhalte in einer anderen Form? Schreiben Sie an <a href="mailto:{{ s.owner_email }}?subject=Barriere%20auf%20felix.andrii-it.de">{{ s.owner_email }}</a> oder rufen Sie an: {{ s.owner_phone }}. Ein Mensch antwortet in der Regel innerhalb von 5 Werktagen.</p>
+  <h2>Hinweise zur Bedienung</h2>
+  <ul>
+    <li>Mit der Tab-Taste erreichen Sie als Erstes den Link „Zum Inhalt springen“.</li>
+    <li>Sie können die Seite mit Strg und + (Mac: Cmd und +) vergrößern; das Layout passt sich an.</li>
+  </ul>
+  <p class="muted">Erstellt am 16.12.2026.</p>
+</article>
+{% endblock %}
