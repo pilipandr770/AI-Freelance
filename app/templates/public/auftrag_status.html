@@ -56,6 +56,14 @@
       <button class="button">Änderung anfragen</button>
     </form>
     {% endif %}
+    {% if watch %}
+    <h2>Website-Wächter</h2>
+    <p>{% if watch.active %}Aktiv: {{ watch.checks_done }} von {{ watch.checks_total }} Prüfungen erledigt, die nächste folgt um den {{ watch.next_run_at.strftime("%d.%m.%Y") if watch.next_run_at else "–" }}.{% else %}Abgeschlossen: alle {{ watch.checks_total }} Prüfungen sind erledigt.{% endif %} Die obige Ausgangslage ist Prüfung 1.</p>
+    {% for r in watch_reports %}
+    <details{% if loop.first %} open{% endif %}><summary>Prüfung {{ r.number }} vom {{ r.sent_at.strftime("%d.%m.%Y") if r.sent_at else "" }}{% if r.alerts %} · ❗ bitte ansehen{% endif %}</summary>
+      <div class="report">{{ r.report_md|markdown|safe }}</div></details>
+    {% endfor %}
+    {% endif %}
     <h2>Transparenzbericht</h2>
     <table>
       <tr><th>Modell(e)</th><td>{{ usage.models|join(", ") if usage.models else "–" }}</td></tr>

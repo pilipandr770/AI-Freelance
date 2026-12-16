@@ -153,3 +153,16 @@ bei Anthropic. Code prüft jede Datei: echtes OOXML bzw. PDF, keine Makros (`vba
 zählt Folien/Wörter/Blätter und meldet externe Verknüpfungen. Der Betreiber öffnet die Datei, kann eine korrigierte
 Fassung hochladen (gleiche Prüfung) und liefert dann. Eine Änderungsrunde: die bisherige Datei geht mit dem
 Änderungswunsch zurück in den Container, das Ergebnis heißt `…-v2`.
+
+### Achte Leistung: Website-Wächter (6 Monate, einmal bezahlt)
+
+`app/orders/waechter.py`: kein Abo. Der Kunde zahlt einmal und bekommt 6 Prüfungen einer Website im Abstand von etwa
+30 Tagen. Jede Prüfung nutzt die passiven Sammler der anderen Leistungen (Sicherheits-Check, Barrierefreiheit der
+Startseite, SEO-/KI-Fakten) und speichert nur eine kurze Zusammenfassung. Der Vergleich mit dem Vormonat läuft per
+Code. Er meldet Warnungen (nicht erreichbar, Zertifikat läuft in unter 35 Tagen ab, neu `noindex`, neu gesperrte Bots,
+neu fehlgeschlagene Sicherheitsprüfung), Verschlechterungen und Verbesserungen. Es gibt keinen KI-Text und keine
+API-Kosten. Prüfung 1 ist der normale Auftragsbericht; beim Liefern entsteht der Eintrag in `watches`. Ein
+Hintergrund-Thread im App-Prozess (`WATCH_SCHEDULER=true`, alle 30 Minuten) führt fällige Prüfungen aus. Jede Prüfung
+wird zuerst beansprucht, damit sie nie doppelt läuft, und der Stopp-Schalter gilt auch hier. Jeder Monatsbericht
+wartet in der Auftragsseite auf Freigabe („an Kunden senden“ oder „nicht senden“). Erst dann sieht ihn der Kunde und
+bekommt eine E-Mail. Die neuen Tabellen legt `create_all` beim Start an.

@@ -133,4 +133,22 @@ SERVICES = {
         "choices": {"dokumenttyp": ["praesentation", "dokument", "tabelle"]},
         "extra_consents": {"rechte": "Ich habe die Rechte an den hochgeladenen Bildern, Texten und Zahlen."},
     },
+    "website-waechter": {
+        "title": "Website-Wächter: 6 Monate im Blick",
+        "short": "Felix prüft Ihre Website einmal im Monat von außen: Erreichbarkeit, HTTPS-Zertifikat, Sicherheits-Header, "
+                 "Barrierefreiheit der Startseite und ob Google und KI-Suchmaschinen Ihre Seite noch lesen dürfen. "
+                 "Sie erfahren, was sich verändert hat, bevor Kunden es merken.",
+        "deliverable": "Sofort ein Bericht zur Ausgangslage, danach 5 Monatsberichte (nach etwa 30, 60 … 150 Tagen) mit "
+                       "Warnungen, Verschlechterungen und Verbesserungen. Einmal zahlen, kein Abo, endet automatisch. "
+                       "Jeder Bericht wird von einem Menschen geprüft. Passiv: keine Angriffe, keine Garantie.",
+        "skill": "eigene Prüfliste (Code, ohne KI-Text)",
+        "est_input_tokens": 0,
+        "est_output_tokens": 0,
+        "est_web_searches": 0,
+        "server_eur": 3.00,
+        "review_minutes": 30,
+        "fields": ["url", "hinweise"],
+        "extra_consents": {"rechte": "Ich bin Inhaber dieser Website und Domain oder ausdrücklich berechtigt, sie "
+                                     "6 Monate lang regelmäßig prüfen zu lassen."},
+    },
 }

@@ -73,6 +73,7 @@ class Settings:
     # ---- Client orders (phase 2) ----
     # Orders stay closed on the public site until the owner sets ORDERS_ENABLED=true
     orders_enabled: bool = field(default_factory=lambda: _env("ORDERS_ENABLED", "false").lower() == "true")
+    watch_scheduler: bool = field(default_factory=lambda: _env("WATCH_SCHEDULER", "true").lower() == "true")
     # Uploaded client images (Docker volume)
     data_dir: str = field(default_factory=lambda: _env("DATA_DIR", "/srv/data"))
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))

@@ -18,10 +18,10 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf, templates
-from ..models import Order, Owner
+from ..models import Order, Owner, Watch, WatchReport
 from ..security import decrypt, encrypt
 from ..services import audit, automation_stopped
-from . import mailer, pricing, shop_setup, stripe_pay, uploads
+from . import mailer, pricing, shop_setup, stripe_pay, uploads, waechter
 from .catalog import SERVICES
 from .sitecheck import UnsafeURL, normalize_url
 
@@ -51,7 +51,8 @@ def _order_runners() -> dict:
                    "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", "")),
                    "ki-testpanel": lambda inputs: panel.run(inputs, settings),
                    "barrierefreiheit": lambda inputs: a11y.run(inputs, settings),
-                   "dokumente": lambda inputs: documents.run(inputs, settings)}
+                   "dokumente": lambda inputs: documents.run(inputs, settings),
+                   "website-waechter": lambda inputs: waechter.run(inputs, settings)}
     return runners
 
 
@@ -200,7 +201,8 @@ def order_status(token: str, request: Request, bezahlt: str = "", db: Session = 
     order = _by_token(db, token)
     return render(request, "public/auftrag_status.html", order=order, svc=SERVICES.get(order.service, {}),
                   inputs=json.loads(order.inputs_json), usage=json.loads(order.usage_json or "{}"),
-                  files=json.loads(order.files_json or "{}"),
+                  files=json.loads(order.files_json or "{}"), watch=_watch_of(db, order),
+                  watch_reports=_watch_reports(db, order, sent_only=True),
                   just_paid=bool(bezahlt), stripe_ready=stripe_pay.configured(settings))
 
 
@@ -331,6 +333,7 @@ def order_admin(order_id: int, request: Request, owner: Owner = Depends(current_
                   breakdown=json.loads(order.price_breakdown or "{}"), stopped=automation_stopped(db),
                   files=json.loads(order.files_json or "{}"),
                   plan=json.loads(order.plan_json).get("plan") if order.plan_json else None,
+                  watch=_watch_of(db, order), watch_reports=_watch_reports(db, order),
                   flash=request.session.pop("flash", ""))
 
 
@@ -450,6 +453,8 @@ def order_deliver(order_id: int, request: Request, background: BackgroundTasks, 
     order.revision_note = ""
     db.commit()
     audit(db, owner.email, "order_delivered", f"#{order.id}")
+    if order.service == "website-waechter" and waechter.start_watch(db, order):
+        audit(db, owner.email, "watch_started", f"#{order.id}")
     background.add_task(_notify, order.customer_email, f"Ihr Ergebnis für Auftrag #{order.id} ist fertig",
                         f"Guten Tag {order.customer_name},\n\nIhr Ergebnis ist fertig und wurde von einem Menschen "
                         f"geprüft. Sie finden es hier, zusammen mit dem Transparenzbericht:\n{_status_link(order)}")
@@ -662,9 +667,95 @@ async def admin_document_replace(order_id: int, request: Request, owner: Owner =
     return _back(order_id)
 
 
+# ---------------------------------------------------------------- Website-Wächter: monthly reports
+
+def _watch_of(db: Session, order: Order) -> Watch | None:
+    return db.scalar(select(Watch).where(Watch.order_id == order.id))
+
+
+def _watch_reports(db: Session, order: Order, sent_only: bool = False) -> list[WatchReport]:
+    watch = _watch_of(db, order)
+    if watch is None:
+        return []
+    q = select(WatchReport).where(WatchReport.watch_id == watch.id)
+    if sent_only:
+        q = q.where(WatchReport.status == "sent")
+    return list(db.scalars(q.order_by(WatchReport.number.desc())).all())
+
+
+def _watch_notify(order: Order, number: int, alerts: int) -> None:
+    flag = "❗ " if alerts else ""
+    _notify(settings.owner_email, f"{flag}Wächter #{order.id}: Prüfung {number} zur Freigabe",
+            f"{alerts} Warnung(en).\n{settings.base_url}/admin/orders/{order.id}")
+
+
+def run_watches() -> int:
+    return waechter.run_due(SessionLocal, notify=_watch_notify, stopped=automation_stopped)
+
+
+def _report(db: Session, order_id: int, report_id: int) -> tuple[Order, WatchReport]:
+    order = _order(db, order_id)
+    watch = _watch_of(db, order)
+    rep = db.get(WatchReport, report_id)
+    if watch is None or rep is None or rep.watch_id != watch.id:
+        raise HTTPException(404)
+    return order, rep
+
+
+@router.post("/admin/orders/{order_id}/waechter/{report_id}")
+def watch_report_action(order_id: int, report_id: int, request: Request, background: BackgroundTasks,
+                        csrf: str = Form(""), action: str = Form(""), report_md: str = Form(""),
+                        owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    order, rep = _report(db, order_id, report_id)
+    if rep.status != "review" or action not in ("send", "skip", "save"):
+        raise HTTPException(400, "Dieser Bericht ist schon erledigt.")
+    if report_md.strip():
+        rep.report_md = report_md.strip()[:100_000]
+    if action == "send":
+        rep.status, rep.sent_at = "sent", datetime.now(timezone.utc)
+        background.add_task(_notify, order.customer_email, f"Website-Wächter: Prüfung {rep.number} für Auftrag #{order.id}",
+                            f"Guten Tag {order.customer_name},\n\nFelix hat Ihre Website erneut geprüft"
+                            f"{' und etwas gefunden, das Sie sich bald ansehen sollten' if rep.alerts else ''}. "
+                            f"Den Bericht finden Sie hier:\n{_status_link(order)}")
+    elif action == "skip":
+        rep.status = "skipped"
+    db.commit()
+    audit(db, owner.email, f"watch_report_{action}", f"#{order.id} Prüfung {rep.number}")
+    request.session["flash"] = {"send": "An den Kunden gesendet.", "skip": "Nicht gesendet.", "save": "Gespeichert."}[action]
+    return _back(order_id)
+
+
+@router.post("/admin/orders/{order_id}/waechter-jetzt")
+def watch_run_now(order_id: int, request: Request, background: BackgroundTasks, csrf: str = Form(""),
+                  owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    """Brings the next scheduled check forward (it still counts as one of the paid checks)."""
+    require_csrf(request, csrf)
+    order = _order(db, order_id)
+    watch = _watch_of(db, order)
+    if watch is None or not watch.active:
+        raise HTTPException(400, "Kein aktiver Wächter.")
+    if automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    watch.next_run_at = datetime.now(timezone.utc)
+    db.commit()
+    audit(db, owner.email, "watch_run_now", f"#{order.id}")
+    background.add_task(run_watches)
+    request.session["flash"] = "Prüfung läuft. Seite in einer Minute neu laden."
+    return _back(order_id)
+
+
 @router.get("/admin/orders/{order_id}/website/{path:path}")
 def admin_site(order_id: int, path: str, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     return _site_file(_order(db, order_id), path)
 
 
 app.include_router(router)
+
+
+def _start_watch_scheduler() -> None:
+    if settings.watch_scheduler:
+        waechter.Scheduler(SessionLocal, _watch_notify, automation_stopped).start()
+
+
+app.router.on_startup.append(_start_watch_scheduler)
