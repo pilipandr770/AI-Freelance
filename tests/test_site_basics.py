@@ -12,6 +12,14 @@ def test_robots_sitemap_security_txt(client):
     assert t.startswith("Contact: mailto:") and "Expires: " in t
 
 
+def test_llms_txt(client):
+    r = client.get("/llms.txt")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+    assert r.text.startswith("# Felix\n\n> ") and "## Leistungen" in r.text
+    assert "https://felix.example/auftrag?service=shop-einrichtung" in r.text and "inkl. MwSt." in r.text
+    assert "/admin" not in r.text and "/auftrag/" not in r.text
+
+
 def test_accessibility_page_skip_link_and_headers(client):
     page = client.get("/barrierefreiheit")
     assert page.status_code == 200 and "Barriere melden" in page.text
