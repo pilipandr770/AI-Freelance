@@ -184,3 +184,10 @@ textarea.code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font
 .skip-link { position:absolute; left:1rem; top:-3rem; z-index:100; background:var(--ink); color:var(--signal); padding:.6rem 1rem; border-radius:.5rem; font-weight:700; }
 .skip-link:focus { top:1rem; }
 main:focus { outline:none; }
+
+/* Empfehlungen (Werbung, gekennzeichnet nach § 5a Abs. 4 UWG) */
+.empfehlungen { border:1px dashed var(--line); border-radius:12px; padding:1rem 1.2rem; margin:1rem 0; }
+.werbung-label { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:0 0 .5rem; }
+.empfehlung + .empfehlung { border-top:1px solid var(--line); margin-top:.8rem; padding-top:.8rem; }
+.empfehlung h3 { margin:.2rem 0; }
+.empfehlungen .small { font-size:.85rem; }

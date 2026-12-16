@@ -64,6 +64,8 @@
       <div class="report">{{ r.report_md|markdown|safe }}</div></details>
     {% endfor %}
     {% endif %}
+    {% set items = partners.active(svc.partners or []) %}
+    {% if items %}<h2>Passend dazu</h2>{% include "partials/empfehlungen.html" %}{% endif %}
     <h2>Transparenzbericht</h2>
     <table>
       <tr><th>Modell(e)</th><td>{{ usage.models|join(", ") if usage.models else "–" }}</td></tr>

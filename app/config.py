@@ -72,6 +72,7 @@ class Settings:
 
     # ---- Client orders (phase 2) ----
     # Orders stay closed on the public site until the owner sets ORDERS_ENABLED=true
+    felix_partners: str = field(default_factory=lambda: _env("FELIX_PARTNERS", "kichatpro,smartshop"))
     orders_enabled: bool = field(default_factory=lambda: _env("ORDERS_ENABLED", "false").lower() == "true")
     watch_scheduler: bool = field(default_factory=lambda: _env("WATCH_SCHEDULER", "true").lower() == "true")
     # Uploaded client images (Docker volume)
