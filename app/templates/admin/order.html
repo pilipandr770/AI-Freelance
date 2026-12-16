@@ -56,7 +56,7 @@
 <section class="card {{ 'stopped' if stopped else '' }}">
   <h2>Shop-Plan {% if order.applied_at %}<span class="status delivered">angewendet {{ order.applied_at.strftime("%d.%m.%Y %H:%M") }}</span>{% endif %}</h2>
   <p>Shop: <a href="{{ inputs.shop_url }}" target="_blank" rel="noopener">{{ inputs.shop_url }}</a> · Token {{ "gespeichert (verschlüsselt)" if order.secret_enc else "gelöscht" }}</p>
-  <p class="muted">{{ plan.settings|length }} Einstellungen · {{ plan.categories|length }} Kategorien · {{ plan.products|length }} Produkte (deaktiviert) · {{ plan.homepage_blocks|length }} Startseiten-Blöcke · {{ plan.blog_posts|length }} Blog-Entwürfe</p>
+  <p class="muted">{{ plan.settings|length }} Einstellungen · {{ plan.categories|length }} Kategorien · {{ plan.products|length }} Produkte (deaktiviert) · {{ plan.homepage_blocks|length }} Startseiten-Blöcke · {{ plan.blog_posts|length }} Blog-Entwürfe{% if plan.ai_settings %} · KI-Verkäufer/Blogger: {{ plan.ai_settings|length }} Felder{% endif %}{% if plan.blog_plan %} · {{ plan.blog_plan|length }} Themen im Redaktionsplan{% endif %}</p>
   {% if order.error %}<p class="error">{{ order.error }}</p>{% endif %}
   {% if order.status == "review" and not order.applied_at %}
   <form method="post" action="/admin/orders/{{ order.id }}/plan">
