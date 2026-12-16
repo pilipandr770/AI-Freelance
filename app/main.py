@@ -77,7 +77,9 @@ def _asset_version() -> str:
     return h.hexdigest()[:10]
 
 
-templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS, asset_v=_asset_version())
+from . import partners as _partners  # noqa: E402
+templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS, asset_v=_asset_version(),
+                             partners=_partners)
 
 
 @app.middleware("http")

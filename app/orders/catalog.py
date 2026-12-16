@@ -2,6 +2,7 @@
 
 SERVICES = {
     "ki-sichtbarkeit": {
+        "partners": ["kichatpro"],
         "title": "Sieht mich die KI? SEO- und KI-Sichtbarkeits-Check",
         "short": "SEO-Check Ihrer Website plus Prüfung, ob ChatGPT, Claude, Perplexity & Co. Ihre Seite lesen dürfen und verstehen.",
         "deliverable": "Bericht (Deutsch) mit Ampel-Checkliste, Prioritäten und konkreten Korrekturen. Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
@@ -32,6 +33,7 @@ SERVICES = {
         "extra_consents": {"rechte": "Ich bin Inhaber dieser Website und Domain oder ausdrücklich berechtigt, sie prüfen zu lassen."},
     },
     "landingpage": {
+        "partners": ["smartshop", "kichatpro"],
         "title": "Website-Visitenkarte / Landingpage",
         "short": "Eine moderne, schnelle Website auf einer Seite für Ihr Unternehmen: Leistungen, Kontakt, Bilder, "
                  "dazu Impressum und Datenschutzerklärung. Ohne Cookies, ohne Tracking, ohne Google Fonts.",
@@ -55,6 +57,7 @@ SERVICES = {
                                           "Veröffentlichung selbst prüfen muss (keine Rechtsberatung)."},
     },
     "shop-einrichtung": {
+        "partners": ["kichatpro"],
         "title": "SmartShop einrichten",
         "short": "Sie haben einen Shop auf SmartShop eröffnet, aber er ist noch leer? Felix richtet ihn ein: Texte, "
                  "Gestaltung, Kategorien, Produkte mit Beschreibungen, Startseite, SEO, den KI-Verkäufer im Shop, den "
