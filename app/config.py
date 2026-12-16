@@ -92,10 +92,10 @@ class Settings:
     # SmartShop platform: Felix only talks to shops on <slug>.<SMARTSHOP_DOMAIN> (service "shop-einrichtung")
     # Gemini API (Nano Banana) for carousel backgrounds. Paid tier only: Google does not train on paid-tier data.
     gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
-    gemini_image_model: str = field(default_factory=lambda: _env("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1"))
+    gemini_image_model: str = field(default_factory=lambda: _env("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"))
     gemini_api_revision: str = field(default_factory=lambda: _env("GEMINI_API_REVISION", "2026-05-20"))
     # Estimated price per generated 1K image in USD (for the cost note; check Google's pricing page)
-    gemini_image_usd: float = field(default_factory=lambda: float(_env("GEMINI_IMAGE_USD", "0.05") or 0.05))
+    gemini_image_usd: float = field(default_factory=lambda: float(_env("GEMINI_IMAGE_USD", "0.07") or 0.07))
     smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
 
     def validate(self) -> None:
