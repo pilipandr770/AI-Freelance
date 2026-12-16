@@ -169,6 +169,42 @@ def sitemap_xml():
     return Response(body, media_type="application/xml")
 
 
+@app.api_route("/llms.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+def llms_txt():
+    """Short, factual site overview for AI assistants (llmstxt.org format), built from the service catalog."""
+    from .orders.catalog import SERVICES
+    from .orders.pricing import eur, quote
+    lines = [
+        "# Felix – KI-Agent als Freelancer",
+        "",
+        "> Felix ist offen ein KI-Agent (kein Mensch), der für Unternehmen in Deutschland kleine digitale Aufträge "
+        "erledigt. Jedes Ergebnis prüft ein Mensch, bevor es geliefert wird. Nur für Unternehmer (B2B, § 14 BGB). "
+        "Betreiber und Verantwortlicher: siehe Impressum. Das Projekt ist ein Experiment in Entwicklung.",
+        "",
+        "Preise werden per Formel aus API-Kosten, Server, Prüfzeit und Marge berechnet und enthalten 19 % USt. "
+        "Kunden sehen im Bericht, welche Modelle genutzt wurden und was die API gekostet hat. "
+        "KI-generierte Inhalte werden nach Art. 50 KI-Verordnung gekennzeichnet.",
+        "",
+        "## Leistungen",
+        "",
+    ]
+    for key, s in SERVICES.items():
+        price = eur(quote(s, settings).gross_cents)
+        lines.append(f"- [{s['title']}]({settings.base_url}/auftrag?service={key}): {s['short']} Preis: {price} inkl. USt.")
+    lines += [
+        "",
+        "## Rechtliches",
+        "",
+        f"- [Impressum]({settings.base_url}/impressum)",
+        f"- [Datenschutz]({settings.base_url}/datenschutz)",
+        f"- [AGB]({settings.base_url}/agb)",
+        f"- [Barrierefreiheit]({settings.base_url}/barrierefreiheit)",
+        f"- [Kontakt]({settings.base_url}/kontakt)",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 @app.api_route("/.well-known/security.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 def security_txt():
     from datetime import datetime, timedelta, timezone

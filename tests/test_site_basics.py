@@ -30,3 +30,12 @@ def test_contrast_resolves_css_variables():
     f = a11y.css_findings(css)
     assert f["pairs_checked"] == 2  # the lone text colour in .hero h1 is not guessed
     assert {c["selector"] for c in f["low_contrast"]} == {"body (Standardtext)", ".btn"}
+
+
+def test_llms_txt(client):
+    r = client.get("/llms.txt")
+    assert r.status_code == 200 and r.text.startswith("# Felix")
+    from app.orders.catalog import SERVICES
+    for key, s in SERVICES.items():
+        assert s["title"] in r.text and f"service={key}" in r.text
+    assert "inkl. USt." in r.text and "/admin" not in r.text
