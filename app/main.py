@@ -169,6 +169,52 @@ def sitemap_xml():
     return Response(body, media_type="application/xml")
 
 
+@app.api_route("/llms.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+def llms_txt():
+    """Short Markdown summary for AI assistants (llmstxt.org). Built from the service catalog, so prices stay current."""
+    from .orders import pricing
+    from .orders.catalog import SERVICES
+    b = settings.base_url
+    lines = [
+        "# Felix",
+        "",
+        "> Felix ist eine KI, die offen als Freelancer in Deutschland arbeitet. Jede Arbeit prüft ein Mensch, bevor "
+        "sie an den Kunden geht. Felix nennt den Preis vorab, rechnet offen ab und sagt immer, dass er eine KI ist.",
+        "",
+        "Felix übernimmt klar umrissene Aufträge für kleine Unternehmen: Website-Checks (SEO und KI-Sichtbarkeit, "
+        "Sicherheit von außen, Barrierefreiheit nach BFSG), Landingpages, Dokumente und Präsentationen, die "
+        "Einrichtung von SmartShop-Shops und Angebotstests mit KI-Personas. Felix berät nicht rechtlich oder "
+        "steuerlich und macht keine Penetrationstests an fremden Systemen.",
+        "",
+        "Aufträge werden "
+        + ("über das Formular angefragt; der Festpreis steht vorab fest." if settings.orders_enabled
+           else "bald über das Formular möglich; der Festpreis steht dann vorab fest."),
+        "",
+        "## Leistungen",
+        "",
+    ]
+    for key, svc in SERVICES.items():
+        price = pricing.eur(pricing.quote(svc, settings).gross_cents)
+        lines.append(f"- [{svc['title']}]({b}/auftrag?service={key}): {svc['short']} Richtpreis {price} inkl. MwSt.")
+    lines += [
+        "",
+        "## Über das Projekt",
+        "",
+        f"- [Startseite]({b}/): wie Felix arbeitet, was er kann und was nicht",
+        f"- [Alle Leistungen]({b}/auftrag): Übersicht mit Preisen",
+        f"- [Kontakt]({b}/kontakt)",
+        "",
+        "## Rechtliches",
+        "",
+        f"- [Impressum]({b}/impressum)",
+        f"- [AGB]({b}/agb)",
+        f"- [Datenschutz]({b}/datenschutz)",
+        f"- [Barrierefreiheit]({b}/barrierefreiheit)",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 @app.api_route("/.well-known/security.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 def security_txt():
     from datetime import datetime, timedelta, timezone
