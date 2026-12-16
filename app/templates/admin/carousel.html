@@ -1,0 +1,25 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Karussell #{{ c.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Karussell #{{ c.id }} <span class="status {{ c.status }}">{{ c.status }}</span></h1>
+  <p><strong>Thema:</strong> {{ c.topic }}</p>
+  {% if c.status in ("queued", "running") %}<p class="notice">Felix arbeitet (meist unter 2 Minuten). Seite neu laden.</p>{% endif %}
+  {% if c.status == "failed" %}<p class="error">{{ c.error }}</p>
+    <form method="post" action="/admin/carousels/{{ c.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>{% endif %}
+  {% if c.draft_id %}<p><a class="button" href="/admin/drafts/{{ c.draft_id }}">Zum Entwurf #{{ c.draft_id }} (prüfen, freigeben)</a></p>{% endif %}
+</section>
+{% if slides %}
+<section class="card">
+  <h2>Folien</h2>
+  <div class="slides">{% for u in links %}<img src="{{ u }}" alt="Folie {{ loop.index }}: {{ slides[loop.index0].headline }}" loading="lazy">{% endfor %}</div>
+  <h2>Caption</h2>
+  <p class="pre">{{ c.caption }}</p>
+  <h2>Kosten</h2>
+  <p>Claude: {{ cost.get("models", [])|join(", ") }}, {{ "%.4f"|format(cost.get("api_cost_eur", 0)) }} € ·
+     Bilder: {{ cost.get("images", 0) }} × {{ cost.get("image_model") or "–" }}, ca. {{ "%.4f"|format(cost.get("image_cost_usd", 0)) }} $ ·
+     gesamt ca. {{ "%.2f"|format(cost.get("total_cost_eur", 0)) }} €</p>
+  {% for e in cost.get("image_errors", []) %}<p class="error">{{ e }}</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

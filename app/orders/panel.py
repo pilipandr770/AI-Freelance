@@ -423,7 +423,9 @@ def run(inputs: dict, settings: Settings, client=None, fetcher: Fetcher | None =
             model = u["models"][-1] if u["models"] else settings.claude_model
             cost_usd += api_cost_usd(model, u["input_tokens"], u["output_tokens"], 0,
                                      u["cache_read_tokens"], u["cache_write_tokens"])
-            models += [m for m in u["models"] if m not in models]
+            for m in u["models"]:  # a retried persona reports the same model twice
+                if m not in models:
+                    models.append(m)
             rows.append({"p": persona.public(), "a": answers})
     rows.sort(key=lambda r: r["p"]["idx"])
     res = aggregate(rows, features, n)

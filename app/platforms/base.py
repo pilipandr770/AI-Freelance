@@ -62,3 +62,24 @@ class Provider:
 
     def publish(self, platform: str, external_id: str, token: str, text: str, image_url: str = "") -> str:
         raise NotImplementedError
+
+    def publish_media(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
+        """Post with 0..n images. Platforms without carousel support post a single image, or text only when
+        several images were given (the draft page says so)."""
+        if len(image_urls) > 1 and hasattr(self, "publish_carousel"):
+            return self.publish_carousel(platform, external_id, token, text, image_urls)
+        return self.publish(platform, external_id, token, text, image_urls[0] if len(image_urls) == 1 else "")
+
+    def wait_ready(self, url: str, params: dict, field: str, done=("FINISHED",), tries: int = 10) -> None:
+        """Poll a media container until the platform has fetched the image (Instagram/Threads)."""
+        import time
+        status = ""
+        for _ in range(tries):
+            data = check(self.http.get(url, params=params), PublishError)
+            status = str(data.get(field, "")).upper()
+            if status in done:
+                return
+            if status in ("ERROR", "EXPIRED"):
+                break
+            getattr(self, "sleep", time.sleep)(3)
+        raise PublishError(f"Medien nicht bereit (Status {status or 'unbekannt'}).")

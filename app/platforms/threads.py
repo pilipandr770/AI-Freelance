@@ -56,3 +56,20 @@ class ThreadsProvider(Provider):
         data = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads_publish",
                                     data={"creation_id": container["id"], "access_token": token}), PublishError)
         return data["id"]
+
+    def publish_carousel(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
+        children = []
+        for u in image_urls[:20]:
+            item = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads", data={
+                "media_type": "IMAGE", "image_url": u, "is_carousel_item": "true", "access_token": token}),
+                PublishError)
+            children.append(item["id"])
+        for cid in children:
+            self.wait_ready(f"{API}/{VERSION}/{cid}", {"fields": "status", "access_token": token}, "status")
+        container = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads", data={
+            "media_type": "CAROUSEL", "children": ",".join(children), "text": text, "access_token": token}),
+            PublishError)
+        self.wait_ready(f"{API}/{VERSION}/{container['id']}", {"fields": "status", "access_token": token}, "status")
+        data = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads_publish",
+                                    data={"creation_id": container["id"], "access_token": token}), PublishError)
+        return data["id"]

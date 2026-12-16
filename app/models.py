@@ -157,3 +157,22 @@ class WatchReport(Base):
     snapshot_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Carousel(Base):
+    """Social-media carousel for Felix's own posts: Claude writes the slides, Nano Banana (Gemini API) paints
+    the backgrounds, Felix sets the text himself. When ready it becomes a normal Draft (owner approves)."""
+
+    __tablename__ = "carousels"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    topic: Mapped[str] = mapped_column(String(500))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    slide_count: Mapped[int] = mapped_column(Integer, default=6)
+    image_count: Mapped[int] = mapped_column(Integer, default=2)
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued | running | ready | failed
+    slides_json: Mapped[str] = mapped_column(Text, default="[]")  # [{headline, body, image_prompt, file}]
+    caption: Mapped[str] = mapped_column(Text, default="")
+    cost_json: Mapped[str] = mapped_column(Text, default="{}")
+    error: Mapped[str] = mapped_column(Text, default="")
+    draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
