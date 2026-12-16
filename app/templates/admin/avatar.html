@@ -1,0 +1,39 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Avatar – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h1>Avatar</h1>
+  <p class="muted">Felix malt Varianten aus seinem Logo (Nano Banana, je ca. 0,07 $). Du wählst eine aus. Gesetzt wird sie per API auf der Website (Favicon, Vorschaubild), der Facebook-Seite und bei X.
+    Instagram, Threads und LinkedIn erlauben das per API nicht: Bild herunterladen und in der App hochladen (Threads übernimmt das Bild von Instagram).</p>
+  <p>Aktuell auf der Website: <img class="avatar-now" src="/avatar.jpg" alt="Aktueller Avatar" width="64" height="64"></p>
+  <form method="post" action="/admin/avatars">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Anlass (optional, z. B. „Weihnachten“, „Frieda-Sparziel erreicht“) <input name="occasion" maxlength="300"></label>
+    <label>Varianten <input name="count" type="number" min="1" max="4" value="4"></label>
+    <button>Varianten malen</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Varianten</h2>
+  <div class="avatar-grid">
+  {% for a in avatars %}
+    <figure class="avatar-item">
+      {% if a.file %}<img src="/media/avatars/{{ a.file }}" alt="Avatar-Variante {{ a.id }}" width="216" height="216" loading="lazy">
+      {% elif a.status == "pending" %}<p class="notice">Wird gemalt …</p>
+      {% else %}<p class="error">{{ a.error }}</p>{% endif %}
+      <figcaption>#{{ a.id }} <span class="status {{ a.status }}">{{ a.status }}</span>{% if a.occasion %} · {{ a.occasion }}{% endif %}
+        {% for k, v in applied[a.id].items() %}<br><small>{{ k }}: {{ v }}</small>{% endfor %}</figcaption>
+      {% if a.file %}
+      <form method="post" action="/admin/avatars/{{ a.id }}/apply">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="check"><input type="checkbox" name="site" value="true" checked> Website</label>
+        {% for c in conns %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}"> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}</label>{% endfor %}
+        <button>Diesen Avatar setzen</button>
+        <a href="/media/avatars/{{ a.file }}" download="felix-avatar-{{ a.id }}.jpg">Herunterladen (Instagram, LinkedIn)</a>
+      </form>{% endif %}
+    </figure>
+  {% else %}<p class="muted">Noch keine Varianten.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

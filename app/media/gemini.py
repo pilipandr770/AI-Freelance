@@ -48,17 +48,22 @@ def _find_image(data) -> str:
 
 
 def generate_image(prompt: str, settings, *, aspect_ratio: str = "4:5", image_size: str = "1K",
-                   client: httpx.Client | None = None) -> bytes:
+                   client: httpx.Client | None = None, reference: bytes | None = None,
+                   reference_mime: str = "image/png", rules: str = STYLE_RULES) -> bytes:
     """Return the image bytes (PNG/JPEG). Raises ImageError with Google's message (never the key)."""
     if not settings.gemini_api_key:
         raise ImageError("GEMINI_API_KEY fehlt in .env.")
     http = client or httpx.Client(timeout=180)
     body = {
         "model": settings.gemini_image_model,
-        "input": f"{prompt.strip()}\n\n{STYLE_RULES}",
+        "input": f"{prompt.strip()}\n\n{rules}",
         "response_format": {"type": "image", "mime_type": "image/png",
                             "aspect_ratio": aspect_ratio, "image_size": image_size},
     }
+    if reference:  # e.g. Felix's logo, so the character stays recognizable
+        body["input"] = [{"type": "text", "text": body["input"]},
+                         {"type": "image", "mime_type": reference_mime,
+                          "data": base64.b64encode(reference).decode()}]
     headers = {"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json",
                "Api-Revision": settings.gemini_api_revision}
     try:

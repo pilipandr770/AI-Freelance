@@ -11,10 +11,13 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import SessionLocal, get_db
-from ..main import app, current_owner, render, require_csrf
-from ..models import Carousel, Draft, Owner
+from ..main import _fresh_token, app, current_owner, provider_for, render, require_csrf
+from ..models import Avatar, Carousel, Connection, Draft, Owner, Setting
+from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
+from . import avatar as amod
 from . import carousel as cmod
+from .gemini import ImageError
 
 log = logging.getLogger("felix.media")
 router = APIRouter()
@@ -111,6 +114,125 @@ def media_file(carousel_id: int, name: str):
         raise HTTPException(404)
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400",
                                                                "X-Robots-Tag": "noindex"})
+
+
+# ---------------------------------------------------------------- avatar
+
+SITE_AVATAR = "site_avatar"
+
+
+def _painter():
+    """Tests replace app.state.avatar_painter with a fake `paint(prompt, reference) -> bytes`."""
+    return getattr(app.state, "avatar_painter", None)
+
+
+def run_avatars(ids: list[int]) -> None:
+    with SessionLocal() as db:
+        for i, avatar_id in enumerate(ids):
+            a = db.get(Avatar, avatar_id)
+            if a is None or a.status != "pending":
+                continue
+            if automation_stopped(db):
+                a.status, a.error = "failed", "Stopp-Schalter aktiv."
+                db.commit()
+                continue
+            try:
+                a.file = amod.paint_variant(i, a.occasion, settings, paint=_painter())
+                a.status = "candidate"
+            except (ImageError, OSError, ValueError) as exc:
+                a.status, a.error = "failed", str(exc)[:1000]
+            db.commit()
+        audit(db, "agent", "avatars_painted", ", ".join(f"#{i}" for i in ids))
+
+
+@router.get("/admin/avatar", response_class=HTMLResponse)
+def avatar_page(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    avatars = db.scalars(select(Avatar).order_by(Avatar.created_at.desc()).limit(24)).all()
+    conns = db.scalars(select(Connection).where(Connection.platform.in_(("facebook", "x")))).all()
+    current = db.get(Setting, SITE_AVATAR)
+    return render(request, "admin/avatar.html", avatars=avatars, conns=conns,
+                  current=current.value if current else "", applied={a.id: json.loads(a.applied_json or "{}")
+                                                                    for a in avatars},
+                  flash=request.session.pop("flash", ""))
+
+
+@router.post("/admin/avatars")
+def avatar_create(request: Request, background: BackgroundTasks, occasion: str = Form(""), count: int = Form(4),
+                  csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    if automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    if not settings.gemini_api_key and _painter() is None:
+        raise HTTPException(400, "GEMINI_API_KEY fehlt in .env.")
+    rows = [Avatar(occasion=occasion.strip()[:300]) for _ in range(max(1, min(int(count), amod.MAX_VARIANTS)))]
+    db.add_all(rows)
+    db.commit()
+    audit(db, owner.email, "avatars_requested", f"{len(rows)} Varianten {occasion[:80]}")
+    background.add_task(run_avatars, [r.id for r in rows])
+    request.session["flash"] = "Felix malt. Seite in ein bis zwei Minuten neu laden."
+    return RedirectResponse("/admin/avatar", status_code=303)
+
+
+@router.post("/admin/avatars/{avatar_id}/apply")
+def avatar_apply(avatar_id: int, request: Request, site: bool = Form(False), targets: list[int] = Form(default=[]),
+                 csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    """Owner's choice → set it everywhere an API allows. Each target is reported separately."""
+    require_csrf(request, csrf)
+    a = db.get(Avatar, avatar_id)
+    if a is None or a.status not in ("candidate", "chosen") or not a.file:
+        raise HTTPException(404)
+    if targets and automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    result = json.loads(a.applied_json or "{}")
+    if site:
+        row = db.get(Setting, SITE_AVATAR) or Setting(key=SITE_AVATAR, value="")
+        row.value = a.file
+        db.merge(row)
+        result["site"] = "ok"
+    path = amod.avatar_dir() / a.file
+    for conn_id in targets:
+        conn = db.get(Connection, int(conn_id))
+        if conn is None or conn.platform not in ("facebook", "x"):
+            continue
+        label = f"{conn.platform}:{conn.display_name}"
+        try:
+            provider = provider_for("meta" if conn.platform == "facebook" else "x")
+            token = _fresh_token(db, conn, provider)
+            if conn.platform == "facebook":
+                provider.set_profile_picture("facebook", conn.external_id, token, amod.public_url(a.file))
+            else:
+                provider.set_profile_picture(token, path.read_bytes())
+            result[label] = "ok"
+        except (PublishError, OAuthError) as exc:
+            hint = " (X neu verbinden: Rechte users.write und media.write fehlen)" if conn.platform == "x" and (
+                "users.write" not in (conn.scopes or "")) else ""
+            result[label] = f"Fehler: {exc}"[:500] + hint
+    a.status = "chosen"
+    a.applied_json = json.dumps(result, ensure_ascii=False)
+    db.commit()
+    audit(db, owner.email, "avatar_applied", f"#{a.id}: " + "; ".join(f"{k} {v[:80]}" for k, v in result.items()))
+    request.session["flash"] = "Erledigt: " + "; ".join(f"{k}: {v}" for k, v in result.items())
+    return RedirectResponse("/admin/avatar", status_code=303)
+
+
+@router.api_route("/media/avatars/{name}", methods=["GET", "HEAD"])
+def avatar_file(name: str):
+    """Public: Facebook downloads the picture from this URL; the website uses it as favicon/og:image."""
+    if not amod.NAME_RE.match(name):
+        raise HTTPException(404)
+    path = amod.avatar_dir() / name
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.api_route("/avatar.jpg", methods=["GET", "HEAD"])
+def site_avatar(db: Session = Depends(get_db)):
+    row = db.get(Setting, SITE_AVATAR)
+    path = amod.avatar_dir() / row.value if row and amod.NAME_RE.match(row.value or "") else None
+    if path is not None and path.is_file():
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+    return FileResponse(amod.LOGO, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 
 
 def carousel_for_draft(db: Session, draft_id: int) -> Carousel | None:

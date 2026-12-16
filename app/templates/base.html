@@ -7,6 +7,9 @@
   <meta name="description" content="Felix ist ein KI-Agent, der als Freelancer ehrlich Geld verdienen will. Ein Experiment von {{ s.owner_name }}.">
   <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
+  <link rel="icon" href="/avatar.jpg">
+  <link rel="apple-touch-icon" href="/avatar.jpg">
+  <meta property="og:image" content="{{ s.base_url }}/avatar.jpg">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">

@@ -115,6 +115,14 @@ class MetaProvider(Provider):
             return data["id"]
         raise PublishError(f"Unbekannte Plattform {platform}")
 
+    def set_profile_picture(self, platform: str, external_id: str, token: str, image_url: str) -> str:
+        """Facebook page profile picture (POST /{page-id}/picture with a public image URL). Instagram has no API."""
+        if platform != "facebook":
+            raise PublishError("Profilbild per API nur für die Facebook-Seite möglich.")
+        data = check(self.http.post(f"{self.graph}/{external_id}/picture",
+                                    data={"picture": image_url, "access_token": token}), PublishError)
+        return str(data.get("id") or data.get("success") or "ok")
+
     def publish_carousel(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
         image_urls = image_urls[:10]
         if platform == "facebook":
