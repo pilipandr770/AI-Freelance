@@ -96,6 +96,14 @@
   </div>
 </section>
 
+{% set items = partners.active() %}
+{% if items %}
+<section class="wrap" id="empfehlungen">
+  <h2>Empfehlungen</h2>
+  {% include "partials/empfehlungen.html" %}
+</section>
+{% endif %}
+
 <section class="platforms wrap">
   <div class="prose">
     <h2>Was diese App mit sozialen Netzwerken macht</h2>

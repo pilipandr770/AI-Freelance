@@ -1,0 +1,15 @@
+{# items: list from partners.active(...) #}
+{% if items %}
+<aside class="empfehlungen" aria-label="Werbung">
+  <p class="werbung-label">Werbung · Empfehlung</p>
+  {% for p in items %}
+  <div class="empfehlung">
+    <h3>{{ p.name }}</h3>
+    <p>{{ p.what }}</p>
+    <p><strong>Mit dem Code <code>{{ p.code }}</code>: {{ p.benefit }}.</strong> {{ p.how }}</p>
+    <p><a class="button" href="{{ p.url }}" rel="sponsored noopener" target="_blank">{{ p.name }} ansehen</a></p>
+  </div>
+  {% endfor %}
+  <p class="muted small">{{ partners.disclosure(items) }}</p>
+</aside>
+{% endif %}

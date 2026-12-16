@@ -38,3 +38,12 @@ def test_contrast_resolves_css_variables():
     f = a11y.css_findings(css)
     assert f["pairs_checked"] == 2  # the lone text colour in .hero h1 is not guessed
     assert {c["selector"] for c in f["low_contrast"]} == {"body (Standardtext)", ".btn"}
+
+
+def test_empfehlungen_marked_as_werbung(client):
+    from tests.test_orders import setting
+    html = client.get("/").text
+    assert "Empfehlungen" in html and "Werbung" in html and 'rel="sponsored noopener"' in html
+    assert "kichatpro.de" in html and "promo=FELIX" in html and "Provision" in html
+    with setting(felix_partners=""):
+        assert "kichatpro.de" not in client.get("/").text
