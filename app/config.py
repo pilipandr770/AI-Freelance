@@ -96,6 +96,15 @@ class Settings:
     gemini_api_revision: str = field(default_factory=lambda: _env("GEMINI_API_REVISION", "2026-05-20"))
     # Estimated price per generated 1K image in USD (for the cost note; check Google's pricing page)
     gemini_image_usd: float = field(default_factory=lambda: float(_env("GEMINI_IMAGE_USD", "0.07") or 0.07))
+    # Inbox (Meta webhook): Felix answers DMs and comments on his own page / IG account, never writes first.
+    meta_webhook_verify_token: str = field(default_factory=lambda: _env("META_WEBHOOK_VERIFY_TOKEN"))
+    # Answer simple questions (services, prices, how to order) without the owner; everything else waits for review
+    inbox_autoreply: bool = field(default_factory=lambda: _env("INBOX_AUTOREPLY", "false").lower() == "true")
+    inbox_auto_max_per_hour: int = field(default_factory=lambda: int(_env("INBOX_AUTO_MAX_PER_HOUR", "20") or 20))
+    inbox_retention_days: int = field(default_factory=lambda: int(_env("INBOX_RETENTION_DAYS", "90") or 90))
+    # Telegram: Felix writes first ONLY to the owner (notifications), never to anyone else
+    telegram_bot_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
+    telegram_owner_chat_id: str = field(default_factory=lambda: _env("TELEGRAM_OWNER_CHAT_ID"))
     smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
 
     def validate(self) -> None:

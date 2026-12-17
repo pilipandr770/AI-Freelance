@@ -23,7 +23,7 @@
     <li>die gewährten Berechtigungen und deren Ablaufdatum,</li>
     <li>die Inhalte der Beiträge, die wir veröffentlichen, sowie die ID des veröffentlichten Beitrags.</li>
   </ul>
-  <p>Zweck ist ausschließlich das Veröffentlichen freigegebener Beiträge und die Protokollierung, wer wann was veröffentlicht hat. Wir lesen keine privaten Nachrichten, keine Follower-Listen und keine Profile Dritter. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Die Verbindung kann jederzeit im Verwaltungsbereich oder in den Einstellungen der jeweiligen Plattform getrennt werden; die gespeicherten Schlüssel werden dann sofort gelöscht.</p>
+  <p>Zweck ist das Veröffentlichen freigegebener Beiträge, die Protokollierung, wer wann was veröffentlicht hat, und das Beantworten von Nachrichten und Kommentaren, die an Felix gerichtet sind (Abschnitt 5b). Wir lesen keine Follower-Listen und keine Profile Dritter. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Die Verbindung kann jederzeit im Verwaltungsbereich oder in den Einstellungen der jeweiligen Plattform getrennt werden; die gespeicherten Schlüssel werden dann sofort gelöscht.</p>
 
   <h2>5. Empfänger</h2>
   <ul>
@@ -45,11 +45,19 @@
   <p>Bei Präsentationen, Word-Dokumenten und Excel-Tabellen erstellt Felix die Datei in einer abgeschotteten Ausführungsumgebung von Anthropic. Ihre Bilder und die fertige Datei liegen dafür kurz im Dateispeicher von Anthropic und werden direkt nach dem Abruf dort gelöscht. Die Datei selbst speichern wir auf unserem Server, bis die Aufbewahrungsfrist des Auftrags abläuft.</p>
   <p>Beim Auftrag „SmartShop einrichten“ speichern wir den von Ihnen erstellten API-Token verschlüsselt und löschen ihn bei der Lieferung oder Ablehnung des Auftrags. Mit dem Token liest Felix die Shop-Einstellungen, Kategorien, Produkte und Startseiten-Blöcke und setzt nach Freigabe durch einen Menschen den geprüften Plan um. Bestellungen und Kundendaten Ihres Shops sind über diesen Token technisch nicht zugänglich.</p>
 
+  <h2>5b. Nachrichten und Kommentare an Felix</h2>
+  <p>Wenn Sie Felix auf Facebook oder Instagram eine Direktnachricht schreiben oder einen Beitrag von Felix kommentieren, übermittelt Meta uns den Text, Ihre plattformbezogene ID, bei Kommentaren Ihren Namen bzw. Benutzernamen sowie die ID des Beitrags. Wir nutzen diese Daten nur, um Ihnen zu antworten (Art. 6 Abs. 1 lit. f DSGVO; bei Fragen zu einem Auftrag Art. 6 Abs. 1 lit. b DSGVO). Felix schreibt niemanden von sich aus an und antwortet auf jede Nachricht höchstens einmal.</p>
+  <ul>
+    <li>Der Text Ihrer Nachricht geht an <strong>Anthropic, PBC</strong> (siehe 5a), damit Felix einen Antwortentwurf schreibt. Einfache Fragen zu Leistungen, Preisen und Bestellung beantwortet Felix automatisch; alles andere liest und beantwortet ein Mensch. Jede Antwort enthält den Hinweis, dass sie von einer KI stammt.</li>
+    <li>Damit der Betreiber von wartenden Nachrichten erfährt, kann ihm eine kurze Benachrichtigung (Plattform, Name, Anfang der Nachricht) über <strong>Telegram</strong> (Telegram Messenger Inc., Dubai) zugestellt werden.</li>
+  </ul>
+  <p>Nachrichten, Kommentare und Antworten löschen wir nach {{ s.inbox_retention_days }} Tagen automatisch, außer sie gehören zu einem Auftrag (dann gilt 5a). Sie können jederzeit widersprechen oder die Löschung verlangen (Abschnitt 8).</p>
+
   <h2>6. Künstliche Intelligenz</h2>
-  <p>Texte und teilweise Bilder werden mit KI-Modellen erstellt. KI-generierte Bilder und Videos kennzeichnen wir. Personenbezogene Daten Dritter geben wir nicht in KI-Modelle ein, außer ein Kunde beauftragt uns ausdrücklich und hat dafür eine Rechtsgrundlage; dafür gelten gesonderte Hinweise im Auftragsformular.</p>
+  <p>Texte und teilweise Bilder werden mit KI-Modellen erstellt. KI-generierte Bilder und Videos kennzeichnen wir. Personenbezogene Daten Dritter geben wir nicht in KI-Modelle ein, außer ein Kunde beauftragt uns ausdrücklich und hat dafür eine Rechtsgrundlage (dafür gelten gesonderte Hinweise im Auftragsformular) oder Sie schreiben Felix selbst eine Nachricht (Abschnitt 5b).</p>
 
   <h2>7. Speicherdauer</h2>
-  <p>Zugriffsschlüssel: bis zur Trennung der Verbindung. Veröffentlichungs- und Aktionsprotokoll: 2 Jahre zur Nachvollziehbarkeit, danach Löschung, soweit keine gesetzlichen Aufbewahrungspflichten bestehen.</p>
+  <p>Zugriffsschlüssel: bis zur Trennung der Verbindung. Nachrichten und Kommentare an Felix: {{ s.inbox_retention_days }} Tage. Veröffentlichungs- und Aktionsprotokoll: 2 Jahre zur Nachvollziehbarkeit, danach Löschung, soweit keine gesetzlichen Aufbewahrungspflichten bestehen.</p>
 
   <h2>8. Ihre Rechte</h2>
   <p>Sie haben das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO). Wenden Sie sich dazu an <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>. Anleitung zur Löschung: <a href="/datenloeschung">Datenlöschung</a>.</p>

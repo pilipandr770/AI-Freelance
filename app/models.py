@@ -190,3 +190,32 @@ class Avatar(Base):
     error: Mapped[str] = mapped_column(Text, default="")
     applied_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class InboxItem(Base):
+    """An incoming direct message or comment on Felix's own Facebook page / Instagram account (Meta webhook).
+    Felix only ever answers such an item; there is no way to start a conversation. Simple questions may be answered
+    automatically (INBOX_AUTOREPLY), everything else waits for the owner."""
+
+    __tablename__ = "inbox_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    platform: Mapped[str] = mapped_column(String(32))  # facebook | instagram
+    kind: Mapped[str] = mapped_column(String(16))  # dm | comment
+    account_id: Mapped[str] = mapped_column(String(128))  # our page / IG account id (= Connection.external_id)
+    external_id: Mapped[str] = mapped_column(String(255), unique=True)  # platform:message id or comment id
+    sender_id: Mapped[str] = mapped_column(String(128), default="")
+    sender_name: Mapped[str] = mapped_column(String(255), default="")
+    ref_id: Mapped[str] = mapped_column(String(255), default="")  # post / media id of a comment
+    text: Mapped[str] = mapped_column(Text, default="")
+    # new | drafting | review | sending | auto_sent | sent | ignored | failed | unclear (maybe delivered)
+    status: Mapped[str] = mapped_column(String(16), default="new")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replied_by: Mapped[str] = mapped_column(String(255), default="")  # agent | owner e-mail
+    category: Mapped[str] = mapped_column(String(16), default="")  # simple | human
+    reason: Mapped[str] = mapped_column(Text, default="")  # why Felix routed it this way (for the owner)
+    reply_text: Mapped[str] = mapped_column(Text, default="")
+    reply_id: Mapped[str] = mapped_column(String(255), default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    cost_json: Mapped[str] = mapped_column(Text, default="{}")
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
