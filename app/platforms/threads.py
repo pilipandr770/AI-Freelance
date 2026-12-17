@@ -2,12 +2,13 @@
 
 Docs: https://developers.facebook.com/documentation/threads/get-started/get-access-tokens-and-permissions
 """
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from .base import ConnectionData, Provider, PublishError, check
 from .meta import parse_expiry
 
-SCOPES = ["threads_basic", "threads_content_publish"]
+SCOPES = ["threads_basic", "threads_content_publish", "threads_read_replies", "threads_manage_replies"]
 API = "https://graph.threads.com"
 VERSION = "v1.0"
 
@@ -73,3 +74,47 @@ class ThreadsProvider(Provider):
         data = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads_publish",
                                     data={"creation_id": container["id"], "access_token": token}), PublishError)
         return data["id"]
+
+    # ------------------------------------------------------------ replies (inbox)
+
+    def recent_replies(self, external_id: str, token: str, *, days: int = 14, max_posts: int = 10) -> list[dict]:
+        """Top-level replies to Felix's own recent posts: [{id, text, username, ts, post_id}].
+        Threads has no webhook-free DM API; replies are read by polling."""
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        posts = check(self.http.get(f"{API}/{VERSION}/{external_id}/threads", params={
+            "fields": "id,timestamp", "limit": max_posts, "access_token": token}), PublishError).get("data", [])
+        me = check(self.http.get(f"{API}/{VERSION}/{external_id}", params={
+            "fields": "username", "access_token": token}), PublishError).get("username", "")
+        out = []
+        for p in posts:
+            ts = parse_ts(p.get("timestamp"))
+            if ts and ts < since:
+                continue
+            replies = check(self.http.get(f"{API}/{VERSION}/{p['id']}/replies", params={
+                "fields": "id,text,username,timestamp", "access_token": token}), PublishError).get("data", [])
+            for r in replies:
+                if not r.get("text") or (me and r.get("username") == me):
+                    continue  # media without text, or Felix himself
+                out.append({"id": str(r["id"]), "text": r["text"], "username": r.get("username", ""),
+                            "ts": parse_ts(r.get("timestamp")), "post_id": str(p["id"])})
+        return out
+
+    def send_reply(self, platform: str, kind: str, token: str, target_id: str, text: str) -> str:
+        """Answer a reply (target_id) under one of Felix's posts."""
+        if platform != "threads" or kind != "comment":
+            raise PublishError(f"Antworten auf {platform}/{kind} nicht möglich.")
+        container = check(self.http.post(f"{API}/{VERSION}/me/threads", data={
+            "media_type": "TEXT", "text": text, "reply_to_id": target_id, "access_token": token}), PublishError)
+        data = check(self.http.post(f"{API}/{VERSION}/me/threads_publish",
+                                    data={"creation_id": container["id"], "access_token": token}), PublishError)
+        return str(data["id"])
+
+
+def parse_ts(value) -> datetime | None:
+    """Threads timestamps look like 2026-12-17T16:30:09+0000."""
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None
