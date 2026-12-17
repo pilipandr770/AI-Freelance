@@ -70,6 +70,9 @@ class Provider:
             return self.publish_carousel(platform, external_id, token, text, image_urls)
         return self.publish(platform, external_id, token, text, image_urls[0] if len(image_urls) == 1 else "")
 
+    def publish_video(self, platform: str, external_id: str, token: str, text: str, video_url: str) -> str:
+        raise PublishError("Video wird auf dieser Plattform noch nicht unterstützt.")
+
     def wait_ready(self, url: str, params: dict, field: str, done=("FINISHED",), tries: int = 10) -> None:
         """Poll a media container until the platform has fetched the image (Instagram/Threads)."""
         import time

@@ -100,6 +100,7 @@ class Settings:
     meta_webhook_verify_token: str = field(default_factory=lambda: _env("META_WEBHOOK_VERIFY_TOKEN"))
     # Answer simple questions (services, prices, how to order) without the owner; everything else waits for review
     inbox_autoreply: bool = field(default_factory=lambda: _env("INBOX_AUTOREPLY", "false").lower() == "true")
+    video_max_mb: int = field(default_factory=lambda: int(_env("VIDEO_MAX_MB", "90") or 90))
     inbox_auto_max_per_hour: int = field(default_factory=lambda: int(_env("INBOX_AUTO_MAX_PER_HOUR", "20") or 20))
     inbox_retention_days: int = field(default_factory=lambda: int(_env("INBOX_RETENTION_DAYS", "90") or 90))
     # Telegram: Felix writes first ONLY to the owner (notifications), never to anyone else
