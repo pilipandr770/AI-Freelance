@@ -15,9 +15,14 @@ SCOPES = [
     "pages_show_list",
     "pages_read_engagement",
     "pages_manage_posts",
-    "pages_manage_metadata",  # set the Page profile picture (avatar)
+    "pages_manage_metadata",  # set the Page profile picture (avatar), subscribe the Page to webhooks
+    "pages_messaging",  # answer Messenger messages sent to the Page (inbox; Felix never writes first)
+    "pages_read_user_content",  # read comments on the Page's posts (inbox)
+    "pages_manage_engagement",  # reply to comments on the Page's posts (inbox)
     "instagram_basic",
     "instagram_content_publish",
+    "instagram_manage_messages",  # answer Instagram direct messages (inbox)
+    "instagram_manage_comments",  # reply to comments on Felix's Instagram posts (inbox)
     "business_management",
 ]
 
@@ -154,6 +159,31 @@ class MetaProvider(Provider):
                                         data={"creation_id": container["id"], "access_token": token}), PublishError)
             return data["id"]
         raise PublishError(f"Unbekannte Plattform {platform}")
+
+    # ---- inbox: answers to incoming messages and comments only; there is no method to start a conversation
+
+    def send_reply(self, platform: str, kind: str, token: str, target_id: str, text: str) -> str:
+        """target_id: the sender's page/Instagram-scoped id for a DM, the comment id for a comment."""
+        if kind == "dm" and platform in ("facebook", "instagram"):
+            # Page token: /me is the Page; the same endpoint answers Messenger and Instagram DMs (24-hour window).
+            body = {"recipient": {"id": target_id}, "message": {"text": text}, "messaging_type": "RESPONSE"}
+            data = check(self.http.post(f"{self.graph}/me/messages", params={"access_token": token}, json=body),
+                         PublishError)
+            return str(data.get("message_id", ""))
+        if kind == "comment" and platform == "instagram":
+            data = check(self.http.post(f"{self.graph}/{target_id}/replies",
+                                        data={"message": text, "access_token": token}), PublishError)
+            return str(data.get("id", ""))
+        if kind == "comment" and platform == "facebook":
+            data = check(self.http.post(f"{self.graph}/{target_id}/comments",
+                                        data={"message": text, "access_token": token}), PublishError)
+            return str(data.get("id", ""))
+        raise PublishError(f"Antworten auf {platform}/{kind} nicht möglich.")
+
+    def subscribe_page(self, page_id: str, token: str) -> None:
+        """Subscribe the Page (and its linked Instagram account) to message and comment webhooks for this app."""
+        check(self.http.post(f"{self.graph}/{page_id}/subscribed_apps",
+                             data={"subscribed_fields": "messages,feed", "access_token": token}), PublishError)
 
 
 def parse_expiry(seconds) -> datetime | None:

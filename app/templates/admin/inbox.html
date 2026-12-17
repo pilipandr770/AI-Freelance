@@ -1,0 +1,57 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Posteingang – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h1>Posteingang</h1>
+  <p class="muted">Direktnachrichten und Kommentare auf Felix’ Facebook-Seite und Instagram. Felix antwortet nur auf eingehende Nachrichten, jeweils einmal, und schreibt nie jemanden von sich aus an.
+    Einfache Fragen (Leistungen, Preise, Bestellung) beantwortet er {{ "selbst" if s.inbox_autoreply else "nicht selbst (INBOX_AUTOREPLY=false)" }}, alles andere wartet hier auf dich.
+    Jede Antwort endet mit dem Hinweis, dass Felix eine KI ist.</p>
+  <details>
+    <summary>Einrichtung</summary>
+    <ol>
+      <li>Meta-App → Webhooks: Callback-URL <code>{{ webhook_url }}</code>, Verify-Token = <code>META_WEBHOOK_VERIFY_TOKEN</code> aus der .env. Objekt „Page“: Felder <code>messages</code>, <code>feed</code>; Objekt „Instagram“: <code>messages</code>, <code>comments</code>.</li>
+      <li>„Facebook-Seite &amp; Instagram“ im Dashboard neu verbinden (neue Berechtigungen für Nachrichten und Kommentare).</li>
+      <li>Instagram-App: Einstellungen → Nachrichten → „Zugriff auf Nachrichten erlauben“ einschalten.</li>
+      <li>Hier die Seite für Webhooks anmelden:
+        <form method="post" action="/admin/inbox/subscribe"><input type="hidden" name="csrf" value="{{ csrf }}"><button {{ "disabled" if not pages }}>Seite{{ "n" if pages|length > 1 }} anmelden</button></form></li>
+      <li>Solange die Meta-App nicht geprüft ist (App Review), kommen nur Nachrichten von Personen mit einer Rolle in der App an.</li>
+      <li>Telegram (optional): <code>TELEGRAM_BOT_TOKEN</code> und <code>TELEGRAM_OWNER_CHAT_ID</code> – dann meldet Felix dir neue Nachrichten, die auf dich warten.</li>
+    </ol>
+  </details>
+</section>
+<section class="card">
+  <h2>Wartet auf dich ({{ waiting|length }})</h2>
+  {% for i in waiting %}
+  <article class="inbox-item">
+    <p><strong>#{{ i.id }}</strong> {{ platform_labels.get(i.platform, i.platform) }} · {{ "Kommentar" if i.kind == "comment" else "Direktnachricht" }}
+      · {{ i.sender_name or i.sender_id }} · {{ i.received_at.strftime("%d.%m.%Y %H:%M") }} UTC <span class="status {{ i.status }}">{{ i.status }}</span></p>
+    <blockquote class="pre">{{ i.text }}</blockquote>
+    {% if i.reason %}<p class="muted">Felix: {{ i.reason }}</p>{% endif %}
+    {% if i.error %}<p class="error">{{ i.error }}</p>{% endif %}
+    {% if i.status in ("review", "failed") %}
+    <form method="post" action="/admin/inbox/{{ i.id }}/send">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Antwort (der KI-Hinweis wird automatisch angehängt)
+        <textarea name="reply" rows="4" maxlength="1800">{{ i.reply_text }}</textarea></label>
+      <button>Antwort senden</button>
+    </form>
+    <form method="post" action="/admin/inbox/{{ i.id }}/redraft"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Neu entwerfen</button></form>
+    <form method="post" action="/admin/inbox/{{ i.id }}/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Nicht antworten</button></form>
+    {% else %}<p class="notice">Felix arbeitet … Seite neu laden.</p>{% endif %}
+  </article>
+  {% else %}<p class="muted">Nichts offen.</p>{% endfor %}
+</section>
+<section class="card">
+  <h2>Erledigt (letzte 50)</h2>
+  {% for i in done %}
+  <article class="inbox-item">
+    <p><strong>#{{ i.id }}</strong> {{ platform_labels.get(i.platform, i.platform) }} · {{ "Kommentar" if i.kind == "comment" else "Direktnachricht" }}
+      · {{ i.sender_name or i.sender_id }} <span class="status {{ i.status }}">{{ i.status }}</span></p>
+    <blockquote class="pre">{{ i.text }}</blockquote>
+    {% if i.reply_text and i.status != "ignored" %}<p class="pre"><strong>Antwort:</strong> {{ i.reply_text }}</p>{% endif %}
+    {% if i.reason %}<p class="muted">{{ i.reason }}</p>{% endif %}
+  </article>
+  {% else %}<p class="muted">Noch nichts.</p>{% endfor %}
+</section>
+{% endblock %}
