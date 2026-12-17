@@ -13,6 +13,7 @@ SCOPES = [
     "pages_show_list",
     "pages_read_engagement",
     "pages_manage_posts",
+    "pages_manage_metadata",  # set the Page profile picture (avatar)
     "instagram_basic",
     "instagram_content_publish",
     "business_management",
