@@ -135,3 +135,8 @@ def test_avatar_admin_needs_login_and_kill_switch(client, logged_in):
 def test_x_scopes_include_profile_rights():
     from app.platforms.x import SCOPES
     assert "users.write" in SCOPES and "media.write" in SCOPES
+
+
+def test_meta_requests_page_picture_permission():
+    from app.platforms.meta import SCOPES
+    assert "pages_manage_metadata" in SCOPES

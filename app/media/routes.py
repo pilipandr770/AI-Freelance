@@ -204,8 +204,11 @@ def avatar_apply(avatar_id: int, request: Request, site: bool = Form(False), tar
                 provider.set_profile_picture(token, path.read_bytes())
             result[label] = "ok"
         except (PublishError, OAuthError) as exc:
-            hint = " (X neu verbinden: Rechte users.write und media.write fehlen)" if conn.platform == "x" and (
-                "users.write" not in (conn.scopes or "")) else ""
+            hint = ""
+            if conn.platform == "x" and "users.write" not in (conn.scopes or ""):
+                hint = " (X neu verbinden: Rechte users.write und media.write fehlen)"
+            elif conn.platform == "facebook" and "pages_manage_metadata" not in (conn.scopes or ""):
+                hint = " (Facebook neu verbinden: Recht pages_manage_metadata fehlt)"
             result[label] = f"Fehler: {exc}"[:500] + hint
     a.status = "chosen"
     a.applied_json = json.dumps(result, ensure_ascii=False)
