@@ -189,7 +189,10 @@ def _history(db: Session, item: InboxItem) -> list[tuple[str, str]]:
     for r in reversed(rows):
         out.append(("person", r.text))
         if r.status in ("sent", "auto_sent") and r.reply_text:
-            out.append(("felix", r.reply_text.replace(replier.AI_NOTE, "").strip()))
+            text = r.reply_text
+            for note in (*replier.OLD_NOTES, replier.AI_NOTE):
+                text = text.replace(note, "")
+            out.append(("felix", text.strip()))
     return out
 
 

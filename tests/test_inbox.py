@@ -363,8 +363,8 @@ def test_long_umlaut_dm_is_rejected_before_sending(logged_in, accounts, sent):
     post_event(logged_in, ig_dm())
     with SessionLocal() as db:
         item = db.query(InboxItem).one()
-    logged_in.post(f"/admin/inbox/{item.id}/send", data={"reply": "ä" * 480, "csrf": logged_in.csrf})
-    assert sent == []  # 960 bytes + AI note > 1000 bytes
+    logged_in.post(f"/admin/inbox/{item.id}/send", data={"reply": "ä" * 495, "csrf": logged_in.csrf})
+    assert sent == []  # 990 bytes + AI note > 1000 bytes
     with SessionLocal() as db:
         assert "1000 Byte" in db.get(InboxItem, item.id).error
 

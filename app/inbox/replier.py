@@ -14,7 +14,9 @@ from ..config import Settings
 from ..orders import pricing
 from ..orders.catalog import SERVICES
 
-AI_NOTE = "🤖 Felix ist eine KI. Ein Mensch liest mit."
+# Honest in both modes: Felix may answer automatically, so the note does not promise that a person reads along.
+AI_NOTE = "🤖 Felix ist eine KI."
+OLD_NOTES = ("🤖 Felix ist eine KI. Ein Mensch liest mit.",)
 MAX_REPLY = 900  # characters for automatic replies; short answers read better anyway
 DM_MAX_BYTES = 1000  # Meta: text DMs at most 1000 UTF-8 bytes (including the AI note)
 COMMENT_MAX_CHARS = 2000
