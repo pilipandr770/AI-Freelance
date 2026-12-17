@@ -1,0 +1,54 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Nachrichten – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h1>Nachrichten und Kommentare</h1>
+  <p class="muted">Direktnachrichten und Kommentare an die Facebook-Seite und das Instagram-Konto von Felix. Felix schreibt einen Vorschlag; gesendet wird erst, wenn du auf „Senden“ drückst. Felix schreibt niemanden von sich aus an. Direktnachrichten lassen sich nur innerhalb von 24 Stunden beantworten (Regel von Meta).</p>
+  {% if stopped %}<p class="error">Stopp-Schalter aktiv: Felix schreibt keine Vorschläge und nichts wird gesendet.</p>{% endif %}
+  {% if not webhook_on %}<p class="error">Webhook aus: META_WEBHOOK_VERIFY_TOKEN fehlt in .env.</p>{% endif %}
+  <details>
+    <summary>Einrichtung</summary>
+    <ol>
+      <li>Meta-App → Webhooks: Rückruf-URL <code>{{ webhook_url }}</code> und den Verify-Token aus .env eintragen. Objekt „Page“: Felder <code>messages</code> und <code>feed</code>. Objekt „Instagram“: <code>messages</code> und <code>comments</code>.</li>
+      <li>Im Dashboard „Facebook-Seite &amp; Instagram“ neu verbinden (neue Rechte für Nachrichten und Kommentare bestätigen).</li>
+      <li>Hier die Seite abonnieren:
+        {% for p in pages %}<form method="post" action="/admin/inbox/subscribe/{{ p.id }}" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button>Webhooks für {{ p.display_name }} abonnieren</button></form>
+        {% else %}<span class="muted">Keine Facebook-Seite verbunden.</span>{% endfor %}</li>
+      <li>Instagram-App → Einstellungen → Nachrichten → „Zugriff auf Nachrichten erlauben“ (verbundene Tools) einschalten.</li>
+    </ol>
+  </details>
+  <p>{% if show == "open" %}Offen · <a href="/admin/inbox?show=all">Alle anzeigen</a>{% else %}<a href="/admin/inbox">Nur offene</a> · Alle{% endif %}</p>
+</section>
+{% for i in items %}
+<section class="card inbox-item">
+  <p><strong>{{ platform_labels.get(i.platform, i.platform) }} · {{ "Direktnachricht" if i.kind == "dm" else "Kommentar" }}</strong>
+    von {{ i.sender_name or i.sender_id }} · {{ i.received_at.strftime("%d.%m.%Y %H:%M") }} UTC
+    <span class="status {{ i.status }}">{{ i.status }}</span>
+    {% if i.needs_owner %}<span class="status failed">Mensch nötig</span>{% endif %}</p>
+  <blockquote>{{ i.text }}</blockquote>
+  {% if i.error %}<p class="error">{{ i.error }}</p>{% endif %}
+  {% if i.status == "sent" %}
+    <p class="muted">Gesendet {{ i.sent_at.strftime("%d.%m.%Y %H:%M") if i.sent_at }}:</p><blockquote>{{ i.reply_text }}</blockquote>
+  {% elif i.status == "rejected" %}
+    <p class="muted">Ohne Antwort erledigt.</p>
+  {% elif i.status == "new" %}
+    <p class="notice">Felix schreibt einen Vorschlag …</p>
+  {% else %}
+    {% if i.kind == "dm" and not window_open.get(i.id) %}<p class="error">24-Stunden-Fenster abgelaufen: Antwort per API nicht mehr möglich, nur noch in der App.</p>{% endif %}
+    <form method="post" action="/admin/inbox/{{ i.id }}/send">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Antwort (bearbeiten, dann senden)<textarea name="reply_text" rows="5" maxlength="1000">{{ i.reply_text }}</textarea></label>
+      <button>Senden</button>
+    </form>
+  {% endif %}
+  {% if i.status != "sent" %}
+  <form method="post" action="/admin/inbox/{{ i.id }}/redraft" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Neu schreiben</button></form>
+  {% if i.status != "rejected" %}<form method="post" action="/admin/inbox/{{ i.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Ohne Antwort erledigt</button></form>{% endif %}
+  {% endif %}
+</section>
+{% else %}
+<section class="card"><p class="muted">Keine {{ "offenen " if show == "open" }}Nachrichten.</p></section>
+{% endfor %}
+{% endblock %}

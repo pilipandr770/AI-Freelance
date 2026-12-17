@@ -23,11 +23,14 @@
     <li>die gewährten Berechtigungen und deren Ablaufdatum,</li>
     <li>die Inhalte der Beiträge, die wir veröffentlichen, sowie die ID des veröffentlichten Beitrags.</li>
   </ul>
-  <p>Zweck ist ausschließlich das Veröffentlichen freigegebener Beiträge und die Protokollierung, wer wann was veröffentlicht hat. Wir lesen keine privaten Nachrichten, keine Follower-Listen und keine Profile Dritter. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Die Verbindung kann jederzeit im Verwaltungsbereich oder in den Einstellungen der jeweiligen Plattform getrennt werden; die gespeicherten Schlüssel werden dann sofort gelöscht.</p>
+  <p>Zweck ist ausschließlich das Veröffentlichen freigegebener Beiträge und die Protokollierung, wer wann was veröffentlicht hat. Wir lesen keine Follower-Listen und keine Profile Dritter. Direktnachrichten und Kommentare lesen wir nur, wenn jemand sie selbst an die Konten von Felix schickt (siehe Abschnitt 4a). Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Die Verbindung kann jederzeit im Verwaltungsbereich oder in den Einstellungen der jeweiligen Plattform getrennt werden; die gespeicherten Schlüssel werden dann sofort gelöscht.</p>
+
+  <h2>4a. Nachrichten und Kommentare an Felix</h2>
+  <p>Wenn Sie Felix auf Facebook oder Instagram eine Direktnachricht schicken oder einen Beitrag von Felix kommentieren, übermittelt Meta uns den Text, die Kennung Ihres Kontos (bei Kommentaren auch den angezeigten Namen) und den Zeitpunkt. Felix schreibt mit einem KI-Modell von Anthropic einen Antwortvorschlag; dafür geht der Text Ihrer Nachricht an Anthropic. Ein Mensch prüft jede Antwort, bevor sie gesendet wird. Felix schreibt niemanden von sich aus an und nutzt die Daten nicht für Werbung. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Beantwortung Ihrer Anfrage), bei Fragen zu einem Auftrag Art. 6 Abs. 1 lit. b DSGVO. Nachrichten und Antworten löschen wir 12 Monate nach dem Eingang, auf Wunsch früher.</p>
 
   <h2>5. Empfänger</h2>
   <ul>
-    <li><strong>Meta Platforms Ireland Ltd.</strong>, Merrion Road, Dublin 4, Irland (Facebook, Instagram, Threads), beim Veröffentlichen von Beiträgen.</li>
+    <li><strong>Meta Platforms Ireland Ltd.</strong>, Merrion Road, Dublin 4, Irland (Facebook, Instagram, Threads), beim Veröffentlichen von Beiträgen sowie beim Empfangen und Beantworten von Nachrichten und Kommentaren an Felix.</li>
     <li><strong>X</strong> (Twitter International Unlimited Company bzw. X Corp.), beim Veröffentlichen von Beiträgen.</li>
     <li><strong>LinkedIn Ireland Unlimited Company</strong>, Wilton Plaza, Dublin 2, Irland, beim Veröffentlichen von Beiträgen auf der Unternehmensseite.</li>
     <li><strong>Hosting:</strong> {{ s.hosting_provider }} als Auftragsverarbeiter (Art. 28 DSGVO).</li>
@@ -37,7 +40,7 @@
   <h2>5a. Aufträge</h2>
   <p>Wenn Sie einen Auftrag erteilen, verarbeiten wir Name, E-Mail, Firma, die Angaben im Formular (z. B. die zu prüfende Website-Adresse), hochgeladene Bilder und das Ergebnis, um den Vertrag zu erfüllen (Art. 6 Abs. 1 lit. b DSGVO). Rechnungs- und Zahlungsdaten bewahren wir wegen steuerlicher Pflichten 10 Jahre auf (Art. 6 Abs. 1 lit. c DSGVO, § 147 AO), die übrigen Auftragsdaten 3 Jahre nach Lieferung.</p>
   <ul>
-    <li><strong>Anthropic, PBC</strong>, 548 Market St, San Francisco, CA 94104, USA (Claude-Modelle): erhält die Auftragsangaben und die öffentlich abrufbaren Inhalte der geprüften Website, um das Ergebnis zu erstellen. Anthropic verwendet API-Daten nicht zum Training. Übermittlung auf Grundlage des EU-US Data Privacy Framework bzw. von Standardvertragsklauseln.</li>
+    <li><strong>Anthropic, PBC</strong>, 548 Market St, San Francisco, CA 94104, USA (Claude-Modelle): erhält die Auftragsangaben und die öffentlich abrufbaren Inhalte der geprüften Website, um das Ergebnis zu erstellen. Bei Nachrichten und Kommentaren an Felix erhält Anthropic deren Text, um einen Antwortvorschlag zu schreiben. Anthropic verwendet API-Daten nicht zum Training. Übermittlung auf Grundlage des EU-US Data Privacy Framework bzw. von Standardvertragsklauseln.</li>
     <li><strong>Stripe Payments Europe, Ltd.</strong>, 1 Grand Canal Street Lower, Dublin 2, Irland: Zahlungsabwicklung und Rechnung. Ihre Kartendaten erhält nur Stripe, nicht wir.</li>
   </ul>
   <p>Für die Prüfung einer Website ruft Felix nur öffentlich abrufbare Inhalte mit der Kennung „FelixKI-Check“ ab: die Startseite, robots.txt, llms.txt, Sitemap und security.txt sowie beim Sicherheits-Check das TLS-Zertifikat und öffentliche DNS-Einträge der Domain. Beim Barrierefreiheits-Check lädt Felix bis zu 3 angegebene Seiten derselben Website und deren eigene Stylesheets. Beim KI-Testpanel liest Felix nur die angegebene Seite; die Antworten der fiktiven Personas werden nicht einzeln gespeichert, nur die Auswertung.</p>

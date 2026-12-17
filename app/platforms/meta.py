@@ -15,11 +15,18 @@ SCOPES = [
     "pages_show_list",
     "pages_read_engagement",
     "pages_manage_posts",
-    "pages_manage_metadata",  # set the Page profile picture (avatar)
+    "pages_manage_metadata",  # set the Page profile picture (avatar) and subscribe the Page to webhooks
     "instagram_basic",
     "instagram_content_publish",
     "business_management",
+    # Inbox: Felix answers messages and comments people send him (never writes first), see app/inbox.py
+    "pages_messaging",
+    "pages_read_user_content",
+    "pages_manage_engagement",
+    "instagram_manage_messages",
+    "instagram_manage_comments",
 ]
+WEBHOOK_FIELDS = "messages,feed"  # Page subscription; Instagram events arrive through the same Page
 
 
 class MetaProvider(Provider):
@@ -125,6 +132,28 @@ class MetaProvider(Provider):
         data = check(self.http.post(f"{self.graph}/{external_id}/picture",
                                     data={"picture": image_url, "access_token": token}), PublishError)
         return str(data.get("id") or data.get("success") or "ok")
+
+    # ---- inbox: replies only (an incoming message or comment is required, see app/inbox.py)
+
+    def subscribe_page(self, page_id: str, token: str) -> bool:
+        """Subscribe the app to the Page's webhooks (messages, feed). Instagram DMs/comments come via the Page."""
+        data = check(self.http.post(f"{self.graph}/{page_id}/subscribed_apps",
+                                    data={"subscribed_fields": WEBHOOK_FIELDS, "access_token": token}), PublishError)
+        return bool(data.get("success"))
+
+    def reply_message(self, token: str, recipient_id: str, text: str) -> str:
+        """Answer a direct message (Messenger or Instagram) inside Meta's 24-hour window."""
+        data = check(self.http.post(f"{self.graph}/me/messages", params={"access_token": token}, json={
+            "recipient": {"id": recipient_id}, "messaging_type": "RESPONSE", "message": {"text": text}}),
+            PublishError)
+        return str(data.get("message_id", ""))
+
+    def reply_comment(self, platform: str, comment_id: str, token: str, text: str) -> str:
+        """Public reply under a comment on Felix's own post."""
+        edge = "replies" if platform == "instagram" else "comments"
+        data = check(self.http.post(f"{self.graph}/{comment_id}/{edge}",
+                                    data={"message": text, "access_token": token}), PublishError)
+        return str(data.get("id", ""))
 
     def publish_carousel(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
         image_urls = image_urls[:10]

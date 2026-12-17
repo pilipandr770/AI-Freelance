@@ -53,6 +53,8 @@ class Settings:
     meta_app_id: str = field(default_factory=lambda: _env("META_APP_ID"))
     meta_app_secret: str = field(default_factory=lambda: _env("META_APP_SECRET"))
     meta_graph_version: str = field(default_factory=lambda: _env("META_GRAPH_VERSION", "v26.0"))
+    # Random string the owner also enters in the Meta app dashboard (Webhooks); empty = inbox webhook off
+    meta_webhook_verify_token: str = field(default_factory=lambda: _env("META_WEBHOOK_VERIFY_TOKEN"))
 
     # Threads (separate app id/secret in the Meta app dashboard)
     threads_app_id: str = field(default_factory=lambda: _env("THREADS_APP_ID"))
