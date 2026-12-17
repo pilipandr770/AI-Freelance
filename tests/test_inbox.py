@@ -658,3 +658,47 @@ def test_language_of_messages_and_localized_texts():
     assert "разработчик" in replier.handoff_text(settings, "Верните деньги")
     assert "розробник" in replier.handoff_text(settings, "Поверніть гроші")
     assert "Sprache der Nachricht" in replier.SYSTEM
+
+
+def test_long_cyrillic_answer_is_shortened_once_and_sent(client, accounts, sent, notes):
+    long_ru = "Я Felix, ИИ-фрилансер. " + "Мы делаем сайты, магазины и проверки безопасности. " * 12
+    assert replier.too_long(long_ru)
+    drafter(reply=long_ru)
+    shortened = []
+    app.state.inbox_shortener = lambda t: shortened.append(t) or "Я Felix, ИИ. Делаю сайты, магазины и проверки."
+    try:
+        with setting(inbox_autoreply=True):
+            post_event(client, ig_dm(text="Расскажи, какие услуги ты делаешь?"))
+    finally:
+        app.state.inbox_shortener = None
+    assert len(shortened) == 1
+    text = json.loads(sent[-1].content)["message"]["text"]
+    assert text.startswith("Я Felix, ИИ. Делаю") and len(text.encode()) <= 1000
+    with SessionLocal() as db:
+        item = db.query(InboxItem).one()
+        assert item.status == "auto_sent" and "gekürzt" in item.reason
+
+
+def test_too_long_even_after_shortening_goes_to_the_owner(client, accounts, sent, notes):
+    long_ru = "Это очень длинный ответ. " * 60
+    drafter(reply=long_ru)
+    app.state.inbox_shortener = lambda t: ""
+    try:
+        with setting(inbox_autoreply=True):
+            post_event(client, ig_dm(text="Расскажи подробно?"))
+    finally:
+        app.state.inbox_shortener = None
+    assert sent == [] and len(notes) == 1
+    with SessionLocal() as db:
+        assert db.query(InboxItem).one().status == "review"
+
+
+def test_short_answer_is_not_shortened(client, accounts, sent, notes):
+    drafter()
+    app.state.inbox_shortener = lambda t: (_ for _ in ()).throw(AssertionError("must not be called"))
+    try:
+        with setting(inbox_autoreply=True):
+            post_event(client, ig_dm())
+    finally:
+        app.state.inbox_shortener = None
+    assert len(sent) == 1
