@@ -110,7 +110,7 @@ def _meta_calls(logged_in):
 
 def test_dm_is_drafted_and_sent_only_after_approval(logged_in):
     calls = _meta_calls(logged_in)
-    app.state.reply_writer = lambda item: ("Hallo, ich bin Felix, eine KI. Der Check kostet …", False)
+    app.state.reply_writer = lambda item, history=None: ("Hallo, ich bin Felix, eine KI. Der Check kostet …", False)
     try:
         assert _receive(logged_in, DM).status_code == 200
         assert _receive(logged_in, DM).status_code == 200  # Meta retry: no duplicate
@@ -140,7 +140,7 @@ def test_dm_is_drafted_and_sent_only_after_approval(logged_in):
 
 def test_comment_replies_use_platform_edge(logged_in):
     calls = _meta_calls(logged_in)
-    app.state.reply_writer = lambda item: ("Danke!", False)
+    app.state.reply_writer = lambda item, history=None: ("Danke!", False)
     try:
         _receive(logged_in, FB_COMMENT)
         _receive(logged_in, IG_COMMENT)
@@ -156,7 +156,7 @@ def test_comment_replies_use_platform_edge(logged_in):
 
 def test_dm_window_closed(logged_in):
     calls = _meta_calls(logged_in)
-    app.state.reply_writer = lambda item: ("Hallo", False)
+    app.state.reply_writer = lambda item, history=None: ("Hallo", False)
     try:
         _receive(logged_in, DM)
     finally:
@@ -175,7 +175,7 @@ def test_dm_window_closed(logged_in):
 def test_kill_switch_blocks_drafting_and_sending(logged_in):
     _meta_calls(logged_in)
     logged_in.post("/admin/stop", data={"csrf": logged_in.csrf})
-    app.state.reply_writer = lambda item: ("Hallo", False)
+    app.state.reply_writer = lambda item, history=None: ("Hallo", False)
     try:
         _receive(logged_in, DM)
     finally:
@@ -189,7 +189,7 @@ def test_kill_switch_blocks_drafting_and_sending(logged_in):
 
 def test_reject_and_subscribe(logged_in):
     calls = _meta_calls(logged_in)
-    app.state.reply_writer = lambda item: ("Spam", True)
+    app.state.reply_writer = lambda item, history=None: ("Spam", True)
     try:
         _receive(logged_in, FB_COMMENT)
     finally:
@@ -235,3 +235,23 @@ def test_write_reply_marks_human_and_keeps_rules():
 def test_privacy_policy_mentions_inbox(client):
     html = client.get("/datenschutz").text
     assert "Nachrichten und Kommentare an Felix" in html and "schreibt niemanden von sich aus an" in html
+
+
+def test_conversation_history_is_passed(logged_in):
+    _meta_calls(logged_in)
+    seen = []
+    app.state.reply_writer = lambda item, history=None: (seen.append([h.text for h in history or []]), ("ok", False))[1]
+    second = json.loads(json.dumps(DM))
+    second["entry"][0]["messaging"][0]["message"] = {"mid": "m9", "text": "Und wer hat dich gebaut?"}
+    try:
+        _receive(logged_in, DM)
+        _receive(logged_in, second)
+    finally:
+        app.state.reply_writer = None
+    assert seen == [[], ["Was kostet ein SEO-Check?"]]
+
+
+def test_system_prompt_knows_owner_role_and_ai_act():
+    system = inbox.system_prompt(settings)
+    assert settings.owner_name in system and "Entwickler" in system
+    assert "AI Act" in system and "Art. 50" in system and "niemanden von dir aus" in system

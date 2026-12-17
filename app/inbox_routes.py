@@ -25,7 +25,17 @@ log = logging.getLogger("felix.inbox")
 
 def _writer():
     """Tests replace app.state.reply_writer with a fake (no Claude call)."""
-    return getattr(app.state, "reply_writer", None) or (lambda item: inbox.write_reply(item, settings))
+    return getattr(app.state, "reply_writer", None) or (
+        lambda item, history=None: inbox.write_reply(item, settings, history=history))
+
+
+def conversation(db: Session, item: InboxItem) -> list[InboxItem]:
+    """Earlier direct messages from the same person to the same account (comments are answered one by one)."""
+    if item.kind != "dm":
+        return []
+    return db.scalars(select(InboxItem).where(
+        InboxItem.kind == "dm", InboxItem.connection_id == item.connection_id, InboxItem.sender_id == item.sender_id,
+        InboxItem.id < item.id).order_by(InboxItem.id.desc()).limit(10)).all()[::-1]
 
 
 def draft_replies(ids: list[int]) -> None:
@@ -35,7 +45,7 @@ def draft_replies(ids: list[int]) -> None:
             if item is None or item.status != "new" or automation_stopped(db):
                 continue
             try:
-                item.reply_text, item.needs_owner = _writer()(item)
+                item.reply_text, item.needs_owner = _writer()(item, history=conversation(db, item))
                 item.status, item.error = "drafted", ""
             except Exception as exc:  # noqa: BLE001 - keep the message, show the error in the admin
                 log.warning("inbox draft #%s failed: %s", item_id, exc)
