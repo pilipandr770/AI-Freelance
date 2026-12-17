@@ -19,10 +19,10 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import _fresh_token, app, current_owner, provider_for, render, require_csrf
-from ..models import AuditLog, Connection, InboxItem, Owner
+from ..models import AuditLog, Connection, InboxAudio, InboxItem, Owner
 from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
-from . import replier, telegram
+from . import replier, telegram, voice
 from . import webhook as wh
 
 log = logging.getLogger("felix.inbox")
@@ -54,6 +54,11 @@ def _received(ts: datetime | None) -> datetime:
 def _drafter():
     """Tests replace app.state.inbox_drafter with a fake (no Claude call)."""
     return getattr(app.state, "inbox_drafter", None) or replier.draft
+
+
+def _transcriber():
+    """Tests replace app.state.voice_transcriber with a fake (no OpenAI call)."""
+    return getattr(app.state, "voice_transcriber", None) or (lambda url: voice.transcribe(url, settings))
 
 
 def _notify(text: str) -> None:
@@ -94,6 +99,9 @@ async def webhook_receive(request: Request, background: BackgroundTasks):
                              received_at=_received(inc.ts))
             db.add(item)
             db.commit()
+            if inc.audio_url:
+                db.add(InboxAudio(item_id=item.id, url=inc.audio_url))
+                db.commit()
             new_ids.append(item.id)
     for i in new_ids:
         background.add_task(process, i)
@@ -140,6 +148,24 @@ def process(item_id: int) -> None:
             InboxItem.sender_id == item.sender_id, InboxItem.received_at >= hour_ago)) or 0
         if from_sender > PER_SENDER_PER_HOUR or _claude_calls_last_hour(db) >= CLAUDE_PER_HOUR:
             return _to_review(db, item, "Viele Nachrichten in kurzer Zeit: kein Entwurf (Limit).")
+        clip = db.get(InboxAudio, item.id)
+        if clip is not None:  # voice message: turn it into text first (audio is never stored)
+            since = _now() - timedelta(hours=1)
+            if (db.scalar(select(func.count()).select_from(AuditLog).where(
+                    AuditLog.action == "inbox_transcribe", AuditLog.created_at >= since)) or 0) >= settings.voice_per_hour:
+                return _to_review(db, item, "Viele Sprachnachrichten in kurzer Zeit: nicht transkribiert (Limit).")
+            audit(db, "agent", "inbox_transcribe", f"#{item.id}")
+            url = clip.url
+            db.delete(clip)  # the temporary URL is not kept, whatever happens next
+            db.commit()
+            try:
+                heard = _transcriber()(url)
+            except Exception as exc:  # VoiceError, network: the owner listens to it himself
+                log.warning("inbox voice %s failed: %s", item_id, type(exc).__name__)
+                item.error = str(exc)[:500] if isinstance(exc, voice.VoiceError) else "Transkription fehlgeschlagen."
+                return _to_review(db, item, "Sprachnachricht konnte nicht in Text umgewandelt werden: bitte selbst anhören.")
+            item.text = f"{wh.VOICE_PLACEHOLDER} (automatisch transkribiert) {heard}"[:4000]
+            db.commit()
         audit(db, "agent", "inbox_draft", f"#{item.id}")  # counts every Claude call for the hourly limit
         try:
             out = _drafter()(item.platform, item.kind, item.text, settings, history=_history(db, item))
@@ -201,7 +227,7 @@ def _history(db: Session, item: InboxItem) -> list[tuple[str, str]]:
     for r in reversed(rows):
         out.append(("person", r.text))
         if r.status in ("sent", "auto_sent", "handoff") and r.reply_text:
-            out.append(("felix", r.reply_text.replace(replier.AI_NOTE, "").replace(replier.OWNER_NOTE, "").strip()))
+            out.append(("felix", replier.strip_notes(r.reply_text)))
     return out
 
 

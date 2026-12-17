@@ -12,7 +12,8 @@ from app.db import SessionLocal
 from app.inbox import replier
 from app.inbox import webhook as wh
 from app.main import app
-from app.models import AuditLog, Connection, InboxItem
+from app.inbox import voice
+from app.models import InboxAudio, AuditLog, Connection, InboxItem
 from app.services import set_automation_stopped
 from tests.test_admin import _mock
 from tests.test_orders import setting
@@ -480,9 +481,9 @@ def test_ai_note_not_repeated_when_felix_already_says_it():
     own = "Hallo! Ja, ich bin da. Ich bin Felix, eine KI, die offen als Freelancer arbeitet."
     assert replier.with_note(own) == own
     assert replier.with_note("Ich bin eine KI, kein Mensch.") == "Ich bin eine KI, kein Mensch."
-    for text in ("Gern, der Check kostet 33,32 €.", "Ich bin keine KI.", "Viele nutzen heute KI-Tools.",
-                 "I am not an AI."):
+    for text in ("Gern, der Check kostet 33,32 €.", "Ich bin keine KI.", "Viele nutzen heute KI-Tools."):
         assert replier.with_note(text).endswith(replier.AI_NOTE), text
+    assert replier.with_note("I am not an AI.").endswith(replier.AI_NOTES["en"])
 
 
 def test_self_disclosure_reply_is_sent_without_extra_note(client, accounts, sent, notes):
@@ -502,7 +503,8 @@ def test_facts_tell_story_privacy_and_impressum():
 
 def test_ai_note_respects_russian_and_ukrainian():
     assert replier.with_note("Привет! Я Феликс, ИИ-фрилансер.") == "Привет! Я Феликс, ИИ-фрилансер."
-    assert replier.with_note("Я не ИИ.").endswith(replier.AI_NOTE)
+    assert replier.with_note("Я не ИИ.").endswith(replier.AI_NOTES["ru"])
+    assert replier.with_note("Я не ІІ, а справжній.").endswith(replier.AI_NOTES["uk"])
     assert replier.with_note("Привіт! Я ШІ-асистент Felix.") == "Привіт! Я ШІ-асистент Felix."
 
 
@@ -579,3 +581,80 @@ def test_threads_not_polled_without_reply_scope(notes):
 def test_threads_scopes_include_replies():
     from app.platforms.threads import SCOPES
     assert {"threads_read_replies", "threads_manage_replies"} <= set(SCOPES)
+
+
+# ---------------------------------------------------------------- voice messages and languages
+
+def voice_dm(mid="v1", url="https://cdn.fbsbx.example/audio.mp4", sender="u9"):
+    return {"object": "instagram", "entry": [{"id": IG, "time": 1, "messaging": [
+        {"sender": {"id": sender}, "recipient": {"id": IG}, "timestamp": 1,
+         "message": {"mid": mid, "attachments": [{"type": "audio", "payload": {"url": url}}]}}]}]}
+
+
+def test_voice_message_is_transcribed_then_answered(client, accounts, sent, notes):
+    heard = []
+    app.state.voice_transcriber = lambda url: heard.append(url) or "Was kostet ein Online-Shop?"
+    try:
+        calls = drafter()
+        with setting(inbox_autoreply=True):
+            assert post_event(client, voice_dm()).status_code == 200
+    finally:
+        app.state.voice_transcriber = None
+    assert heard == ["https://cdn.fbsbx.example/audio.mp4"]
+    assert calls and "Online-Shop" in calls[0][2] and "Sprachnachricht" in calls[0][2]
+    with SessionLocal() as db:
+        item = db.query(InboxItem).one()
+        assert item.status == "auto_sent" and "automatisch transkribiert" in item.text
+        assert db.query(InboxAudio).count() == 0  # the temporary URL is not kept
+
+
+def test_voice_without_key_or_on_error_goes_to_the_owner(client, accounts, sent, notes):
+    def boom(url):
+        raise voice.VoiceError("Sprachnachrichten sind nicht eingerichtet (OPENAI_API_KEY fehlt).")
+
+    app.state.voice_transcriber = boom
+    try:
+        calls = drafter()
+        with setting(inbox_autoreply=True):
+            post_event(client, voice_dm())
+    finally:
+        app.state.voice_transcriber = None
+    assert calls == [] and sent == [] and len(notes) == 1
+    with SessionLocal() as db:
+        item = db.query(InboxItem).one()
+        assert item.status == "review" and "OPENAI_API_KEY" in item.error
+        assert db.query(InboxAudio).count() == 0
+
+
+def test_voice_transcribe_calls_whisper_without_storing_audio():
+    seen = {}
+
+    def handler(req):
+        if req.url.host == "cdn.example":
+            return httpx.Response(200, content=b"\x00\x00\x00\x18ftypmp42" + b"\x01" * 100)
+        seen["auth"] = req.headers["authorization"]
+        seen["body"] = req.content
+        return httpx.Response(200, json={"text": "  Hallo Felix  "})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with setting(openai_api_key="sk-test"):
+        assert voice.transcribe("https://cdn.example/a.mp4", settings, client) == "Hallo Felix"
+    assert seen["auth"] == "Bearer sk-test" and b"whisper-1" in seen["body"]
+    with setting(openai_api_key=""), pytest.raises(voice.VoiceError, match="OPENAI_API_KEY"):
+        voice.transcribe("https://cdn.example/a.mp4", settings, client)
+    with setting(openai_api_key="k"), pytest.raises(voice.VoiceError):
+        voice.transcribe("http://cdn.example/a.mp4", settings, client)
+    with setting(openai_api_key="k", voice_max_mb=0), pytest.raises(voice.VoiceError, match="größer"):
+        voice.transcribe("https://cdn.example/a.mp4", settings, client)
+
+
+def test_language_of_messages_and_localized_texts():
+    assert replier.lang_of("Was kostet ein Shop?") == "de"
+    assert replier.lang_of("How much does a website cost?") == "en"
+    assert replier.lang_of("Сколько стоит сайт?") == "ru"
+    assert replier.lang_of("Скільки коштує сайт? Дякую") == "uk"
+    assert "mein Entwickler" in replier.handoff_text(settings, "Ich will mein Geld zurück")
+    assert "my developer" in replier.handoff_text(settings, "I want my money back, please")
+    assert "разработчик" in replier.handoff_text(settings, "Верните деньги")
+    assert "розробник" in replier.handoff_text(settings, "Поверніть гроші")
+    assert "Sprache der Nachricht" in replier.SYSTEM

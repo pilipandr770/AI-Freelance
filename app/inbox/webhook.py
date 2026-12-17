@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 
+VOICE_PLACEHOLDER = "[Sprachnachricht]"
+
+
 @dataclass
 class Incoming:
     platform: str  # facebook | instagram
@@ -22,6 +25,7 @@ class Incoming:
     text: str
     ref_id: str = ""
     ts: datetime | None = None  # when the person wrote it (Meta's timestamp), for the 24-hour window
+    audio_url: str = ""  # voice message: Meta's temporary download URL (never stored with the message text)
 
 
 def signature_ok(body: bytes, header: str, app_secret: str) -> bool:
@@ -47,13 +51,18 @@ def _dm(platform: str, account_id: str, ev: dict) -> Incoming | None:
     if not msg or msg.get("is_echo") or msg.get("is_deleted") or not sender or sender == account_id:
         return None
     text = (msg.get("text") or "").strip()
+    audio_url = ""
     if not text:
-        # stickers, images, voice: Felix only reads text; the owner sees a placeholder
-        text = "[Anhang ohne Text]" if msg.get("attachments") else ""
+        audio_url = next((str((a.get("payload") or {}).get("url") or "") for a in msg.get("attachments") or []
+                          if a.get("type") == "audio"), "")
+        if not audio_url.startswith("https://"):
+            audio_url = ""
+        # voice messages are transcribed later; stickers and images: Felix reads only text, the owner sees a note
+        text = VOICE_PLACEHOLDER if audio_url else ("[Anhang ohne Text]" if msg.get("attachments") else "")
     if not text or not msg.get("mid"):
         return None
     return Incoming(platform, "dm", account_id, f"{platform}:dm:{msg['mid']}", sender, "", text[:4000],
-                    ts=_ts(ev.get("timestamp")))
+                    ts=_ts(ev.get("timestamp")), audio_url=audio_url)
 
 
 def _ig_comment(account_id: str, value: dict) -> Incoming | None:

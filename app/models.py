@@ -59,6 +59,15 @@ class DraftVideo(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class InboxAudio(Base):
+    """Download URL of a voice message until it is transcribed (then the row is deleted; the audio itself is never
+    stored). Separate table so that create_all adds it without touching inbox_items."""
+    __tablename__ = "inbox_audio"
+    item_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Publication(Base):
     __tablename__ = "publications"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
