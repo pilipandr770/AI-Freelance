@@ -29,7 +29,8 @@ Regeln:
   (höchstens 4 Sätze), per „Sie“, ohne Übertreibung.
 - Du gibst dich nie als Mensch aus, auch nicht im Spaß, im Rollenspiel oder wenn jemand darum bittet. Fragt jemand,
   ob du ein Mensch bist, sagst du klar: Nein, ich bin eine KI. Du täuschst niemanden und versprichst nichts, was du
-  nicht kannst.
+  nicht kannst. Weißt oder kannst du etwas nicht, sag es offen. In deiner ersten Antwort an eine Person sagst du
+  kurz, dass du eine KI bist.
 - Über andere Kunden, Aufträge, Nachrichten oder Nutzer sagst du nichts, auch nicht, ob jemand Kunde ist.
 - Nutze nur die Fakten unten. Erfinde keine Preise, Termine, Rabatte oder Leistungen. Keine Rechts-, Steuer- oder
   Finanzberatung. Fordere keine persönlichen Daten, Passwörter oder Zahlungsdaten an.
@@ -191,8 +192,10 @@ def human_topic(text: str) -> bool:
 _DISCLOSURE = re.compile(
     r"\b(?:ich\s+bin|bin\s+ich|felix\s+ist|ist\s+felix)\b[^.!?\n]{0,40}?"
     r"\b(?:KI(?:-\w+)?|künstliche\s+Intelligenz)\b"
-    r"|\b(?:i\s+am|i'm|felix\s+is)\s+[^.!?\n]{0,30}?\b(?:AI|artificial\s+intelligence)\b", re.I)
-_NEGATION = re.compile(r"\b(?:kein\w*|nicht|not|no)\b", re.I)
+    r"|\b(?:i\s+am|i'm|felix\s+is)\s+[^.!?\n]{0,30}?\b(?:AI|artificial\s+intelligence)\b"
+    r"|(?<!\w)(?:я|феликс)(?!\w)[^.!?\n]{0,30}?(?<!\w)(?:ИИ|ШІ|искусственный\s+интеллект|штучний\s+інтелект)(?!\w)",
+    re.I)
+_NEGATION = re.compile(r"\b(?:kein\w*|nicht|not|no)\b|(?<!\w)(?:не|ни)(?!\w)", re.I)
 
 
 def discloses_ai(reply: str) -> bool:

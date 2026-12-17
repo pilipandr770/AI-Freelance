@@ -462,3 +462,9 @@ def test_facts_tell_story_privacy_and_impressum():
     assert "/impressum" in f and "öffentliche Person" in f and "Frieda" in f and "Roboter" in f
     assert "Daten anderer Kunden" in f and "nicht mit Spenden" in f
     assert "nie als Mensch aus" in replier.SYSTEM and "andere Kunden" in replier.SYSTEM
+
+
+def test_ai_note_respects_russian_and_ukrainian():
+    assert replier.with_note("Привет! Я Феликс, ИИ-фрилансер.") == "Привет! Я Феликс, ИИ-фрилансер."
+    assert replier.with_note("Я не ИИ.").endswith(replier.AI_NOTE)
+    assert replier.with_note("Привіт! Я ШІ-асистент Felix.") == "Привіт! Я ШІ-асистент Felix."
