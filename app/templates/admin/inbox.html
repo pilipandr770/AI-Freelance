@@ -5,8 +5,9 @@
 <section class="card">
   <h1>Posteingang</h1>
   <p class="muted">Direktnachrichten und Kommentare auf Felix’ Facebook-Seite und Instagram. Felix antwortet nur auf eingehende Nachrichten, jeweils einmal, und schreibt nie jemanden von sich aus an.
-    Einfache Fragen (Leistungen, Preise, Bestellung) beantwortet er {{ "selbst" if s.inbox_autoreply else "nicht selbst (INBOX_AUTOREPLY=false)" }}, alles andere wartet hier auf dich.
-    Jede Antwort endet mit dem Hinweis, dass Felix eine KI ist.</p>
+    Er antwortet {{ "selbstständig" if s.inbox_autoreply else "nicht selbst (INBOX_AUTOREPLY=false), alles wartet hier auf dich" }}.
+    Was nur du entscheiden darfst (Geld, Beschwerden, Rechtliches, Datenschutz, ein bestimmter Auftrag, Presse, Kooperationen), übergibt er dir: Er antwortet der Person, dass du dich meldest, und du bekommst eine Telegram-Nachricht („Übergabe“ unten).
+    Beleidigungen, Manipulationsversuche und Unklares beantwortet er nicht; die warten hier. Jede Antwort sagt, dass Felix eine KI ist.</p>
   <details>
     <summary>Einrichtung</summary>
     <ol>
@@ -38,6 +39,15 @@
     </form>
     <form method="post" action="/admin/inbox/{{ i.id }}/redraft"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Neu entwerfen</button></form>
     <form method="post" action="/admin/inbox/{{ i.id }}/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Nicht antworten</button></form>
+    {% elif i.status == "handoff" %}
+    <p class="pre"><strong>Felix hat geantwortet:</strong> {{ i.reply_text }}</p>
+    <form method="post" action="/admin/inbox/{{ i.id }}/send">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Deine Antwort (Übergabe; der KI-Hinweis wird nur angehängt, wenn der Text nichts dazu sagt)
+        <textarea name="reply" rows="4" maxlength="1800"></textarea></label>
+      <button>Antwort senden</button>
+    </form>
+    <form method="post" action="/admin/inbox/{{ i.id }}/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Erledigt (anders geklärt)</button></form>
     {% elif i.status in ("unclear", "new") %}
     {% if i.status == "new" %}<form method="post" action="/admin/inbox/{{ i.id }}/redraft"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Entwurf starten</button></form>{% endif %}
     <form method="post" action="/admin/inbox/{{ i.id }}/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Als erledigt markieren</button></form>

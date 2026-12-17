@@ -168,13 +168,49 @@ def test_autoreply_off_means_review(client, accounts, sent, notes):
 
 
 @pytest.mark.parametrize("text", ["Ich will mein Geld zurück!", "Bitte löschen Sie meine Daten (DSGVO)"])
-def test_money_and_privacy_always_go_to_owner(client, accounts, sent, notes, text):
-    drafter(category="simple", reply="Klar, mache ich.")
+def test_money_and_privacy_are_handed_off_with_fixed_text(client, accounts, sent, notes, text):
+    drafter(category="simple", reply="Klar, mache ich.")  # the model's promise never goes out
     with setting(inbox_autoreply=True):
         post_event(client, ig_dm(text=text))
     with SessionLocal() as db:
-        assert db.query(InboxItem).one().status == "review"
-    assert sent == [] and len(notes) == 1
+        item = db.query(InboxItem).one()
+        assert item.status == "handoff" and item.reply_text.startswith(replier.handoff_text(settings))
+    body = json.loads(sent[-1].content)["message"]["text"]
+    assert "weitergegeben" in body and "Klar, mache ich" not in body
+    assert len(sent) == 1 and len(notes) == 1 and "übergibt an dich" in notes[0]
+
+
+def test_handoff_category_sends_felix_reply_and_owner_can_follow_up(logged_in, accounts, sent, notes):
+    drafter(category="handoff", reply="Ich bin Felix, eine KI. Eine Kooperation entscheidet mein Entwickler, "
+                                      "ich habe es weitergegeben.")
+    with setting(inbox_autoreply=True):
+        post_event(logged_in, ig_dm(text="Wollen wir zusammenarbeiten?"))
+    with SessionLocal() as db:
+        item = db.query(InboxItem).one()
+        assert item.status == "handoff" and item.replied_by == "agent"
+    assert len(sent) == 1 and len(notes) == 1
+    page = logged_in.get("/admin/inbox")
+    assert "Felix hat geantwortet" in page.text
+    r = logged_in.post(f"/admin/inbox/{item.id}/send", data={"reply": "Gern, schreiben Sie mir eine Mail.",
+                                                            "csrf": logged_in.csrf})
+    assert r.status_code == 303 and len(sent) == 2
+    assert replier.OWNER_NOTE in json.loads(sent[-1].content)["message"]["text"]
+    with SessionLocal() as db:
+        item = db.get(InboxItem, item.id)
+        assert item.status == "sent" and "Felix hatte zuerst geantwortet" in item.reason
+
+
+def test_owner_can_close_handoff(logged_in, accounts, sent, notes):
+    drafter(category="handoff", reply="Das gebe ich an meinen Entwickler weiter.")
+    with setting(inbox_autoreply=True):
+        post_event(logged_in, ig_dm(text="Interview für unseren Podcast?"))
+    page = logged_in.get("/admin/inbox")
+    with SessionLocal() as db:
+        item_id = db.query(InboxItem).one().id
+    logged_in.post(f"/admin/inbox/{item_id}/ignore", data={"csrf": logged_in.csrf})
+    with SessionLocal() as db:
+        assert db.get(InboxItem, item_id).status == "auto_sent"
+    assert len(sent) == 1
 
 
 def test_model_category_human_and_foreign_links_wait(client, accounts, sent):
