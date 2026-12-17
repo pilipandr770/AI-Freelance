@@ -126,8 +126,13 @@ def _painter():
     return getattr(app.state, "avatar_painter", None)
 
 
-def run_avatars(ids: list[int]) -> None:
+def run_avatars(ids: list[int], figure: str = "robot") -> None:
     with SessionLocal() as db:
+        current = None
+        row = db.get(Setting, SITE_AVATAR)
+        if figure == "current" and row and amod.NAME_RE.match(row.value or ""):
+            path = amod.avatar_dir() / row.value
+            current = path.read_bytes() if path.is_file() else None
         for i, avatar_id in enumerate(ids):
             a = db.get(Avatar, avatar_id)
             if a is None or a.status != "pending":
@@ -137,7 +142,7 @@ def run_avatars(ids: list[int]) -> None:
                 db.commit()
                 continue
             try:
-                a.file = amod.paint_variant(i, a.occasion, settings, paint=_painter())
+                a.file = amod.paint_variant(i, a.occasion, settings, paint=_painter(), figure=figure, current=current)
                 a.status = "candidate"
             except (ImageError, OSError, ValueError) as exc:
                 a.status, a.error = "failed", str(exc)[:1000]
@@ -158,17 +163,21 @@ def avatar_page(request: Request, owner: Owner = Depends(current_owner), db: Ses
 
 @router.post("/admin/avatars")
 def avatar_create(request: Request, background: BackgroundTasks, occasion: str = Form(""), count: int = Form(4),
-                  csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+                  figure: str = Form("android"), csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     if automation_stopped(db):
         raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
     if not settings.gemini_api_key and _painter() is None:
         raise HTTPException(400, "GEMINI_API_KEY fehlt in .env.")
+    if figure not in amod.FIGURES:
+        raise HTTPException(400, "Unbekannte Figur.")
+    if figure == "current" and not (db.get(Setting, SITE_AVATAR) or Setting(value="")).value:
+        raise HTTPException(400, "Noch kein Avatar gewählt.")
     rows = [Avatar(occasion=occasion.strip()[:300]) for _ in range(max(1, min(int(count), amod.MAX_VARIANTS)))]
     db.add_all(rows)
     db.commit()
     audit(db, owner.email, "avatars_requested", f"{len(rows)} Varianten {occasion[:80]}")
-    background.add_task(run_avatars, [r.id for r in rows])
+    background.add_task(run_avatars, [r.id for r in rows], figure)
     request.session["flash"] = "Felix malt. Seite in ein bis zwei Minuten neu laden."
     return RedirectResponse("/admin/avatar", status_code=303)
 

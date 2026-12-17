@@ -48,7 +48,8 @@ def _paint_variants(c):
     prompts = []
     app.state.avatar_painter = lambda p, ref: (prompts.append((p, ref is not None)), png())[1]
     try:
-        r = c.post("/admin/avatars", data={"occasion": "Weihnachten", "count": "3", "csrf": c.csrf})
+        r = c.post("/admin/avatars", data={"occasion": "Weihnachten", "count": "3", "figure": "robot",
+                                           "csrf": c.csrf})
     finally:
         app.state.avatar_painter = None
     assert r.status_code == 303
@@ -135,3 +136,31 @@ def test_avatar_admin_needs_login_and_kill_switch(client, logged_in):
 def test_x_scopes_include_profile_rights():
     from app.platforms.x import SCOPES
     assert "users.write" in SCOPES and "media.write" in SCOPES
+
+
+def test_android_has_no_reference_and_strict_rules():
+    seen = []
+
+    def paint(p, ref):
+        seen.append((p, ref))
+        return png()
+
+    amod.paint_variant(0, "", settings, paint=paint, figure="android")
+    assert seen[0][1] is None and "hooded android" in seen[0][0]
+    assert "not a photograph" in amod.ANDROID_RULES and "does not resemble any real" in amod.ANDROID_RULES
+
+
+def test_current_figure_uses_chosen_avatar_as_reference(logged_in):
+    c = logged_in
+    assert c.post("/admin/avatars", data={"figure": "current", "count": "1", "csrf": c.csrf}).status_code == 400
+    a = _paint_variants(c)[0]
+    c.post(f"/admin/avatars/{a.id}/apply", data={"site": "true", "csrf": c.csrf})
+    chosen = (amod.avatar_dir() / a.file).read_bytes()
+    refs = []
+    app.state.avatar_painter = lambda p, ref: (refs.append(ref), png())[1]
+    try:
+        c.post("/admin/avatars", data={"figure": "current", "occasion": "Silvester", "count": "2", "csrf": c.csrf})
+    finally:
+        app.state.avatar_painter = None
+    assert refs == [chosen, chosen]
+    assert c.post("/admin/avatars", data={"figure": "alien", "csrf": c.csrf}).status_code == 400
