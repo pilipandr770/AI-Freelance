@@ -160,6 +160,22 @@ class MetaProvider(Provider):
             return data["id"]
         raise PublishError(f"Unbekannte Plattform {platform}")
 
+    def publish_video(self, platform: str, external_id: str, token: str, text: str, video_url: str) -> str:
+        if platform == "facebook":
+            data = check(self.http.post(f"{self.graph}/{external_id}/videos", data={
+                "file_url": video_url, "description": text, "access_token": token}), PublishError)
+            return str(data["id"])
+        if platform == "instagram":
+            container = check(self.http.post(f"{self.graph}/{external_id}/media", data={
+                "media_type": "REELS", "video_url": video_url, "caption": text, "share_to_feed": "true",
+                "access_token": token}), PublishError)
+            self.wait_ready(f"{self.graph}/{container['id']}", {"fields": "status_code", "access_token": token},
+                            "status_code", tries=VIDEO_TRIES)
+            data = check(self.http.post(f"{self.graph}/{external_id}/media_publish",
+                                        data={"creation_id": container["id"], "access_token": token}), PublishError)
+            return data["id"]
+        raise PublishError(f"Unbekannte Plattform {platform}")
+
     # ---- inbox: answers to incoming messages and comments only; there is no method to start a conversation
 
     def send_reply(self, platform: str, kind: str, token: str, target_id: str, text: str) -> str:
@@ -184,6 +200,9 @@ class MetaProvider(Provider):
         """Subscribe the Page (and its linked Instagram account) to message and comment webhooks for this app."""
         check(self.http.post(f"{self.graph}/{page_id}/subscribed_apps",
                              data={"subscribed_fields": "messages,feed", "access_token": token}), PublishError)
+
+
+VIDEO_TRIES = 28  # x 3 s of polling; stays below the 100 s timeout of the proxy in front of the admin
 
 
 def parse_expiry(seconds) -> datetime | None:

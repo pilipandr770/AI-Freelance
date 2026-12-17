@@ -1,0 +1,20 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Videos – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Videos</h1>
+  <p class="muted">Fertiges Video (MP4 oder MOV, höchstens {{ max_mb }} MB) hochladen. Daraus entsteht ein Entwurf: du wählst die Zielkonten, gibst frei und veröffentlichst wie bei jedem Beitrag. Instagram: Reel (9:16 empfohlen), Facebook: Seitenvideo, Threads: Videobeitrag. Der Beitrag wird als KI-generiert gekennzeichnet; das Video selbst sollte die Kennzeichnung ebenfalls zeigen.</p>
+  <form method="post" action="/admin/videos" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Video <input type="file" name="file" accept="video/mp4,video/quicktime" required></label>
+    <label>Begleittext <textarea name="text" rows="4" maxlength="5000" required></textarea></label>
+    <button>Hochladen und Entwurf anlegen</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Hochgeladen</h2>
+  {% if rows %}<table><tr><th>Entwurf</th><th>Text</th><th>Größe</th><th>Status</th></tr>
+  {% for v, d in rows %}<tr><td><a href="/admin/drafts/{{ d.id }}">#{{ d.id }}</a></td><td>{{ d.text[:80] }}</td><td>{{ (v.size_bytes / 1048576)|round(1) }} MB</td><td><span class="status {{ d.status }}">{{ d.status }}</span></td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">Noch keine Videos.</p>{% endif %}
+</section>
+{% endblock %}

@@ -75,6 +75,15 @@ class ThreadsProvider(Provider):
                                     data={"creation_id": container["id"], "access_token": token}), PublishError)
         return data["id"]
 
+    def publish_video(self, platform: str, external_id: str, token: str, text: str, video_url: str) -> str:
+        container = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads", data={
+            "media_type": "VIDEO", "video_url": video_url, "text": text, "access_token": token}), PublishError)
+        self.wait_ready(f"{API}/{VERSION}/{container['id']}", {"fields": "status", "access_token": token}, "status",
+                        tries=28)
+        data = check(self.http.post(f"{API}/{VERSION}/{external_id}/threads_publish",
+                                    data={"creation_id": container["id"], "access_token": token}), PublishError)
+        return data["id"]
+
     # ------------------------------------------------------------ replies (inbox)
 
     def recent_replies(self, external_id: str, token: str, *, days: int = 14, max_posts: int = 10) -> list[dict]:

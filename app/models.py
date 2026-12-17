@@ -48,6 +48,17 @@ class Draft(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DraftVideo(Base):
+    """A finished video (e.g. a Flow/Veo clip) attached to one draft. Stored on the data volume, delivered publicly
+    under /media/v<id>/<random>.mp4 so that Meta/Threads can fetch it by URL. New table: create_all adds it."""
+    __tablename__ = "draft_videos"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id"), unique=True)
+    file: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Publication(Base):
     __tablename__ = "publications"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

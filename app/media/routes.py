@@ -4,7 +4,7 @@ Imported at the end of app.main (shares render, CSRF and owner login helpers).""
 import json
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,11 +12,12 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import _fresh_token, app, current_owner, provider_for, render, require_csrf
-from ..models import Avatar, Carousel, Connection, Draft, Owner, Setting
+from ..models import Avatar, Carousel, Connection, Draft, DraftVideo, Owner, Setting
 from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
 from . import avatar as amod
 from . import carousel as cmod
+from . import video as vmod
 from .gemini import ImageError
 
 log = logging.getLogger("felix.media")
@@ -249,6 +250,53 @@ def site_avatar(db: Session = Depends(get_db)):
 
 def carousel_for_draft(db: Session, draft_id: int) -> Carousel | None:
     return db.scalars(select(Carousel).where(Carousel.draft_id == draft_id)).first()
+
+
+# ------------------------------------------------------------------ videos (Reels / video posts)
+
+@router.get("/admin/videos", response_class=HTMLResponse)
+def videos_page(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    rows = db.execute(select(DraftVideo, Draft).join(Draft, Draft.id == DraftVideo.draft_id)
+                      .order_by(DraftVideo.id.desc()).limit(50)).all()
+    return render(request, "admin/videos.html", rows=rows, max_mb=settings.video_max_mb)
+
+
+@router.post("/admin/videos")
+def video_upload(request: Request, text: str = Form(...), file: UploadFile = File(...), csrf: str = Form(""),
+                 owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    text = text.strip()[:5000]
+    if not text:
+        raise HTTPException(400, "Bitte einen Begleittext eingeben.")
+    draft = Draft(text=text, ai_generated_media=True, created_by="owner")  # video clips are AI-made: label them
+    db.add(draft)
+    db.flush()
+    video = DraftVideo(draft_id=draft.id, file="pending")
+    db.add(video)
+    db.flush()
+    try:
+        video.file, video.size_bytes = vmod.save(video.id, file)
+    except vmod.VideoError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc))
+    db.commit()
+    audit(db, owner.email, "video_uploaded", f"Entwurf #{draft.id}: {video.size_bytes // 1024} KB")
+    return RedirectResponse(f"/admin/drafts/{draft.id}", status_code=303)
+
+
+@router.api_route("/media/v{video_id}/{name}", methods=["GET", "HEAD"])
+def video_file(video_id: int, name: str):
+    """Public on purpose: Instagram/Facebook/Threads download the video from this URL. Names carry a random part."""
+    if not vmod.NAME_RE.match(name):
+        raise HTTPException(404)
+    path = vmod.video_dir(video_id) / name
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "public, max-age=86400"})
+
+
+def video_for_draft(db: Session, draft_id: int) -> DraftVideo | None:
+    return db.scalars(select(DraftVideo).where(DraftVideo.draft_id == draft_id)).first()
 
 
 app.include_router(router)

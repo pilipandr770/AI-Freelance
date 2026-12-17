@@ -497,12 +497,13 @@ def _draft(db: Session, draft_id: int) -> Draft:
 def draft_view(draft_id: int, request: Request, owner: Owner = Depends(current_owner),
                db: Session = Depends(get_db)):
     draft = _draft(db, draft_id)
+    video_url = draft_video_url(db, draft)
     connections = db.scalars(select(Connection).order_by(Connection.platform)).all()
     pubs = db.scalars(select(Publication).where(Publication.draft_id == draft_id)).all()
     selected = {int(x) for x in draft.targets.split(",") if x}
     return render(request, "admin/draft.html", draft=draft, connections=connections, selected=selected,
-                  pubs=pubs, final_text=final_text(draft), stopped=automation_stopped(db),
-                  images=draft_images(db, draft))
+                  pubs=pubs, final_text=final_text(draft, video_url), stopped=automation_stopped(db),
+                  images=draft_images(db, draft), video_url=video_url)
 
 
 def draft_images(db: Session, draft: Draft) -> list[str]:
@@ -515,9 +516,17 @@ def draft_images(db: Session, draft: Draft) -> list[str]:
     return [draft.image_url] if draft.image_url else []
 
 
-def final_text(draft: Draft) -> str:
+def draft_video_url(db: Session, draft: Draft) -> str:
+    """Public URL of the video attached to a draft, or "" (a draft has either a video or images)."""
+    from .media.video import public_url
+    from .models import DraftVideo
+    v = db.scalars(select(DraftVideo).where(DraftVideo.draft_id == draft.id)).first()
+    return public_url(v.id, v.file) if v is not None and v.file != "pending" else ""
+
+
+def final_text(draft: Draft, video_url: str = "") -> str:
     """Text as it will be published. AI-generated media gets a visible label (AI Act Art. 50)."""
-    if draft.ai_generated_media and draft.image_url and AI_LABEL not in draft.text:
+    if draft.ai_generated_media and (draft.image_url or video_url) and AI_LABEL not in draft.text:
         return f"{draft.text}\n\n{AI_LABEL}"
     return draft.text
 
@@ -593,7 +602,8 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
         raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
     if draft.status not in ("approved", "failed"):
         raise HTTPException(400, "Nur freigegebene Entwürfe können veröffentlicht werden.")
-    text = final_text(draft)
+    video_url = draft_video_url(db, draft)
+    text = final_text(draft, video_url)
     images = draft_images(db, draft)
     ok_all = True
     done = {p.connection_id for p in db.scalars(select(Publication).where(
@@ -608,7 +618,10 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
         provider = provider_for(provider_key)
         try:
             token = _fresh_token(db, conn, provider)
-            post_id = provider.publish_media(conn.platform, conn.external_id, token, text, images)
+            if video_url:
+                post_id = provider.publish_video(conn.platform, conn.external_id, token, text, video_url)
+            else:
+                post_id = provider.publish_media(conn.platform, conn.external_id, token, text, images)
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
                                external_post_id=str(post_id)))
             audit(db, owner.email, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")
