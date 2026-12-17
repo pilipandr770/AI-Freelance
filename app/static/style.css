@@ -195,3 +195,4 @@ main:focus { outline:none; }
 .inbox-item { border-top:1px solid var(--line); padding:1rem 0; } .inbox-item form { display:inline-block; margin:.3rem .5rem .3rem 0; }
 .inbox-item form:first-of-type { display:block; } .inbox-item blockquote { margin:.5rem 0; padding:.5rem .8rem; background:var(--fog); border-radius:8px; }
 .status.auto_sent, .status.sent { background:#d4f5e8; } .status.ignored { background:var(--fog); } .status.drafting { background:#dfe6ff; }
+.status.unclear, .status.sending { background:#fff4c2; }

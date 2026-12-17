@@ -5,17 +5,20 @@ hourly limit, kill switch); everything else waits in /admin/inbox and the owner 
 Imported at the end of app.main."""
 import json
 import logging
+import threading
 from datetime import datetime, timedelta, timezone
+
+import httpx
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import _fresh_token, app, current_owner, provider_for, render, require_csrf
-from ..models import Connection, InboxItem, Owner
+from ..models import AuditLog, Connection, InboxItem, Owner
 from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
 from . import replier, telegram
@@ -27,7 +30,8 @@ router = APIRouter()
 PER_SENDER_PER_HOUR = 5  # more items from one sender in an hour: stored, but no Claude call (cost / spam)
 CLAUDE_PER_HOUR = 60
 DM_WINDOW = timedelta(hours=24)  # Meta: standard replies only within 24 h of the person's last message
-OPEN = ("new", "review", "failed")
+OPEN = ("review", "failed")  # statuses from which the one answer may be sent
+STALE_MINUTES = 15
 
 
 def _now() -> datetime:
@@ -36,6 +40,14 @@ def _now() -> datetime:
 
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _received(ts: datetime | None) -> datetime:
+    """Meta's event time, if plausible (not in the future, not older than 7 days); otherwise now."""
+    now = _now()
+    if ts is None or ts > now or now - ts > timedelta(days=7):
+        return now
+    return ts
 
 
 def _drafter():
@@ -77,7 +89,8 @@ async def webhook_receive(request: Request, background: BackgroundTasks):
                 continue  # Meta retries deliveries
             item = InboxItem(platform=inc.platform, kind=inc.kind, account_id=inc.account_id,
                              external_id=inc.external_id, sender_id=inc.sender_id, sender_name=inc.sender_name,
-                             ref_id=inc.ref_id, text=inc.text)
+                             ref_id=inc.ref_id, text=inc.text,
+                             received_at=_received(inc.ts))
             db.add(item)
             db.commit()
             new_ids.append(item.id)
@@ -94,88 +107,189 @@ def _cleanup(db: Session) -> None:
     db.commit()
 
 
+def _to_review(db: Session, item: InboxItem, reason: str) -> None:
+    item.status = "review"
+    if reason and reason not in item.reason:
+        item.reason = f"{item.reason} · {reason}".strip(" ·")
+    db.commit()
+    who = item.sender_name or "jemand"
+    _notify(f"Felix: {'Kommentar' if item.kind == 'comment' else 'Nachricht'} auf {item.platform} von {who} "
+            f"wartet auf dich.\n„{item.text[:300]}“\n{settings.base_url}/admin/inbox")
+
+
+def _claude_calls_last_hour(db: Session) -> int:
+    since = _now() - timedelta(hours=1)
+    return db.scalar(select(func.count()).select_from(AuditLog).where(
+        AuditLog.action == "inbox_draft", AuditLog.created_at >= since)) or 0
+
+
 def process(item_id: int) -> None:
     with SessionLocal() as db:
-        _cleanup(db)
-        item = db.get(InboxItem, item_id)
-        if item is None or item.status != "new":
+        # claim the item: only one worker drafts it
+        claimed = db.execute(update(InboxItem).where(InboxItem.id == item_id, InboxItem.status == "new")
+                             .values(status="drafting", started_at=_now())).rowcount
+        db.commit()
+        if not claimed:
             return
+        item = db.get(InboxItem, item_id)
         hour_ago = _now() - timedelta(hours=1)
         if automation_stopped(db):
-            item.status, item.reason = "review", "Stopp-Schalter aktiv: Felix hat nicht geantwortet."
-            db.commit()
-            return
+            return _to_review(db, item, "Stopp-Schalter aktiv: Felix hat nicht geantwortet.")
         from_sender = db.scalar(select(func.count()).select_from(InboxItem).where(
             InboxItem.sender_id == item.sender_id, InboxItem.received_at >= hour_ago)) or 0
-        drafted = db.scalar(select(func.count()).select_from(InboxItem).where(
-            InboxItem.received_at >= hour_ago, InboxItem.cost_json != "{}")) or 0
-        if from_sender > PER_SENDER_PER_HOUR or drafted >= CLAUDE_PER_HOUR:
-            item.status, item.reason = "review", "Viele Nachrichten in kurzer Zeit: kein Entwurf (Limit)."
-            db.commit()
-            return
-        item.status = "drafting"
-        db.commit()
+        if from_sender > PER_SENDER_PER_HOUR or _claude_calls_last_hour(db) >= CLAUDE_PER_HOUR:
+            return _to_review(db, item, "Viele Nachrichten in kurzer Zeit: kein Entwurf (Limit).")
+        audit(db, "agent", "inbox_draft", f"#{item.id}")  # counts every Claude call for the hourly limit
         try:
-            out = _drafter()(item.platform, item.kind, item.text, settings)
+            out = _drafter()(item.platform, item.kind, item.text, settings, history=_history(db, item))
         except Exception as exc:  # report to the owner instead of crashing the worker
             log.exception("inbox draft %s failed", item_id)
-            item.status, item.error = "review", f"Entwurf fehlgeschlagen: {type(exc).__name__}: {exc}"[:1000]
-            db.commit()
-            _notify(f"Felix: neue Nachricht ({item.platform}), Entwurf fehlgeschlagen. {settings.base_url}/admin/inbox")
-            return
+            item.error = f"Entwurf fehlgeschlagen: {type(exc).__name__}: {exc}"[:1000]
+            return _to_review(db, item, "")
         item.category, item.reason = out["category"], out.get("reason", "")
         item.reply_text = out.get("reply", "")
         item.cost_json = json.dumps(out.get("cost") or {"drafted": True}, ensure_ascii=False)
+        db.commit()
         if item.category == "ignore":
+            if replier.human_topic(item.text):
+                return _to_review(db, item, "Als Spam eingestuft, betrifft aber Geld/Recht/Datenschutz.")
             item.status = "ignored"
             db.commit()
             audit(db, "agent", "inbox_ignored", f"#{item.id} {item.platform}/{item.kind}: {item.reason[:200]}")
             return
         ok, why = replier.may_autosend(item.category, item.text, item.reply_text, settings)
-        auto_sent = db.scalar(select(func.count()).select_from(InboxItem).where(
-            InboxItem.status == "auto_sent", InboxItem.replied_at >= hour_ago)) or 0
         if ok and not settings.inbox_autoreply:
             ok, why = False, "Automatische Antworten sind aus (INBOX_AUTOREPLY)."
-        if ok and auto_sent >= settings.inbox_auto_max_per_hour:
-            ok, why = False, "Stundenlimit für automatische Antworten erreicht."
         if ok:
-            try:
-                _send(db, item, item.reply_text, "agent")
-                item.status = "auto_sent"
-                db.commit()
-                return
-            except (PublishError, OAuthError) as exc:
-                why = f"Automatisch senden fehlgeschlagen: {exc}"
-        item.status = "review"
-        if why and why not in item.reason:
-            item.reason = f"{item.reason} · {why}".strip(" ·")
+            auto_sent = db.scalar(select(func.count()).select_from(InboxItem).where(
+                InboxItem.replied_by == "agent", InboxItem.started_at >= hour_ago,
+                InboxItem.status.in_(("auto_sent", "sending", "unclear")))) or 0
+            if auto_sent >= settings.inbox_auto_max_per_hour:
+                ok, why = False, "Stundenlimit für automatische Antworten erreicht."
+        if ok and automation_stopped(db):  # the owner may have pressed stop while Felix was drafting
+            ok, why = False, "Stopp-Schalter aktiv: nicht gesendet."
+        if not ok:
+            return _to_review(db, item, why)
+        item.status = "review"  # _send claims it from an open status
         db.commit()
-        who = item.sender_name or "jemand"
-        _notify(f"Felix: {'Kommentar' if item.kind == 'comment' else 'Nachricht'} auf {item.platform} von {who} "
-                f"wartet auf dich.\n„{item.text[:300]}“\n{settings.base_url}/admin/inbox")
+        result = _send(db, item, item.reply_text, "agent")
+        if result != "ok":
+            _notify(f"Felix: automatische Antwort auf #{item.id} nicht gesendet ({result}). "
+                    f"{settings.base_url}/admin/inbox")
 
 
-def _send(db: Session, item: InboxItem, text: str, actor: str) -> None:
-    """Send the one answer to this item. Raises PublishError/OAuthError."""
-    if item.status not in OPEN and item.status != "drafting":
-        raise PublishError("Auf diese Nachricht wurde schon geantwortet.")
-    text = (text or "").strip()
-    if not text:
-        raise PublishError("Antwort ist leer.")
-    if item.kind == "dm" and _now() - _aware(item.received_at) > DM_WINDOW:
-        raise PublishError("24-Stunden-Fenster von Meta ist abgelaufen: bitte direkt in der App antworten.")
+def _history(db: Session, item: InboxItem) -> list[tuple[str, str]]:
+    """Earlier DMs with the same person (and Felix's answers), so Felix can keep a conversation going."""
+    if item.kind != "dm":
+        return []
+    rows = db.scalars(select(InboxItem).where(
+        InboxItem.kind == "dm", InboxItem.platform == item.platform, InboxItem.account_id == item.account_id,
+        InboxItem.sender_id == item.sender_id, InboxItem.id < item.id).order_by(InboxItem.id.desc()).limit(5)).all()
+    out: list[tuple[str, str]] = []
+    for r in reversed(rows):
+        out.append(("person", r.text))
+        if r.status in ("sent", "auto_sent") and r.reply_text:
+            out.append(("felix", r.reply_text.replace(replier.AI_NOTE, "").strip()))
+    return out
+
+
+def _window_open(db: Session, item: InboxItem) -> bool:
+    """Meta: standard replies within 24 h of the person's LAST message in this conversation."""
+    latest = db.scalar(select(func.max(InboxItem.received_at)).where(
+        InboxItem.kind == "dm", InboxItem.platform == item.platform, InboxItem.account_id == item.account_id,
+        InboxItem.sender_id == item.sender_id)) or item.received_at
+    return _now() - _aware(latest) <= DM_WINDOW
+
+
+def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
+    """Send the one answer to this item. Returns "ok" or an error text (also stored on the item).
+
+    The item is claimed atomically (status → sending) before the Graph call, so it can never be answered twice;
+    the final status is saved together with the reply id. A network error leaves it "unclear" (maybe delivered):
+    it is never retried automatically."""
+    final = replier.with_note(text or "")
+    error = ""
+    if not (text or "").strip():
+        error = "Antwort ist leer."
+    elif not replier.fits(item.kind, final):
+        error = ("Antwort zu lang: Direktnachrichten höchstens 1000 Byte inkl. KI-Hinweis."
+                 if item.kind == "dm" else "Antwort zu lang.")
+    elif item.kind == "dm" and not _window_open(db, item):
+        error = "24-Stunden-Fenster von Meta ist abgelaufen: bitte direkt in der App antworten."
+    elif automation_stopped(db):
+        error = "Stopp-Schalter aktiv."
     conn = db.scalar(select(Connection).where(Connection.platform == item.platform,
                                               Connection.external_id == item.account_id))
-    if conn is None:
-        raise PublishError("Konto ist nicht (mehr) verbunden.")
-    provider = provider_for("meta")
-    token = _fresh_token(db, conn, provider)
+    if not error and conn is None:
+        error = "Konto ist nicht (mehr) verbunden."
+    if error:
+        if item.status in OPEN:
+            item.status, item.error, item.reply_text = "failed", error, text or item.reply_text
+            db.commit()
+        return error
+    claimed = db.execute(update(InboxItem).where(InboxItem.id == item.id, InboxItem.status.in_(OPEN))
+                         .values(status="sending", replied_by=actor, started_at=_now())).rowcount
+    db.commit()
+    if not claimed:
+        return "Auf diese Nachricht wurde schon geantwortet."
+    db.refresh(item)
     target = item.sender_id if item.kind == "dm" else item.external_id.rsplit(":", 1)[-1]
-    final = replier.with_note(text)
-    item.reply_id = provider.send_reply(item.platform, item.kind, token, target, final)
-    item.reply_text, item.replied_at, item.error = final, _now(), ""
+    try:
+        provider = provider_for("meta")
+        token = _fresh_token(db, conn, provider)
+        reply_id = provider.send_reply(item.platform, item.kind, token, target, final)
+    except (PublishError, OAuthError) as exc:
+        item.status, item.error, item.reply_text = "failed", str(exc)[:1000], text
+        db.commit()
+        audit(db, actor, "inbox_reply_failed", f"#{item.id}: {exc}")
+        return str(exc)
+    except httpx.HTTPError as exc:
+        item.status, item.reply_text = "unclear", final
+        item.error = (f"Netzwerkfehler ({type(exc).__name__}): vielleicht zugestellt. Bitte in der App prüfen, "
+                      "nicht erneut senden.")
+        db.commit()
+        audit(db, actor, "inbox_reply_unclear", f"#{item.id}: {type(exc).__name__}")
+        return item.error
+    item.status = "auto_sent" if actor == "agent" else "sent"
+    item.reply_id, item.reply_text, item.replied_at, item.error = str(reply_id), final, _now(), ""
     db.commit()
     audit(db, actor, "inbox_replied", f"#{item.id} {item.platform}/{item.kind} → {item.sender_name or item.sender_id}")
+    return "ok"
+
+
+def sweep() -> None:
+    """Periodic: delete old items and recover items a restart left behind (never re-sends anything)."""
+    with SessionLocal() as db:
+        _cleanup(db)
+        stale = _now() - timedelta(minutes=STALE_MINUTES)
+        for item in db.scalars(select(InboxItem).where(InboxItem.status == "drafting",
+                                                       InboxItem.started_at < stale)).all():
+            item.status = "new"  # drafting was interrupted: draft again
+        for item in db.scalars(select(InboxItem).where(InboxItem.status == "sending",
+                                                       InboxItem.started_at < stale)).all():
+            item.status = "unclear"
+            item.error = "Senden wurde unterbrochen: vielleicht zugestellt. Bitte in der App prüfen."
+        db.commit()
+        pending = db.scalars(select(InboxItem.id).where(
+            InboxItem.status == "new", InboxItem.received_at < _now() - timedelta(minutes=2))).all()
+    for item_id in pending:
+        process(item_id)
+
+
+class Sweeper:
+    def __init__(self, every_seconds: int = 300):
+        self.every = every_seconds
+        self._stop = threading.Event()
+
+    def _loop(self):
+        while not self._stop.wait(self.every):
+            try:
+                sweep()
+            except Exception:
+                log.exception("inbox sweep failed")
+
+    def start(self):
+        threading.Thread(target=self._loop, name="felix-inbox", daemon=True).start()
 
 
 # ---------------------------------------------------------------- owner pages
@@ -189,7 +303,8 @@ def _item(db: Session, item_id: int) -> InboxItem:
 
 @router.get("/admin/inbox", response_class=HTMLResponse)
 def inbox_page(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
-    waiting = db.scalars(select(InboxItem).where(InboxItem.status.in_(("new", "drafting", "review", "failed")))
+    waiting = db.scalars(select(InboxItem).where(
+        InboxItem.status.in_(("new", "drafting", "sending", "review", "failed", "unclear")))
                          .order_by(InboxItem.received_at.desc())).all()
     done = db.scalars(select(InboxItem).where(InboxItem.status.in_(("auto_sent", "sent", "ignored")))
                       .order_by(InboxItem.received_at.desc()).limit(50)).all()
@@ -205,20 +320,8 @@ def inbox_send(item_id: int, request: Request, reply: str = Form(""), csrf: str 
     if automation_stopped(db):
         raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
     item = _item(db, item_id)
-    if item.status not in OPEN:
-        request.session["flash"] = f"#{item.id}: bereits erledigt ({item.status})."
-        return RedirectResponse("/admin/inbox", status_code=303)
-    try:
-        _send(db, item, reply[:replier.MAX_REPLY * 2], owner.email)
-        item.status = "sent"
-        db.commit()
-        request.session["flash"] = f"Antwort auf #{item.id} gesendet."
-    except (PublishError, OAuthError) as exc:
-        item.status, item.error = "failed", str(exc)[:1000]
-        item.reply_text = reply
-        db.commit()
-        audit(db, owner.email, "inbox_reply_failed", f"#{item.id}: {exc}")
-        request.session["flash"] = f"Fehler: {exc}"
+    result = _send(db, item, reply[:4000], owner.email)
+    request.session["flash"] = f"Antwort auf #{item.id} gesendet." if result == "ok" else f"#{item.id}: {result}"
     return RedirectResponse("/admin/inbox", status_code=303)
 
 
@@ -227,7 +330,7 @@ def inbox_ignore(item_id: int, request: Request, csrf: str = Form(""), owner: Ow
                  db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     item = _item(db, item_id)
-    if item.status in OPEN:
+    if item.status in OPEN + ("new", "unclear"):
         item.status = "ignored"
         db.commit()
         audit(db, owner.email, "inbox_ignored", f"#{item.id}")
@@ -239,8 +342,8 @@ def inbox_redraft(item_id: int, request: Request, background: BackgroundTasks, c
                   owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     item = _item(db, item_id)
-    if item.status in ("review", "failed"):
-        item.status, item.error, item.cost_json = "new", "", "{}"
+    if item.status in ("review", "failed", "new"):
+        item.status, item.error = "new", ""
         db.commit()
         background.add_task(process, item.id)
     return RedirectResponse("/admin/inbox", status_code=303)
@@ -265,3 +368,11 @@ def inbox_subscribe(request: Request, csrf: str = Form(""), owner: Owner = Depen
 
 
 app.include_router(router)
+
+
+def _start_sweeper() -> None:
+    if settings.watch_scheduler:
+        Sweeper().start()
+
+
+app.router.on_startup.append(_start_sweeper)

@@ -8,6 +8,7 @@ so Felix never answers himself.
 import hashlib
 import hmac
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 
 @dataclass
@@ -20,6 +21,7 @@ class Incoming:
     sender_name: str
     text: str
     ref_id: str = ""
+    ts: datetime | None = None  # when the person wrote it (Meta's timestamp), for the 24-hour window
 
 
 def signature_ok(body: bytes, header: str, app_secret: str) -> bool:
@@ -27,6 +29,16 @@ def signature_ok(body: bytes, header: str, app_secret: str) -> bool:
         return False
     expected = hmac.new(app_secret.encode(), body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(header.removeprefix("sha256="), expected)
+
+
+def _ts(value) -> datetime | None:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    if v > 1e11:  # milliseconds
+        v /= 1000
+    return datetime.fromtimestamp(v, timezone.utc)
 
 
 def _dm(platform: str, account_id: str, ev: dict) -> Incoming | None:
@@ -40,7 +52,8 @@ def _dm(platform: str, account_id: str, ev: dict) -> Incoming | None:
         text = "[Anhang ohne Text]" if msg.get("attachments") else ""
     if not text or not msg.get("mid"):
         return None
-    return Incoming(platform, "dm", account_id, f"{platform}:dm:{msg['mid']}", sender, "", text[:4000])
+    return Incoming(platform, "dm", account_id, f"{platform}:dm:{msg['mid']}", sender, "", text[:4000],
+                    ts=_ts(ev.get("timestamp")))
 
 
 def _ig_comment(account_id: str, value: dict) -> Incoming | None:

@@ -207,8 +207,10 @@ class InboxItem(Base):
     sender_name: Mapped[str] = mapped_column(String(255), default="")
     ref_id: Mapped[str] = mapped_column(String(255), default="")  # post / media id of a comment
     text: Mapped[str] = mapped_column(Text, default="")
-    # new | drafting | review | auto_sent | sent | ignored | failed
+    # new | drafting | review | sending | auto_sent | sent | ignored | failed | unclear (maybe delivered)
     status: Mapped[str] = mapped_column(String(16), default="new")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replied_by: Mapped[str] = mapped_column(String(255), default="")  # agent | owner e-mail
     category: Mapped[str] = mapped_column(String(16), default="")  # simple | human
     reason: Mapped[str] = mapped_column(Text, default="")  # why Felix routed it this way (for the owner)
     reply_text: Mapped[str] = mapped_column(Text, default="")

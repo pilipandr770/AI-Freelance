@@ -38,6 +38,9 @@
     </form>
     <form method="post" action="/admin/inbox/{{ i.id }}/redraft"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Neu entwerfen</button></form>
     <form method="post" action="/admin/inbox/{{ i.id }}/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Nicht antworten</button></form>
+    {% elif i.status in ("unclear", "new") %}
+    {% if i.status == "new" %}<form method="post" action="/admin/inbox/{{ i.id }}/redraft"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Entwurf starten</button></form>{% endif %}
+    <form method="post" action="/admin/inbox/{{ i.id }}/ignore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Als erledigt markieren</button></form>
     {% else %}<p class="notice">Felix arbeitet … Seite neu laden.</p>{% endif %}
   </article>
   {% else %}<p class="muted">Nichts offen.</p>{% endfor %}
