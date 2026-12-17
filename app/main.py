@@ -503,7 +503,7 @@ def draft_view(draft_id: int, request: Request, owner: Owner = Depends(current_o
     selected = {int(x) for x in draft.targets.split(",") if x}
     return render(request, "admin/draft.html", draft=draft, connections=connections, selected=selected,
                   pubs=pubs, final_text=final_text(draft, video_url), stopped=automation_stopped(db),
-                  images=draft_images(db, draft), video_url=video_url)
+                  images=draft_images(db, draft), video_url=video_url, no_video=NO_VIDEO if video_url else ())
 
 
 def draft_images(db: Session, draft: Draft) -> list[str]:
@@ -514,6 +514,9 @@ def draft_images(db: Session, draft: Draft) -> list[str]:
     if c is not None:
         return urls(c)
     return [draft.image_url] if draft.image_url else []
+
+
+NO_VIDEO = ("x", "linkedin")  # platforms without video publishing here
 
 
 def draft_video_url(db: Session, draft: Draft) -> str:
@@ -538,6 +541,9 @@ def set_targets(draft_id: int, request: Request, targets: list[int] = Form(defau
     draft = _draft(db, draft_id)
     if draft.status in ("published",):
         raise HTTPException(400, "Bereits veröffentlicht.")
+    if draft_video_url(db, draft):  # X and LinkedIn cannot take video: never keep them as targets of a video draft
+        no_video = {c.id for c in db.scalars(select(Connection).where(Connection.platform.in_(NO_VIDEO))).all()}
+        targets = [t for t in targets if t not in no_video]
     draft.targets = ",".join(str(t) for t in targets)
     draft.status = "draft"  # changing targets requires a fresh approval
     draft.approved_at = None
@@ -612,8 +618,8 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
         if conn_id in done:
             continue
         conn = db.get(Connection, conn_id)
-        if conn is None:
-            continue
+        if conn is None or (video_url and conn.platform in NO_VIDEO):
+            continue  # a video draft is never sent to X/LinkedIn (and a missing account is skipped)
         provider_key = {"facebook": "meta", "instagram": "meta"}.get(conn.platform, conn.platform)
         provider = provider_for(provider_key)
         try:

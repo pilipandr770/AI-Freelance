@@ -7,7 +7,7 @@ import pytest
 
 from app.config import settings
 from app.db import SessionLocal
-from app.models import Connection, Draft, DraftVideo
+from app.models import Connection, Draft, DraftVideo, Publication
 from app.platforms.base import PublishError
 from app.platforms.meta import MetaProvider
 from app.platforms.threads import ThreadsProvider
@@ -134,3 +134,39 @@ def test_instagram_reel_not_ready_raises_instead_of_publishing():
     p.sleep = lambda s: None
     with pytest.raises(PublishError, match="nicht bereit"):
         p.publish_video("instagram", "ig1", "tok", "x", "https://felix.example/media/v1/a.mp4")
+
+
+def test_video_draft_never_targets_x_or_linkedin(logged_in, tmp_path):
+    from app import security
+    calls = []
+    connect_meta(logged_in, calls)
+    with SessionLocal() as db:
+        db.add(Connection(platform="x", external_id="x1", display_name="@FelixKIagent",
+                          access_token_enc=security.encrypt("tok")))
+        db.commit()
+    with setting(data_dir=str(tmp_path)):
+        draft_id = int(_upload(logged_in).headers["location"].rsplit("/", 1)[1])
+        with SessionLocal() as db:
+            ids = {c.platform: c.id for c in db.query(Connection).all()}
+        logged_in.post(f"/admin/drafts/{draft_id}/targets",
+                       data={"targets": [str(ids["x"]), str(ids["facebook"])], "csrf": logged_in.csrf})
+        with SessionLocal() as db:
+            assert db.get(Draft, draft_id).targets == str(ids["facebook"])
+        assert "(kein Video)" in logged_in.get(f"/admin/drafts/{draft_id}").text
+        # defensive: even a target saved earlier is skipped at publish time, without any call to X
+        with SessionLocal() as db:
+            db.get(Draft, draft_id).targets = f"{ids['x']},{ids['facebook']}"
+            db.commit()
+        logged_in.post(f"/admin/drafts/{draft_id}/approve", data={"csrf": logged_in.csrf})
+        hosts = []
+
+        def handler(req):
+            hosts.append(req.url.host)
+            return httpx.Response(200, json={"id": "fbvideo1"})
+
+        _mock(handler)
+        assert logged_in.post(f"/admin/drafts/{draft_id}/publish", data={"csrf": logged_in.csrf}).status_code == 303
+    assert hosts and set(hosts) == {"graph.facebook.com"}
+    with SessionLocal() as db:
+        assert db.get(Draft, draft_id).status == "published"
+        assert db.query(Publication).filter_by(draft_id=draft_id).count() == 1
