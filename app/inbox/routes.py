@@ -1,7 +1,8 @@
 """Inbox: Meta webhook (DMs + comments on Felix's own page / Instagram) and the owner's review page.
 
-Felix only answers an incoming item, once. Simple questions may be answered automatically (INBOX_AUTOREPLY=true,
-hourly limit, kill switch); everything else waits in /admin/inbox and the owner gets a Telegram note.
+Felix answers an incoming item himself (INBOX_AUTOREPLY=true, hourly limit, kill switch). What only the owner may
+decide is a handoff: Felix replies once, the item stays open in /admin/inbox ("handoff") and the owner gets a
+Telegram note and may send one follow-up. Anything Felix should not answer waits for the owner.
 Imported at the end of app.main."""
 import json
 import logging
@@ -30,7 +31,7 @@ router = APIRouter()
 PER_SENDER_PER_HOUR = 5  # more items from one sender in an hour: stored, but no Claude call (cost / spam)
 CLAUDE_PER_HOUR = 60
 DM_WINDOW = timedelta(hours=24)  # Meta: standard replies only within 24 h of the person's last message
-OPEN = ("review", "failed")  # statuses from which the one answer may be sent
+OPEN = ("review", "failed", "handoff")  # statuses from which an answer may be sent (handoff: the owner's follow-up)
 STALE_MINUTES = 15
 
 
@@ -157,13 +158,17 @@ def process(item_id: int) -> None:
             db.commit()
             audit(db, "agent", "inbox_ignored", f"#{item.id} {item.platform}/{item.kind}: {item.reason[:200]}")
             return
-        ok, why = replier.may_autosend(item.category, item.text, item.reply_text, settings)
+        action, text, why = replier.plan(item.category, item.text, item.reply_text, settings)
+        ok = action != "review"
+        if action == "handoff":
+            item.reply_text = text  # also the draft the owner sees if it does not go out automatically
+            db.commit()
         if ok and not settings.inbox_autoreply:
             ok, why = False, "Automatische Antworten sind aus (INBOX_AUTOREPLY)."
         if ok:
             auto_sent = db.scalar(select(func.count()).select_from(InboxItem).where(
                 InboxItem.replied_by == "agent", InboxItem.started_at >= hour_ago,
-                InboxItem.status.in_(("auto_sent", "sending", "unclear")))) or 0
+                InboxItem.status.in_(("auto_sent", "sending", "unclear", "handoff")))) or 0
             if auto_sent >= settings.inbox_auto_max_per_hour:
                 ok, why = False, "Stundenlimit für automatische Antworten erreicht."
         if ok and automation_stopped(db):  # the owner may have pressed stop while Felix was drafting
@@ -172,8 +177,15 @@ def process(item_id: int) -> None:
             return _to_review(db, item, why)
         item.status = "review"  # _send claims it from an open status
         db.commit()
-        result = _send(db, item, item.reply_text, "agent")
-        if result != "ok":
+        result = _send(db, item, text, "agent")
+        if result == "ok" and action == "handoff":
+            item.status = "handoff"
+            item.reason = f"{item.reason} · {why}".strip(" ·")
+            db.commit()
+            who = item.sender_name or "jemand"
+            _notify(f"Felix hat {who} auf {item.platform} geantwortet und übergibt an dich.\n„{item.text[:300]}“\n"
+                    f"Felix: „{item.reply_text[:300]}“\n{settings.base_url}/admin/inbox")
+        elif result != "ok":
             _notify(f"Felix: automatische Antwort auf #{item.id} nicht gesendet ({result}). "
                     f"{settings.base_url}/admin/inbox")
 
@@ -188,8 +200,8 @@ def _history(db: Session, item: InboxItem) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     for r in reversed(rows):
         out.append(("person", r.text))
-        if r.status in ("sent", "auto_sent") and r.reply_text:
-            out.append(("felix", r.reply_text.replace(replier.AI_NOTE, "").strip()))
+        if r.status in ("sent", "auto_sent", "handoff") and r.reply_text:
+            out.append(("felix", r.reply_text.replace(replier.AI_NOTE, "").replace(replier.OWNER_NOTE, "").strip()))
     return out
 
 
@@ -207,7 +219,8 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
     The item is claimed atomically (status → sending) before the Graph call, so it can never be answered twice;
     the final status is saved together with the reply id. A network error leaves it "unclear" (maybe delivered):
     it is never retried automatically."""
-    final = replier.with_note(text or "")
+    final = replier.with_note(text or "", by_owner=actor != "agent")
+    prior = item.reply_text if item.status == "handoff" else ""  # Felix's earlier reply, kept for the record
     error = ""
     if not (text or "").strip():
         error = "Antwort ist leer."
@@ -252,6 +265,8 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
         return item.error
     item.status = "auto_sent" if actor == "agent" else "sent"
     item.reply_id, item.reply_text, item.replied_at, item.error = str(reply_id), final, _now(), ""
+    if prior:
+        item.reason = f"{item.reason} · Felix hatte zuerst geantwortet: „{prior[:400]}“".strip(" ·")
     db.commit()
     audit(db, actor, "inbox_replied", f"#{item.id} {item.platform}/{item.kind} → {item.sender_name or item.sender_id}")
     return "ok"
@@ -304,7 +319,7 @@ def _item(db: Session, item_id: int) -> InboxItem:
 @router.get("/admin/inbox", response_class=HTMLResponse)
 def inbox_page(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     waiting = db.scalars(select(InboxItem).where(
-        InboxItem.status.in_(("new", "drafting", "sending", "review", "failed", "unclear")))
+        InboxItem.status.in_(("new", "drafting", "sending", "review", "failed", "unclear", "handoff")))
                          .order_by(InboxItem.received_at.desc())).all()
     done = db.scalars(select(InboxItem).where(InboxItem.status.in_(("auto_sent", "sent", "ignored")))
                       .order_by(InboxItem.received_at.desc()).limit(50)).all()
@@ -330,7 +345,11 @@ def inbox_ignore(item_id: int, request: Request, csrf: str = Form(""), owner: Ow
                  db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     item = _item(db, item_id)
-    if item.status in OPEN + ("new", "unclear"):
+    if item.status == "handoff":
+        item.status = "auto_sent"  # Felix's reply went out; the owner closes the handoff
+        db.commit()
+        audit(db, owner.email, "inbox_handoff_done", f"#{item.id}")
+    elif item.status in OPEN + ("new", "unclear"):
         item.status = "ignored"
         db.commit()
         audit(db, owner.email, "inbox_ignored", f"#{item.id}")
