@@ -248,7 +248,7 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
     db.refresh(item)
     target = item.sender_id if item.kind == "dm" else item.external_id.rsplit(":", 1)[-1]
     try:
-        provider = provider_for("meta")
+        provider = provider_for("threads" if item.platform == "threads" else "meta")
         token = _fresh_token(db, conn, provider)
         reply_id = provider.send_reply(item.platform, item.kind, token, target, final)
     except (PublishError, OAuthError) as exc:
@@ -272,8 +272,48 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
     return "ok"
 
 
+THREADS_MAX_AGE = timedelta(hours=24)  # older replies are not answered any more (e.g. after downtime)
+
+
+def poll_threads() -> list[int]:
+    """Threads has no reply webhook here: read the replies under Felix's recent posts and store new ones."""
+    new_ids: list[int] = []
+    with SessionLocal() as db:
+        if automation_stopped(db):
+            return []
+        conns = db.scalars(select(Connection).where(Connection.platform == "threads")).all()
+        for conn in conns:
+            if "threads_read_replies" not in (conn.scopes or ""):
+                continue  # connected before replies were possible: reconnect Threads first
+            try:
+                provider = provider_for("threads")
+                replies = provider.recent_replies(conn.external_id, _fresh_token(db, conn, provider))
+            except (PublishError, OAuthError, httpx.HTTPError) as exc:
+                log.warning("threads poll failed: %s", exc)
+                continue
+            for r in replies:
+                ext = f"threads:reply:{r['id']}"
+                ts = r["ts"]
+                if ts is None or _now() - ts > THREADS_MAX_AGE:
+                    continue
+                if db.scalar(select(InboxItem.id).where(InboxItem.external_id == ext)):
+                    continue
+                item = InboxItem(platform="threads", kind="comment", account_id=conn.external_id, external_id=ext,
+                                 sender_id=r["username"], sender_name="@" + r["username"] if r["username"] else "",
+                                 ref_id=r["post_id"], text=r["text"][:4000], received_at=_received(ts))
+                db.add(item)
+                db.commit()
+                new_ids.append(item.id)
+    return new_ids
+
+
 def sweep() -> None:
     """Periodic: delete old items and recover items a restart left behind (never re-sends anything)."""
+    try:
+        for item_id in poll_threads():
+            process(item_id)
+    except Exception:
+        log.exception("threads poll failed")
     with SessionLocal() as db:
         _cleanup(db)
         stale = _now() - timedelta(minutes=STALE_MINUTES)
@@ -391,7 +431,7 @@ app.include_router(router)
 
 def _start_sweeper() -> None:
     if settings.watch_scheduler:
-        Sweeper().start()
+        Sweeper(every_seconds=120).start()  # also polls Threads replies
 
 
 app.router.on_startup.append(_start_sweeper)

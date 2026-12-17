@@ -504,3 +504,78 @@ def test_ai_note_respects_russian_and_ukrainian():
     assert replier.with_note("Привет! Я Феликс, ИИ-фрилансер.") == "Привет! Я Феликс, ИИ-фрилансер."
     assert replier.with_note("Я не ИИ.").endswith(replier.AI_NOTE)
     assert replier.with_note("Привіт! Я ШІ-асистент Felix.") == "Привіт! Я ШІ-асистент Felix."
+
+
+# ---------------------------------------------------------------- Threads replies
+
+def threads_api(replies, posted):
+    """Mock graph.threads.com: one recent post with the given replies; records published replies."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")
+
+    def handler(req: httpx.Request):
+        path = req.url.path
+        if path.endswith("/th1/threads"):
+            return httpx.Response(200, json={"data": [{"id": "post1", "timestamp": now}]})
+        if path.endswith("/th1"):
+            return httpx.Response(200, json={"id": "th1", "username": "felix.ki.agent"})
+        if path.endswith("/post1/replies"):
+            return httpx.Response(200, json={"data": replies(now)})
+        if path.endswith("/me/threads"):
+            posted.append(dict(httpx.QueryParams(req.content.decode())))
+            return httpx.Response(200, json={"id": "cont1"})
+        if path.endswith("/me/threads_publish"):
+            return httpx.Response(200, json={"id": "pub1"})
+        return httpx.Response(404, json={"error": {"message": "unexpected " + path}})
+
+    _mock(handler)
+
+
+@pytest.fixture
+def threads_account():
+    with SessionLocal() as db:
+        db.add(Connection(platform="threads", external_id="th1", display_name="@felix.ki.agent",
+                          access_token_enc=security.encrypt("th-token"),
+                          scopes="threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies"))
+        db.commit()
+
+
+def test_threads_reply_is_polled_and_answered_once(threads_account, notes):
+    from app.inbox import routes as inbox_routes
+    posted = []
+    old = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S+0000")
+    threads_api(lambda now: [
+        {"id": "r1", "text": "Was kostet eine Website?", "username": "erika", "timestamp": now},
+        {"id": "r2", "text": "Mein eigener Text", "username": "felix.ki.agent", "timestamp": now},
+        {"id": "r3", "text": "Alte Antwort", "username": "max", "timestamp": old},
+    ], posted)
+    drafter()
+    with setting(inbox_autoreply=True):
+        inbox_routes.sweep()
+        inbox_routes.sweep()  # second poll: nothing new, nothing sent twice
+    with SessionLocal() as db:
+        items = db.query(InboxItem).all()
+        assert [(i.platform, i.kind, i.sender_name, i.status) for i in items] == [
+            ("threads", "comment", "@erika", "auto_sent")]
+        assert items[0].reply_id == "pub1"
+    assert len(posted) == 1 and posted[0]["reply_to_id"] == "r1" and posted[0]["media_type"] == "TEXT"
+
+
+def test_threads_not_polled_without_reply_scope(notes):
+    from app.inbox import routes as inbox_routes
+    with SessionLocal() as db:
+        db.add(Connection(platform="threads", external_id="th1", display_name="@felix.ki.agent",
+                          access_token_enc=security.encrypt("th-token"), scopes="threads_basic,threads_content_publish"))
+        db.commit()
+    posted = []
+    threads_api(lambda now: [{"id": "r1", "text": "Hallo?", "username": "erika", "timestamp": now}], posted)
+    drafter()
+    with setting(inbox_autoreply=True):
+        inbox_routes.sweep()
+    with SessionLocal() as db:
+        assert db.query(InboxItem).count() == 0
+    assert posted == []
+
+
+def test_threads_scopes_include_replies():
+    from app.platforms.threads import SCOPES
+    assert {"threads_read_replies", "threads_manage_replies"} <= set(SCOPES)

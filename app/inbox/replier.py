@@ -159,7 +159,7 @@ def draft(platform: str, kind: str, text: str, s: Settings, *, history: list[tup
           client: anthropic.Anthropic | None = None) -> dict:
     """history: earlier turns of this conversation, oldest first, as ("person"|"felix", text)."""
     client = client or anthropic.Anthropic(api_key=s.anthropic_api_key)
-    label = {"facebook": "Facebook", "instagram": "Instagram"}.get(platform, platform)
+    label = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads"}.get(platform, platform)
     what = "Direktnachricht" if kind == "dm" else "Kommentar"
     msg = client.beta.messages.create(
         model=s.claude_model, max_tokens=4000,
