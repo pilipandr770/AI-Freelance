@@ -9,14 +9,14 @@
     <p class="muted">Karussell mit {{ images|length }} Folien (Instagram, Facebook, Threads). X und LinkedIn bekommen nur Text.</p>
   {% elif images %}<img src="{{ images[0] }}" alt="Bild zum Beitrag">{% endif %}
   {% if video_url %}<video src="{{ video_url }}" controls preload="metadata" width="320"></video>
-    <p class="muted">Video-Beitrag: Instagram (Reel), Facebook (Seitenvideo) und Threads. X und LinkedIn unterstützen Video hier noch nicht: bitte abwählen.</p>{% endif %}<p>{{ final_text }}</p></div>
+    <p class="muted">Video-Beitrag: Instagram (Reel), Facebook (Seitenvideo) und Threads. X und LinkedIn unterstützen Video hier noch nicht; sie werden bei Video-Beiträgen automatisch ausgelassen.</p>{% endif %}<p>{{ final_text }}</p></div>
 </section>
 
 <section class="card">
   <h2>Zielkonten</h2>
   <form method="post" action="/admin/drafts/{{ draft.id }}/targets">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}" {{ "checked" if c.id in selected }} {{ "disabled" if draft.status == "published" }}> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}</label>{% endfor %}
+    {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}" {{ "checked" if c.id in selected }} {{ "disabled" if draft.status == "published" or c.platform in no_video }}> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}{% if c.platform in no_video %} <span class="muted">(kein Video)</span>{% endif %}</label>{% endfor %}
     {% if draft.status != "published" %}<button class="secondary">Ziele speichern (Freigabe wird zurückgesetzt)</button>{% endif %}
   </form>
 </section>
