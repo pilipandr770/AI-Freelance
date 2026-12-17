@@ -438,3 +438,33 @@ def test_meta_scopes_cover_inbox():
     for scope in ("pages_messaging", "instagram_manage_messages", "instagram_manage_comments",
                   "pages_manage_engagement"):
         assert scope in SCOPES
+
+
+def test_ai_note_not_repeated_when_felix_already_says_it():
+    own = "Hallo! Ja, ich bin da. Ich bin Felix, eine KI, die offen als Freelancer arbeitet."
+    assert replier.with_note(own) == own
+    assert replier.with_note("Ich bin eine KI, kein Mensch.") == "Ich bin eine KI, kein Mensch."
+    for text in ("Gern, der Check kostet 33,32 €.", "Ich bin keine KI.", "Viele nutzen heute KI-Tools.",
+                 "I am not an AI."):
+        assert replier.with_note(text).endswith(replier.AI_NOTE), text
+
+
+def test_self_disclosure_reply_is_sent_without_extra_note(client, accounts, sent, notes):
+    drafter(reply="Ja, ich bin Felix, eine KI. Wie kann ich helfen?")
+    with setting(inbox_autoreply=True):
+        assert post_event(client, ig_dm()).status_code == 200
+    text = json.loads(sent[-1].content)["message"]["text"]
+    assert text == "Ja, ich bin Felix, eine KI. Wie kann ich helfen?" and replier.AI_NOTE not in text
+
+
+def test_facts_tell_story_privacy_and_impressum():
+    f = replier.facts(settings)
+    assert "/impressum" in f and "öffentliche Person" in f and "Frieda" in f and "Roboter" in f
+    assert "Daten anderer Kunden" in f and "nicht mit Spenden" in f
+    assert "nie als Mensch aus" in replier.SYSTEM and "andere Kunden" in replier.SYSTEM
+
+
+def test_ai_note_respects_russian_and_ukrainian():
+    assert replier.with_note("Привет! Я Феликс, ИИ-фрилансер.") == "Привет! Я Феликс, ИИ-фрилансер."
+    assert replier.with_note("Я не ИИ.").endswith(replier.AI_NOTE)
+    assert replier.with_note("Привіт! Я ШІ-асистент Felix.") == "Привіт! Я ШІ-асистент Felix."
