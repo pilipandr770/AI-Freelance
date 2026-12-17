@@ -158,6 +158,8 @@ def process(item_id: int) -> None:
             audit(db, "agent", "inbox_ignored", f"#{item.id} {item.platform}/{item.kind}: {item.reason[:200]}")
             return
         ok, why = replier.may_autosend(item.category, item.text, item.reply_text, settings)
+        if not ok and out.get("ack") and _ack(db, item):
+            why = f"{why} · Zwischenantwort gesendet: „{replier.ACK_TEXT[:40]}…“".strip(" ·")
         if ok and not settings.inbox_autoreply:
             ok, why = False, "Automatische Antworten sind aus (INBOX_AUTOREPLY)."
         if ok:
@@ -176,6 +178,40 @@ def process(item_id: int) -> None:
         if result != "ok":
             _notify(f"Felix: automatische Antwort auf #{item.id} nicht gesendet ({result}). "
                     f"{settings.base_url}/admin/inbox")
+
+
+def _ack(db: Session, item: InboxItem) -> bool:
+    """Felix cannot answer this himself: tell the person (once a day per person, DMs only) that the developer will
+    answer, instead of leaving them waiting. Fixed text, never model output. Never retried."""
+    if item.kind != "dm" or not settings.inbox_autoreply or automation_stopped(db) or not _window_open(db, item):
+        return False
+    key = f"{item.platform}:{item.account_id}:{item.sender_id}"
+    day_ago, hour_ago = _now() - timedelta(days=1), _now() - timedelta(hours=1)
+    if db.scalar(select(func.count()).select_from(AuditLog).where(
+            AuditLog.action.in_(("inbox_ack", "inbox_ack_failed")), AuditLog.detail == key,
+            AuditLog.created_at >= day_ago)):
+        return False
+    recent = db.scalar(select(func.count()).select_from(AuditLog).where(
+        AuditLog.action == "inbox_ack", AuditLog.created_at >= hour_ago)) or 0
+    auto = db.scalar(select(func.count()).select_from(InboxItem).where(
+        InboxItem.replied_by == "agent", InboxItem.started_at >= hour_ago,
+        InboxItem.status.in_(("auto_sent", "sending", "unclear")))) or 0
+    if recent + auto >= settings.inbox_auto_max_per_hour:
+        return False
+    conn = db.scalar(select(Connection).where(Connection.platform == item.platform,
+                                              Connection.external_id == item.account_id))
+    if conn is None:
+        return False
+    try:
+        provider = provider_for("meta")
+        provider.send_reply(item.platform, "dm", _fresh_token(db, conn, provider), item.sender_id,
+                            replier.with_note(replier.ACK_TEXT))
+    except (PublishError, OAuthError, httpx.HTTPError) as exc:
+        audit(db, "agent", "inbox_ack_failed", key)  # no second try for this person today (maybe delivered)
+        log.warning("inbox ack for #%s failed: %s", item.id, type(exc).__name__)
+        return False
+    audit(db, "agent", "inbox_ack", key)
+    return True
 
 
 def _history(db: Session, item: InboxItem) -> list[tuple[str, str]]:

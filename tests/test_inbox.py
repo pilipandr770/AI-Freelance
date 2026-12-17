@@ -76,14 +76,15 @@ def notes():
 histories = []
 
 
-def drafter(category="simple", reply="Der Check kostet 33,32 € inkl. MwSt.: https://felix.example/auftrag"):
+def drafter(category="simple", reply="Der Check kostet 33,32 € inkl. MwSt.: https://felix.example/auftrag", ack=False):
     calls = []
     histories.clear()
 
     def fn(platform, kind, text, s, history=None):
         calls.append((platform, kind, text))
         histories.append(history)
-        return {"category": category, "reply": reply, "reason": "Preisfrage", "cost": {"api_cost_eur": 0.001}}
+        return {"category": category, "reply": reply, "reason": "Preisfrage", "ack": ack,
+                "cost": {"api_cost_eur": 0.001}}
 
     app.state.inbox_drafter = fn
     return calls
@@ -468,3 +469,37 @@ def test_ai_note_respects_russian_and_ukrainian():
     assert replier.with_note("Привет! Я Феликс, ИИ-фрилансер.") == "Привет! Я Феликс, ИИ-фрилансер."
     assert replier.with_note("Я не ИИ.").endswith(replier.AI_NOTE)
     assert replier.with_note("Привіт! Я ШІ-асистент Felix.") == "Привіт! Я ШІ-асистент Felix."
+
+
+def test_handoff_sends_one_fixed_ack_and_waits_for_owner(client, accounts, sent, notes):
+    drafter(category="human", reply="", ack=True)
+    with setting(inbox_autoreply=True):
+        post_event(client, ig_dm(text="Ich möchte mein Geld für Auftrag 12 zurück."))
+        post_event(client, ig_dm(mid="m2", text="Hallo? Noch da?"))
+    texts = [json.loads(r.content)["message"]["text"] for r in sent]
+    assert len(texts) == 1 and texts[0].startswith(replier.ACK_TEXT) and replier.AI_NOTE in texts[0]
+    with SessionLocal() as db:
+        items = db.query(InboxItem).order_by(InboxItem.id).all()
+        assert [i.status for i in items] == ["review", "review"]
+        assert "Zwischenantwort" in items[0].reason and "Zwischenantwort" not in items[1].reason
+    assert len(notes) == 2  # the owner still hears about both
+
+
+def test_no_ack_for_insults_comments_or_when_autoreply_off(client, accounts, sent, notes):
+    drafter(category="human", reply="", ack=False)
+    with setting(inbox_autoreply=True):
+        post_event(client, ig_dm(text="Du dummer Bot"))
+    drafter(category="human", reply="", ack=True)
+    with setting(inbox_autoreply=True):
+        post_event(client, fb_comment(text="Beschwerde!"))
+    post_event(client, ig_dm(mid="m3", sender="u5", text="Ich will eine Erstattung"))
+    assert sent == []
+
+
+def test_general_invoice_and_privacy_questions_are_felixs_own():
+    ok, _ = replier.may_autosend("simple", "Bekomme ich eine Rechnung? Wie geht ihr mit Datenschutz um?",
+                                 "Ja, Stripe erstellt automatisch eine Rechnung mit MwSt.", settings)
+    assert ok
+    assert not replier.may_autosend("simple", "Bitte löschen Sie meine Daten", "Erledigt.", settings)[0]
+    f = replier.facts(settings)
+    assert "Rechnung" in f and "/datenschutz" in f
