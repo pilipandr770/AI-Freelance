@@ -30,6 +30,30 @@ RULES = (
 )
 
 
+# Humanoid android: clearly artificial at a glance, but not a cartoon. Style references only in words; no real face
+# (e.g. the owner's photo) is sent to the model.
+ANDROID_STYLES = [
+    "dark cinematic digital painting: hooded android, glowing teal eyes, flowing luminous light filaments on black",
+    "sleek android, one half of the face translucent with visible glowing cobalt circuitry, strong rim light",
+    "neon-lit android portrait, synthetic skin seams, luminous signal-yellow eyes, deep navy background",
+    "stylized semi-realistic android, brushed-metal jawline and temples, hair made of fine light threads",
+]
+ANDROID_RULES = (
+    "Square profile picture (avatar) of Felix, an AI agent shown as a humanoid android who looks about 25 to 30 years "
+    "old. It must be obviously artificial at first glance, even at 48 pixels: glowing eyes and visible circuitry, "
+    "metal or synthetic seams covering at least a third of the face. Stylized digital art, not a photograph. "
+    "An invented face that does not resemble any real or famous person. Friendly, confident, approachable "
+    "expression. High contrast and eye-catching in a social feed, centered head and shoulders, dark background with "
+    "cobalt, teal or signal-yellow light. No text, no letters, no logos, no watermarks."
+)
+CURRENT_RULES = (
+    "Square profile picture (avatar). Keep the character from the reference image exactly recognizable (same face, "
+    "same style, same colours); change only what the occasion asks for. It stays obviously an AI/android, never a "
+    "photo of a real human. No text, no letters, no logos, no watermarks."
+)
+FIGURES = ("robot", "android", "current")
+
+
 def avatar_dir(s=None) -> Path:
     return Path((s or default_settings).data_dir) / "media" / "avatars"
 
@@ -48,17 +72,24 @@ def normalize(raw: bytes) -> bytes:
     return out.getvalue()
 
 
-def paint_variant(index: int, occasion: str, s=None, *, paint=None) -> str:
-    """Generate one variant, store it, return the file name. `paint(prompt, reference) -> bytes` is injectable."""
+def paint_variant(index: int, occasion: str, s=None, *, paint=None, figure: str = "robot",
+                  current: bytes | None = None) -> str:
+    """Generate one variant, store it, return the file name. `paint(prompt, reference) -> bytes` is injectable.
+    figure: robot (from the logo) | android (humanoid, clearly artificial) | current (keep the chosen avatar)."""
     s = s or default_settings
-    style = STYLES[index % len(STYLES)]
-    prompt = f"Style: {style}."
+    if figure == "current" and current:
+        prompt, reference, rules, mime = "Same character, new variant.", current, CURRENT_RULES, "image/jpeg"
+    elif figure == "android":
+        prompt, reference, rules, mime = f"Style: {ANDROID_STYLES[index % len(ANDROID_STYLES)]}.", None, ANDROID_RULES, ""
+    else:
+        prompt, rules, mime = f"Style: {STYLES[index % len(STYLES)]}.", RULES, "image/png"
+        reference = LOGO.read_bytes() if LOGO.exists() else None
     if occasion.strip():
         prompt += f" Occasion (adapt clothing/props/background only, keep the character): {occasion.strip()[:300]}"
-    reference = LOGO.read_bytes() if LOGO.exists() else None
     if paint is None:
         def paint(p, ref):
-            return gemini.generate_image(p, s, aspect_ratio="1:1", reference=ref, rules=RULES)
+            return gemini.generate_image(p, s, aspect_ratio="1:1", reference=ref, rules=rules,
+                                         reference_mime=mime or "image/png")
     data = normalize(paint(prompt, reference))
     target = avatar_dir(s)
     target.mkdir(parents=True, exist_ok=True)

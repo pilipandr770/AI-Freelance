@@ -10,6 +10,11 @@
   <form method="post" action="/admin/avatars">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Anlass (optional, z. B. „Weihnachten“, „Frieda-Sparziel erreicht“) <input name="occasion" maxlength="300"></label>
+    <fieldset><legend>Figur</legend>
+      <label class="check"><input type="radio" name="figure" value="android" checked> Androide: menschenähnlich, aber klar KI (leuchtende Augen, sichtbare Schaltkreise), kein Cartoon</label>
+      <label class="check"><input type="radio" name="figure" value="robot"> Roboter aus dem Logo</label>
+      <label class="check"><input type="radio" name="figure" value="current" {{ "disabled" if not current }}> Aktuellen Avatar behalten, nur Anlass ändern</label>
+    </fieldset>
     <label>Varianten <input name="count" type="number" min="1" max="4" value="4"></label>
     <button>Varianten malen</button>
   </form>
