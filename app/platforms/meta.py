@@ -1,7 +1,9 @@
 """Facebook Pages + Instagram professional accounts via Facebook Login for Business.
 
 Docs: https://developers.facebook.com/documentation/instagram-platform/content-publishing
-Only the permissions shown in the review screencast are requested.
+Only the permissions shown in the review screencast are requested, plus pages_manage_metadata for setting
+the Page profile picture (owner-approved avatar). For people with a role in the Meta app it works with Standard
+Access; a public app review would need a new screencast.
 """
 import json
 from datetime import datetime, timedelta, timezone

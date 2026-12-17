@@ -164,3 +164,8 @@ def test_current_figure_uses_chosen_avatar_as_reference(logged_in):
         app.state.avatar_painter = None
     assert refs == [chosen, chosen]
     assert c.post("/admin/avatars", data={"figure": "alien", "csrf": c.csrf}).status_code == 400
+
+
+def test_meta_requests_page_picture_permission():
+    from app.platforms.meta import SCOPES
+    assert "pages_manage_metadata" in SCOPES
