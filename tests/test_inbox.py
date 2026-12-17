@@ -438,3 +438,23 @@ def test_meta_scopes_cover_inbox():
     for scope in ("pages_messaging", "instagram_manage_messages", "instagram_manage_comments",
                   "pages_manage_engagement"):
         assert scope in SCOPES
+
+
+def test_ai_note_is_not_repeated_when_reply_says_it():
+    said = "Hallo! Ja, ich bin da. Ich bin Felix, eine KI, die offen als Freelancer arbeitet."
+    assert replier.with_note(said) == said
+    assert replier.with_note("Gern! Als KI kann ich das nicht entscheiden.") == "Gern! Als KI kann ich das nicht entscheiden."
+    assert replier.with_note("Hi, I'm an AI freelancer.") == "Hi, I'm an AI freelancer."
+    plain = "Der Check kostet 33,32 €."
+    assert replier.with_note(plain).endswith(replier.AI_NOTE)
+    # mentioning the AI Act is not the same as saying Felix is an AI
+    assert replier.with_note("Die KI-Verordnung gilt ab 2026.").endswith(replier.AI_NOTE)
+
+
+def test_persona_facts_cover_owner_impressum_and_story():
+    from app.config import settings
+    f = replier.facts(settings)
+    assert settings.owner_street in f and "/impressum" in f
+    assert "Frieda" in f and "Sprüche 31" in f and "Roboter" in f
+    system = replier.SYSTEM.format(owner="X", platform="Instagram", facts=f)
+    assert "nie als Mensch" in system and "andere Kunden" in system
