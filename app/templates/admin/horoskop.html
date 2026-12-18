@@ -1,0 +1,26 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Horoskope – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Bereitschaft</h2>
+  <ul>
+    <li>Öffentlicher Verkauf: {% if enabled %}<span class="ok">offen</span>{% else %}<span class="error">geschlossen</span> (HOROSKOP_ENABLED=true in .env; Sie selbst können <a href="/horoskop">das Formular</a> schon testen){% endif %}</li>
+    <li>Astrolog-Dienst: {% if ready %}<span class="ok">verbunden (ASTROLOG_API_URL und ASTROLOG_API_TOKEN gesetzt)</span>{% else %}<span class="error">ASTROLOG_API_URL / ASTROLOG_API_TOKEN fehlen</span>{% endif %}</li>
+    <li>Stripe: {% if stripe_ready %}<span class="ok">eingerichtet</span>{% else %}<span class="error">STRIPE_* fehlt</span>{% endif %}</li>
+    <li>Preis: {{ price }} inkl. USt. · Lieferung: {% if auto %}automatisch{% else %}erst nach Ihrer Prüfung{% endif %}</li>
+  </ul>
+</section>
+<section class="card">
+  <h2>Bestellungen</h2>
+  <table>
+    <tr><th>#</th><th>Eingang</th><th>Kunde</th><th>Methode</th><th>Preis</th><th>Status</th></tr>
+    {% for o in orders %}
+    <tr><td><a href="/admin/horoskop/{{ o.id }}">{{ o.id }}</a></td><td>{{ o.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+      <td>{{ o.customer_name }}</td><td>{{ "Lal Kitab" if "lal_kitab" in o.inputs_json else "Jyotish" }}</td>
+      <td>{{ eur(o.gross_cents) }}</td><td><span class="status {{ o.status }}">{{ o.status }}</span></td></tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">Noch keine Bestellungen.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Horoskop #{{ order.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin/horoskop">← Alle Horoskope</a></p>
+  <h2>Horoskop #{{ order.id }} <span class="status {{ order.status }}">{{ order.status }}</span></h2>
+  <table>
+    <tr><th>Kunde</th><td>{{ order.customer_name }}, {{ order.customer_email }}</td></tr>
+    <tr><th>Methode</th><td>{{ methods[inputs.method] }}</td></tr>
+    <tr><th>Geburt</th><td>{{ inputs.birth_date }}, {{ inputs.birth_time }}, {{ inputs.place_resolved or inputs.birth_place }}</td></tr>
+    <tr><th>Anliegen</th><td>{{ inputs.wish or "–" }}</td></tr>
+    <tr><th>Preis</th><td>{{ price }} ({{ order.payment_ref or "unbezahlt" }})</td></tr>
+    <tr><th>Einwilligungen</th><td>{{ order.consents }} (Fassung {{ order.consent_text_version }})</td></tr>
+    <tr><th>Kundenlink</th><td><a href="/horoskop/{{ order.token }}">/horoskop/{{ order.token }}</a></td></tr>
+    {% if order.error %}<tr><th>Fehler</th><td class="error">{{ order.error }}</td></tr>{% endif %}
+  </table>
+  <div class="actions">
+    {% if order.status == "new" %}<form method="post" action="/admin/horoskop/{{ order.id }}/mark-paid" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Als bezahlt markieren (Test)</button></form>{% endif %}
+    {% if order.status == "failed" %}<form method="post" action="/admin/horoskop/{{ order.id }}/rerun" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Neu starten</button></form>{% endif %}
+    {% if order.status == "review" %}<form method="post" action="/admin/horoskop/{{ order.id }}/deliver" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft: an den Kunden liefern</button></form>{% endif %}
+    {% if order.status not in ("delivered", "rejected") %}<form method="post" action="/admin/horoskop/{{ order.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="note" placeholder="Grund (sieht der Kunde)"><button class="danger">Ablehnen</button></form>{% endif %}
+  </div>
+  {% if order.status in ("delivered", "rejected", "failed") and not order.erased_at %}<form method="post" action="/admin/horoskop/{{ order.id }}/erase" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Daten löschen (Kundenwunsch)</button></form>{% endif %}
+  {% if order.erased_at %}<p class="muted">Persönliche Daten gelöscht am {{ order.erased_at.strftime("%d.%m.%Y") }}.</p>{% endif %}
+  {% if order.status == "rejected" and order.payment_ref %}<p class="error">Bezahlt: bitte die Zahlung selbst in Stripe erstatten. Felix hat dazu keinen Zugriff.</p>{% endif %}
+</section>
+{% if order.has_pdf %}
+<section class="card">
+  <h2>Ergebnis</h2>
+  <p><a class="button" href="/admin/horoskop/{{ order.id }}/horoskop.pdf">PDF ansehen</a></p>
+  <div class="report">{{ (order.interpretation_md or "")|markdown|safe }}</div>
+</section>
+{% endif %}
+{% if messages %}
+<section class="card"><h2>Fragen des Kunden</h2>
+  {% for m in messages %}<p><strong>{{ 'Kunde' if m.role == 'customer' else 'Felix (KI)' }}:</strong> {{ m.text }}</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

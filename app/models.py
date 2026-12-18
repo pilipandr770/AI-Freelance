@@ -250,3 +250,45 @@ class InboxItem(Base):
     cost_json: Mapped[str] = mapped_column(Text, default="{}")
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class HoroskopOrder(Base):
+    """A horoscope order from a private customer (B2C). Fixed price, paid in advance, calculated by the Astrolog
+    service, looked at by the owner (unless auto-delivery is on), then shown to the customer on a secret link."""
+
+    __tablename__ = "horoskop_orders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    ref: Mapped[str] = mapped_column(String(64), unique=True)  # reference on the Astrolog side
+    # new (waiting for payment)|paid|running|review|delivered|failed|rejected
+    status: Mapped[str] = mapped_column(String(32), default="new")
+    customer_name: Mapped[str] = mapped_column(String(255))
+    customer_email: Mapped[str] = mapped_column(String(255))
+    inputs_json: Mapped[str] = mapped_column(Text, default="{}")  # method, birth data, wish text, style
+    consents: Mapped[str] = mapped_column(String(255), default="")
+    consent_text_version: Mapped[str] = mapped_column(String(32), default="")
+    net_cents: Mapped[int] = mapped_column(Integer, default=0)
+    vat_cents: Mapped[int] = mapped_column(Integer, default=0)
+    gross_cents: Mapped[int] = mapped_column(Integer, default=0)
+    stripe_session_id: Mapped[str] = mapped_column(String(255), default="")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payment_ref: Mapped[str] = mapped_column(String(255), default="")
+    interpretation_md: Mapped[str] = mapped_column(Text, default="")
+    has_pdf: Mapped[bool] = mapped_column(Boolean, default=False)
+    calendar_end_date: Mapped[str] = mapped_column(String(16), default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    owner_note: Mapped[str] = mapped_column(Text, default="")
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class HoroskopMessage(Base):
+    """Follow-up questions of the customer and the answers of Felix (AI) about the delivered report."""
+
+    __tablename__ = "horoskop_messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("horoskop_orders.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16))  # customer|felix
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

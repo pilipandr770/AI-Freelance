@@ -22,19 +22,22 @@ def configured(settings: Settings) -> bool:
 
 
 def create_checkout(settings: Settings, *, order_id: int, token: str, title: str, gross_cents: int,
-                    email: str, client: httpx.Client | None = None) -> dict:
+                    email: str, client: httpx.Client | None = None, meta_key: str = "order_id",
+                    path: str = "auftrag", product_name: str = "") -> dict:
+    """meta_key/path/product_name let other order types (horoscope) reuse this: the webhook tells them apart
+    by the metadata key."""
     data = {
         "mode": "payment",
-        "success_url": f"{settings.base_url}/auftrag/{token}?bezahlt=1",
-        "cancel_url": f"{settings.base_url}/auftrag/{token}",
+        "success_url": f"{settings.base_url}/{path}/{token}?bezahlt=1",
+        "cancel_url": f"{settings.base_url}/{path}/{token}",
         "customer_email": email,
-        "client_reference_id": str(order_id),
-        "metadata[order_id]": str(order_id),
-        "payment_intent_data[metadata][order_id]": str(order_id),
+        "client_reference_id": f"{meta_key}:{order_id}" if meta_key != "order_id" else str(order_id),
+        f"metadata[{meta_key}]": str(order_id),
+        f"payment_intent_data[metadata][{meta_key}]": str(order_id),
         "line_items[0][quantity]": "1",
         "line_items[0][price_data][currency]": "eur",
         "line_items[0][price_data][unit_amount]": str(gross_cents),
-        "line_items[0][price_data][product_data][name]": f"Felix KI: {title} (Auftrag #{order_id})",
+        "line_items[0][price_data][product_data][name]": product_name or f"Felix KI: {title} (Auftrag #{order_id})",
         "invoice_creation[enabled]": "true",
         "invoice_creation[invoice_data][footer]": "KI-generierte Leistung, vom Betreiber geprüft (Art. 50 KI-VO).",
         "locale": "de",

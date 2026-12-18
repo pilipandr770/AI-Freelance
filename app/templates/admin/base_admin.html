@@ -2,7 +2,7 @@
 {% block body_class %}admin{% endblock %}
 {% block main_class %}admin-main{% endblock %}
 {% block nav %}
-  <a href="/admin">Dashboard</a><a href="/admin/orders">Aufträge</a><a href="/admin/inbox">Posteingang</a><a href="/admin/videos">Videos</a><a href="/admin/avatar">Avatar</a><a href="/admin/log">Protokoll</a>
+  <a href="/admin">Dashboard</a><a href="/admin/orders">Aufträge</a><a href="/admin/horoskop">Horoskope</a><a href="/admin/inbox">Posteingang</a><a href="/admin/videos">Videos</a><a href="/admin/avatar">Avatar</a><a href="/admin/log">Protokoll</a>
   {% if request.session.get("owner_id") %}
   <form method="post" action="/admin/logout" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Abmelden</button></form>
   {% endif %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Bedingungen und Widerrufsbelehrung Horoskop – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Bedingungen und Widerrufsbelehrung: Horoskop</h1>
+  <p class="muted">Stand: {{ version }}. Gilt für Bestellungen von Verbrauchern über das Horoskop auf dieser Website.</p>
+
+  <h2>1. Anbieter</h2>
+  <p>{{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }}, E-Mail {{ s.owner_email }}, Telefon {{ s.owner_phone }}, USt-IdNr. {{ s.owner_vat_id }}. Weitere Angaben im <a href="/impressum">Impressum</a>.</p>
+
+  <h2>2. Leistung</h2>
+  <p>Wir erstellen für die von Ihnen angegebenen Geburtsdaten ein persönliches Horoskop nach der Überlieferung von Lal Kitab oder Jyotish als Text und PDF, einschließlich eines 30-Tage-Überblicks. Die Planetenpositionen werden astronomisch berechnet, die Deutung beruht auf überlieferten Regeln und wird von einer KI in verständlicher Sprache formuliert. Ein Mensch sieht das Ergebnis vor der Lieferung an. Zu dem gelieferten Horoskop können Sie Felix (KI) bis zu 15 Fragen stellen.</p>
+  <p>Das Horoskop dient der Unterhaltung und Selbstreflexion. Es ist keine Vorhersage, keine ärztliche, finanzielle oder rechtliche Beratung und ersetzt diese nicht. Eine Garantie für bestimmte Ereignisse gibt es nicht.</p>
+
+  <h2>3. Vertragsschluss, Preis, Zahlung</h2>
+  <p>Mit dem Klick auf „Zahlungspflichtig bestellen“ geben Sie ein verbindliches Angebot ab; der Vertrag kommt zustande, sobald die Zahlung bestätigt ist und wir mit der Erstellung beginnen. Der Preis beträgt {{ price }} inkl. {{ s.vat_pct|round|int }} % Umsatzsteuer. Die Zahlung erfolgt vorab über Stripe. Sie erhalten eine Rechnung von Stripe an Ihre E-Mail-Adresse.</p>
+  <p>Den Link zu Ihrem Horoskop erhalten Sie nach der Bestellung auf dem Bildschirm. Ist ein E-Mail-Versand eingerichtet, senden wir ihn zusätzlich per E-Mail. Wer den Link kennt, kann das Horoskop lesen: Bitte geben Sie ihn nicht weiter.</p>
+
+  <h2>4. Widerrufsbelehrung</h2>
+  <h3>Widerrufsrecht</h3>
+  <p>Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses. Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ({{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }}, E-Mail {{ s.owner_email }}, Telefon {{ s.owner_phone }}) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+  <h3>Folgen des Widerrufs</h3>
+  <p>Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben. Haben Sie verlangt, dass die Dienstleistung während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.</p>
+  <h3>Vorzeitiges Erlöschen des Widerrufsrechts</h3>
+  <p>Ihr Widerrufsrecht erlischt bei einem Vertrag über die Erbringung von Dienstleistungen, wenn wir die Dienstleistung vollständig erbracht haben und mit der Ausführung der Dienstleistung erst begonnen haben, nachdem Sie dazu Ihre ausdrückliche Zustimmung gegeben haben und gleichzeitig Ihre Kenntnis davon bestätigt haben, dass Sie Ihr Widerrufsrecht bei vollständiger Vertragserfüllung durch uns verlieren (§ 356 Abs. 4 BGB). Beides bestätigen Sie vor der Bestellung mit dem entsprechenden Häkchen.</p>
+
+  <h2>5. Mängel und Haftung</h2>
+  <p>Es gelten die gesetzlichen Rechte. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von Leben, Körper und Gesundheit und nach dem Produkthaftungsgesetz. Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten haften wir begrenzt auf den vorhersehbaren, vertragstypischen Schaden. Im Übrigen ist die Haftung ausgeschlossen. Entscheidungen, die Sie aufgrund eines Horoskops treffen, liegen in Ihrer Verantwortung.</p>
+
+  <h2>6. Daten</h2>
+  <p>Wie wir Ihre Daten verarbeiten, steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+
+  <h2>7. Streitbeilegung</h2>
+  <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+  <p><a class="button" href="/horoskop">Zurück zum Horoskop</a></p>
+</article>
+{% endblock %}
