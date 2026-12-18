@@ -296,3 +296,33 @@ body.cine {
 .cine .empfehlungen { border-color:var(--rule); }
 .cine .empfehlung + .empfehlung { border-top-color:var(--rule); }
 .cine .werbung-label { color:var(--text-soft); }
+
+/* Intro film (rendered with Cinetic, see tools/film) – framed like a lit screen in the lab */
+.film { padding-block:3rem 3.5rem; }
+.film-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.4rem 2rem; }
+.film-head p { margin:0 0 1.2rem; }
+.film-frame { margin:0; }
+.film-frame video { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:24px; background:#050d14;
+  border:1px solid rgba(233,242,243,.16); box-shadow:0 0 0 1px rgba(38,198,184,.08), 0 30px 90px -30px rgba(38,198,184,.45); }
+.film-toggle { float:right; margin-left:1rem; padding:.45rem .95rem; border-radius:999px; border:1px solid currentColor;
+  background:transparent; color:inherit; font:700 .9rem var(--body); cursor:pointer; }
+.film-toggle:hover { background:var(--signal); border-color:var(--signal); color:#09131b; }
+.film-frame figcaption { margin-top:.8rem; }
+.film-frame summary { cursor:pointer; font-weight:700; }
+.cine .film-frame figcaption, .cine .film-frame summary { color:var(--text); }
+
+/* Scroll reveals (the hero keeps its own single lamp-and-focus moment). Only with motion.js and motion allowed. */
+.motion [data-reveal] { opacity:0; transform:translateY(28px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.motion [data-reveal].in { opacity:1; transform:none; }
+.motion .join-grid[data-reveal] > *, .motion .facts[data-reveal] > * { opacity:0; transform:translateY(22px); transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1); }
+.motion .join-grid[data-reveal].in > *, .motion .facts[data-reveal].in > * { opacity:1; transform:none; }
+.motion [data-reveal].in > :nth-child(2) { transition-delay:.12s; }
+.motion [data-reveal].in > :nth-child(3) { transition-delay:.24s; }
+.motion .steps[data-reveal] { opacity:1; transform:none; }
+.motion .steps[data-reveal]::before { clip-path:inset(0 100% 0 0); transition:clip-path 1.1s cubic-bezier(.6,0,.2,1) .1s; }
+.motion .steps[data-reveal].in::before { clip-path:inset(0 0 0 0); }
+.motion .steps[data-reveal] li { opacity:0; transform:translateY(18px); transition:opacity .5s ease, transform .5s cubic-bezier(.2,.7,.2,1); }
+.motion .steps[data-reveal].in li { opacity:1; transform:none; }
+.motion .steps[data-reveal].in li:nth-child(2) { transition-delay:.28s; }
+.motion .steps[data-reveal].in li:nth-child(3) { transition-delay:.56s; }
+.motion .steps[data-reveal].in li:nth-child(4) { transition-delay:.84s; }
