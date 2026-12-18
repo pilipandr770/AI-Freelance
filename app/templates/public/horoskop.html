@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Horoskop im Chat – Felix{% endblock %}
+{% block head %}<meta name="description" content="Persönliches Horoskop nach Lal Kitab oder Jyotish im Chat, in Ihrer Sprache. PDF mit Monatskalender für {{ price }} €.">{% endblock %}
+{% block content %}
+<article class="card prose horo">
+  <h1>Ihr Horoskop im Chat</h1>
+  <p>Ein persönliches Horoskop nach der indischen Tradition (<strong>Lal Kitab</strong> oder <strong>Jyotish</strong>): Die Planetenpositionen zu Ihrer Geburt werden mit astronomischen Ephemeriden genau berechnet. Die Deutung folgt festen Regeln aus den klassischen Büchern, in verständlichen eigenen Worten.</p>
+  <ul>
+    <li>Sie schreiben in <strong>Ihrer Sprache</strong>. Die Antworten und das PDF kommen in derselben Sprache.</li>
+    <li>Nach Geburtsdatum, Uhrzeit und Ort bekommen Sie eine kostenlose Kurzdeutung.</li>
+    <li>Die ausführliche Auswertung als PDF mit Kalender für die nächsten 30 Tage kostet <strong>{{ price }} €</strong>. Bezahlt wird sicher über Stripe; einen Gutscheincode können Sie dort eingeben.</li>
+    <li>Danach begleitet Sie der Astrologe einen Monat lang hier im Chat und beantwortet Fragen zu Ihrem Bericht.</li>
+  </ul>
+  <p class="muted">Astrologie ist <strong>Unterhaltung</strong> und keine Beratung zu Gesundheit, Geld oder Recht. Antworten schreibt eine KI (Claude von Anthropic); ein Mensch liest nicht mit. Ab 18 Jahren.</p>
+
+  {% if not enabled %}
+  <p class="notice">Der Horoskop-Chat ist bald hier verfügbar.</p>
+  {% else %}
+  {% if paid %}<p class="notice" role="status">Danke für Ihre Zahlung! Ihr Bericht wird erstellt und erscheint in wenigen Minuten hier im Chat.</p>{% endif %}
+  {% if cancelled %}<p class="notice" role="status">Die Zahlung wurde abgebrochen. Sie können jederzeit hier weiterschreiben.</p>{% endif %}
+  <div class="horo-app" data-horo data-csrf="{{ csrf }}" data-started="{{ '1' if started else '0' }}">
+    <form class="horo-consent" data-horo-consent {% if started %}hidden{% endif %}>
+      <label><input type="checkbox" required data-horo-agree> Ich bin mindestens 18 Jahre alt, habe die <a href="/datenschutz#horoskop">Datenschutzhinweise zum Horoskop</a> gelesen und weiß, dass es sich um Unterhaltung handelt.</label>
+      <button class="button primary" type="submit">Chat starten</button>
+    </form>
+    <div class="horo-chat" data-horo-chat {% if not started %}hidden{% endif %}>
+      <ol class="horo-log" data-horo-log aria-live="polite" aria-label="Chatverlauf">
+        <li class="horo-msg bot">Hallo! Schreiben Sie mir in Ihrer Sprache, was Sie interessiert. · Hi! Write in your language. · Привіт! Пишіть своєю мовою.</li>
+      </ol>
+      <p class="horo-busy muted" data-horo-busy hidden aria-label="Der Astrologe schreibt">✍️ …</p>
+      <form class="horo-form" data-horo-form>
+        <label for="horo-text" class="sr-only">Ihre Nachricht</label>
+        <textarea id="horo-text" rows="2" maxlength="1000" required placeholder="Ihre Nachricht · Your message · Ваше повідомлення" data-horo-text></textarea>
+        <button class="button primary" type="submit">Senden</button>
+      </form>
+      <p class="horo-error" role="alert" data-horo-error hidden></p>
+    </div>
+  </div>
+  {% endif %}
+</article>
+<script src="/static/js/horoskop.js?v={{ asset_v }}" defer></script>
+{% endblock %}

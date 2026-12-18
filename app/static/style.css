@@ -326,3 +326,16 @@ body.cine {
 .motion .steps[data-reveal].in li:nth-child(2) { transition-delay:.28s; }
 .motion .steps[data-reveal].in li:nth-child(3) { transition-delay:.56s; }
 .motion .steps[data-reveal].in li:nth-child(4) { transition-delay:.84s; }
+
+/* ===== Horoscope chat (/horoskop) ===== */
+.horo-app { margin-top:1.5rem; }
+.horo-consent label { display:block; margin-bottom:1rem; }
+.horo-log { list-style:none; padding:1rem; margin:0; max-height:60vh; overflow-y:auto; display:flex; flex-direction:column; gap:.6rem; border:1px solid var(--line); border-radius:14px; background:#fbfcfd; }
+.horo-msg { max-width:85%; padding:.65rem .9rem; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.45; }
+.horo-msg.bot { align-self:flex-start; background:#eef4f6; }
+.horo-msg.me { align-self:flex-end; background:var(--ink); color:var(--paper); }
+.horo-msg .button { margin-top:.5rem; }
+.horo-form { display:flex; gap:.6rem; margin-top:.8rem; align-items:flex-end; }
+.horo-form textarea { flex:1; font:inherit; padding:.6rem .8rem; border-radius:12px; border:1px solid var(--line); resize:vertical; }
+.horo-error { color:#a4262c; }
+.horo-busy { margin:.4rem 0 0; }

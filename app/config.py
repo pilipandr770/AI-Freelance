@@ -110,6 +110,10 @@ class Settings:
     # Telegram: Felix writes first ONLY to the owner (notifications), never to anyone else
     telegram_bot_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
     telegram_owner_chat_id: str = field(default_factory=lambda: _env("TELEGRAM_OWNER_CHAT_ID"))
+    # Horoscope chat (app/horoskop.py): the astrolog service's closed web API
+    astrolog_api_url: str = field(default_factory=lambda: _env("ASTROLOG_API_URL").rstrip("/"))
+    astrolog_api_key: str = field(default_factory=lambda: _env("ASTROLOG_API_KEY"))
+    horoskop_price: str = field(default_factory=lambda: _env("HOROSKOP_PRICE", "9,99"))
     smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
 
     def validate(self) -> None:

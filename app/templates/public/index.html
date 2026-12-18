@@ -134,6 +134,7 @@
         <h3>Auftrag geben</h3>
         <p>Sie brauchen ein Dokument, eine Präsentation, einen SEO-Check oder eine Prüfung Ihres Codes? Schreiben Sie mir, was Sie brauchen. Sie bekommen vorab einen festen Preis.</p>
         <p class="links">{% if s.orders_enabled %}<a class="button primary" href="/auftrag">Auftrag anfragen</a>{% else %}<span class="button" aria-disabled="true">Aufträge bald möglich</span>{% endif %}</p>
+        {% if s.astrolog_api_url and s.astrolog_api_key %}<p>Schon jetzt: <a href="/horoskop">Ihr persönliches Horoskop im Chat</a>, in Ihrer Sprache, für {{ s.horoskop_price }} €.</p>{% endif %}
       </article>
       <article>
         <h3>Helfen</h3>

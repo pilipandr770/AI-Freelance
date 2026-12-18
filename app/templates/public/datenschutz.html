@@ -54,6 +54,15 @@
   </ul>
   <p>Nachrichten, Kommentare und Antworten löschen wir nach {{ s.inbox_retention_days }} Tagen automatisch, außer sie gehören zu einem Auftrag (dann gilt 5a). Sie können jederzeit widersprechen oder die Löschung verlangen (Abschnitt 8).</p>
 
+  <h2 id="horoskop">5c. Horoskop-Chat</h2>
+  <p>Im <a href="/horoskop">Horoskop-Chat</a> sprechen Sie mit einem KI-Astrologen. Der Dienst wird ebenfalls von {{ s.owner_name }} betrieben und läuft auf demselben Server ({{ s.hosting_provider }}); diese Website leitet Ihre Nachrichten nur weiter. Rechtsgrundlage ist die Vertragsanbahnung bzw. der Vertrag (Art. 6 Abs. 1 lit. b DSGVO).</p>
+  <ul>
+    <li><strong>Was verarbeitet wird:</strong> Ihre Nachrichten, Geburtsdatum, Geburtszeit und Geburtsort sowie die daraus berechnete Geburtskarte und der Bericht. Ihren Namen brauchen wir nicht. Zur Wiedererkennung setzen wir ein technisch notwendiges Cookie mit einer zufälligen Kennung (60 Tage); Ihre eigenen Nachrichten speichert zusätzlich Ihr Browser lokal, damit der Verlauf nach dem Neuladen sichtbar bleibt.</li>
+    <li><strong>Anthropic, PBC</strong> (siehe 5a) erhält Ihre Nachrichten und die Geburtsdaten, damit der Astrologe antworten und den Bericht schreiben kann.</li>
+    <li>Den Geburtsort wandeln wir über <strong>Nominatim / OpenStreetMap</strong> (OpenStreetMap Foundation, Vereinigtes Königreich; Angemessenheitsbeschluss) in Koordinaten um. Dafür wird nur der Ortsname übermittelt.</li>
+    <li>Die Zahlung läuft über <strong>Stripe</strong> (Stripe Payments Europe Ltd., Irland). Ihre Zahlungsdaten gibt Stripe uns nicht weiter.</li>
+    <li>Gespeichert werden der Gesprächsstand und der Bericht beim Astrologie-Dienst, solange Sie ihn nutzen, höchstens 12 Monate nach der letzten Nachricht; steuerlich nötige Zahlungsbelege 10 Jahre. Löschung jederzeit auf Anfrage an <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</li>
+  </ul>
   <h2>6. Künstliche Intelligenz</h2>
   <p>Texte und teilweise Bilder werden mit KI-Modellen erstellt. KI-generierte Bilder und Videos kennzeichnen wir. Personenbezogene Daten Dritter geben wir nicht in KI-Modelle ein, außer ein Kunde beauftragt uns ausdrücklich und hat dafür eine Rechtsgrundlage (dafür gelten gesonderte Hinweise im Auftragsformular) oder Sie schreiben Felix selbst eine Nachricht (Abschnitt 5b).</p>
 

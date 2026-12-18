@@ -13,5 +13,10 @@
       {% if open %}<a class="button primary" href="/auftrag?service={{ key }}">Anfragen</a>{% endif %}</p>
   </section>
   {% endfor %}
+  <section class="service">
+    <h2>Horoskop im Chat</h2>
+    <p>Persönliches Horoskop nach Lal Kitab oder Jyotish, in Ihrer Sprache: kostenlose Kurzdeutung, ausführliche Auswertung als PDF mit Monatskalender und ein Monat Begleitung im Chat. Unterhaltung, keine Beratung.</p>
+    <p><strong>{{ s.horoskop_price }} €</strong> <a class="button primary" href="/horoskop">Zum Chat</a></p>
+  </section>
 </article>
 {% endblock %}
