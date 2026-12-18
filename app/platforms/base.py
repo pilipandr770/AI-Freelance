@@ -37,6 +37,23 @@ def check(resp: httpx.Response, err=OAuthError) -> dict:
     return data
 
 
+def fetch_image(http: httpx.Client, url: str, types: dict[str, str], max_bytes: int = 5 * 1024 * 1024) -> tuple[bytes, str]:
+    """Fetch one of our own https image URLs for upload to a network: no redirects, type and size checked."""
+    if not url.startswith("https://"):
+        raise PublishError("Bild-URL muss https sein.")
+    try:
+        resp = http.get(url, follow_redirects=False)
+    except httpx.HTTPError as exc:
+        raise PublishError(f"Bild konnte nicht geladen werden: {exc.__class__.__name__}") from None
+    mime = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+    if resp.status_code != 200 or mime not in types:
+        names = ", ".join(sorted({t.split("/")[1].upper() for t in types}))
+        raise PublishError(f"Bild konnte nicht geladen werden oder hat ein ungültiges Format ({names}).")
+    if len(resp.content) > max_bytes:
+        raise PublishError(f"Bild ist größer als {max_bytes // (1024 * 1024)} MB.")
+    return resp.content, mime
+
+
 class Provider:
     """Interface for an OAuth platform. Subclasses take an httpx.Client so tests can mock HTTP."""
 
