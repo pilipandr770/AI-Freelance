@@ -24,6 +24,7 @@ from .main import app, render
 
 log = logging.getLogger(__name__)
 
+TERMS_VERSION = "2026-12-18"
 COOKIE = "felix_horoskop"
 COOKIE_DAYS = 60
 MAX_TEXT = 1000
@@ -74,6 +75,11 @@ def horoskop_page(request: Request):
                   cancelled=request.query_params.get("abgebrochen") == "1")
 
 
+@app.get("/horoskop/bedingungen")
+def horoskop_terms(request: Request):
+    return render(request, "public/horoskop_bedingungen.html", price=settings.horoskop_price, version=TERMS_VERSION)
+
+
 @app.post("/horoskop/start")
 async def horoskop_start(request: Request, x_csrf: str = Header("")):
     if not enabled():
@@ -81,8 +87,9 @@ async def horoskop_start(request: Request, x_csrf: str = Header("")):
     if not security.csrf_ok(request.session.get("csrf"), x_csrf):
         raise HTTPException(400, "Seite bitte neu laden.")
     body = await request.json()
-    if body.get("zustimmung") is not True:
-        raise HTTPException(400, "Bitte den Hinweisen zustimmen.")
+    if body.get("zustimmung") is not True or body.get("widerruf") is not True:
+        raise HTTPException(400, "Bitte beiden Hinweisen zustimmen.")
+    log.info("horoskop consent: terms %s", TERMS_VERSION)  # no personal data: the visitor id is not logged
     resp = JSONResponse({"ok": True})
     if _visitor(request) is None:
         resp.set_cookie(COOKIE, secrets.token_urlsafe(24), max_age=COOKIE_DAYS * 86400, httponly=True,

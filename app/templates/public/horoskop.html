@@ -8,7 +8,7 @@
   <ul>
     <li>Sie schreiben in <strong>Ihrer Sprache</strong>. Die Antworten und das PDF kommen in derselben Sprache.</li>
     <li>Nach Geburtsdatum, Uhrzeit und Ort bekommen Sie eine kostenlose Kurzdeutung.</li>
-    <li>Die ausführliche Auswertung als PDF mit Kalender für die nächsten 30 Tage kostet <strong>{{ price }} €</strong>. Bezahlt wird sicher über Stripe; einen Gutscheincode können Sie dort eingeben.</li>
+    <li>Die ausführliche Auswertung als PDF mit Kalender für die nächsten 30 Tage kostet <strong>{{ price }} € inkl. USt.</strong> (<a href="/horoskop/bedingungen">Bedingungen</a>). Bezahlt wird sicher über Stripe; einen Gutscheincode können Sie dort eingeben.</li>
     <li>Danach begleitet Sie der Astrologe einen Monat lang hier im Chat und beantwortet Fragen zu Ihrem Bericht.</li>
   </ul>
   <p class="muted">Astrologie ist <strong>Unterhaltung</strong> und keine Beratung zu Gesundheit, Geld oder Recht. Antworten schreibt eine KI (Claude von Anthropic); ein Mensch liest nicht mit. Ab 18 Jahren.</p>
@@ -20,7 +20,8 @@
   {% if cancelled %}<p class="notice" role="status">Die Zahlung wurde abgebrochen. Sie können jederzeit hier weiterschreiben.</p>{% endif %}
   <div class="horo-app" data-horo data-csrf="{{ csrf }}" data-started="{{ '1' if started else '0' }}">
     <form class="horo-consent" data-horo-consent {% if started %}hidden{% endif %}>
-      <label><input type="checkbox" required data-horo-agree> Ich bin mindestens 18 Jahre alt, habe die <a href="/datenschutz#horoskop">Datenschutzhinweise zum Horoskop</a> gelesen und weiß, dass es sich um Unterhaltung handelt.</label>
+      <label><input type="checkbox" required data-horo-agree> Ich bin mindestens 18 Jahre alt, habe die <a href="/datenschutz#horoskop">Datenschutzhinweise zum Horoskop</a> und die <a href="/horoskop/bedingungen" target="_blank">Bedingungen mit Widerrufsbelehrung</a> gelesen und weiß, dass es sich um Unterhaltung handelt.</label>
+      <label><input type="checkbox" required data-horo-widerruf> Wenn ich den Bericht kaufe, verlange ich ausdrücklich, dass der Astrologe sofort mit der Erstellung beginnt. Mir ist bekannt, dass mein Widerrufsrecht erlischt, sobald der Bericht vollständig erstellt und mir bereitgestellt ist.</label>
       <button class="button primary" type="submit">Chat starten</button>
     </form>
     <div class="horo-chat" data-horo-chat {% if not started %}hidden{% endif %}>

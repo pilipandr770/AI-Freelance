@@ -73,7 +73,8 @@
 
   consent.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    post("/horoskop/start", { zustimmung: root.querySelector("[data-horo-agree]").checked })
+    post("/horoskop/start", { zustimmung: root.querySelector("[data-horo-agree]").checked,
+                              widerruf: root.querySelector("[data-horo-widerruf]").checked })
       .then(function (r) { if (!r.ok) throw new Error(); start(); input.focus(); })
       .catch(function () { showError("Das hat nicht geklappt. Bitte die Seite neu laden."); });
   });
