@@ -8,6 +8,7 @@
     Er antwortet {{ "selbstständig" if s.inbox_autoreply else "nicht selbst (INBOX_AUTOREPLY=false), alles wartet hier auf dich" }}.
     Was nur du entscheiden darfst (Geld, Beschwerden, Rechtliches, Datenschutz, ein bestimmter Auftrag, Presse, Kooperationen), übergibt er dir: Er antwortet der Person, dass du dich meldest, und du bekommst eine Telegram-Nachricht („Übergabe“ unten).
     Beleidigungen, Manipulationsversuche und Unklares beantwortet er nicht; die warten hier. Jede Antwort sagt, dass Felix eine KI ist.</p>
+  <p class="muted">Threads, letzte Abfrage: {{ threads_status or "noch keine" }}</p>
   <details>
     <summary>Einrichtung</summary>
     <ol>
