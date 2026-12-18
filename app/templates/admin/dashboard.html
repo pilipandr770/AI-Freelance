@@ -81,7 +81,7 @@
     <tr><th>#</th><th>Text</th><th>Von</th><th>Status</th></tr>
     {% for d in drafts %}
     <tr><td><a href="/admin/drafts/{{ d.id }}">{{ d.id }}</a></td><td>{{ d.text[:80] }}{% if d.text|length > 80 %}…{% endif %}</td>
-        <td>{{ "Felix" if d.created_by == "agent" else "Betreiber" }}</td><td><span class="status {{ d.status }}">{{ d.status }}</span></td></tr>
+        <td>{{ "Felix" if d.created_by == "agent" else "Betreiber" }}</td><td><span class="status {{ d.status }}">{{ d.status }}</span>{% if schedules.get(d.id) %} <span class="muted">geplant {{ schedules[d.id].strftime("%d.%m. %H:%M") }}</span>{% endif %}</td></tr>
     {% else %}
     <tr><td colspan="4" class="muted">Keine Entwürfe.</td></tr>
     {% endfor %}

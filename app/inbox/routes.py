@@ -381,6 +381,11 @@ def sweep() -> None:
             process(item_id)
     except Exception:
         log.exception("threads poll failed")
+    try:
+        from ..schedule import publish_due
+        publish_due()
+    except Exception:
+        log.exception("scheduled publishing failed")
     with SessionLocal() as db:
         _cleanup(db)
         stale = _now() - timedelta(minutes=STALE_MINUTES)

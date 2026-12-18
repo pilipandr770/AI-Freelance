@@ -59,6 +59,17 @@ class DraftVideo(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DraftSchedule(Base):
+    """Planned publication time of one approved draft (UTC). Side table: create_all adds it, no ALTER needed.
+    The row is removed when the draft is published, fails, is rejected or its targets change."""
+    __tablename__ = "draft_schedules"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id"), unique=True)
+    publish_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class InboxAudio(Base):
     """Download URL of a voice message until it is transcribed (then the row is deleted; the audio itself is never
     stored). Separate table so that create_all adds it without touching inbox_items."""
