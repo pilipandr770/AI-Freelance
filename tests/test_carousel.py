@@ -190,14 +190,47 @@ def test_threads_carousel():
     assert p.publish_media("threads", "u1", "tok", "Hallo", ["https://a/1.png", "https://a/2.png"]) == "th1"
 
 
-def test_x_gets_text_only_for_carousel():
+def _x_handler(seen, image_type="image/png"):
+    def handler(req):
+        path = req.url.path
+        if req.method == "GET":  # the draft image at its public URL
+            seen.append(("get", str(req.url)))
+            return httpx.Response(200, content=b"img", headers={"content-type": image_type})
+        if path.endswith("/media/upload"):
+            seen.append(("upload", req.headers["authorization"]))
+            return httpx.Response(200, json={"data": {"id": f"m{sum(1 for s in seen if s[0] == 'upload')}"}})
+        seen.append(("tweet", json.loads(req.content)))
+        return httpx.Response(201, json={"data": {"id": "t1"}})
+    return handler
+
+
+def test_x_posts_carousel_with_up_to_four_images():
     from app.platforms.x import XProvider
     seen = []
+    p = XProvider(settings, client=httpx.Client(transport=httpx.MockTransport(_x_handler(seen))))
+    urls = [f"https://a/{i}.png" for i in range(1, 6)]
+    assert p.publish_media("x", "me", "tok", "Hallo", urls) == "t1"
+    assert [s[1] for s in seen if s[0] == "get"] == urls[:4]
+    assert all(s[1] == "Bearer tok" for s in seen if s[0] == "upload")
+    assert seen[-1] == ("tweet", {"text": "Hallo", "media": {"media_ids": ["m1", "m2", "m3", "m4"]}})
 
-    def handler(req):
-        seen.append(json.loads(req.content))
-        return httpx.Response(201, json={"data": {"id": "t1"}})
 
-    p = XProvider(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
-    assert p.publish_media("x", "me", "tok", "Hallo", ["https://a/1.png", "https://a/2.png"]) == "t1"
-    assert seen == [{"text": "Hallo"}]
+def test_x_posts_single_image_and_text_only():
+    from app.platforms.x import XProvider
+    seen = []
+    p = XProvider(settings, client=httpx.Client(transport=httpx.MockTransport(_x_handler(seen, "image/jpeg"))))
+    assert p.publish_media("x", "me", "tok", "Bild", ["https://a/1.jpg"]) == "t1"
+    assert seen[-1] == ("tweet", {"text": "Bild", "media": {"media_ids": ["m1"]}})
+    seen.clear()
+    assert p.publish_media("x", "me", "tok", "Nur Text", []) == "t1"
+    assert seen == [("tweet", {"text": "Nur Text"})]
+
+
+def test_x_rejects_non_image_without_posting():
+    from app.platforms.base import PublishError
+    from app.platforms.x import XProvider
+    seen = []
+    p = XProvider(settings, client=httpx.Client(transport=httpx.MockTransport(_x_handler(seen, "text/html"))))
+    with pytest.raises(PublishError, match="nicht abrufbar"):
+        p.publish_media("x", "me", "tok", "Bild", ["https://a/1.png"])
+    assert not [s for s in seen if s[0] == "tweet"]
