@@ -123,14 +123,21 @@ class ThreadsProvider(Provider):
         except PublishError as exc:
             raise PublishError(f"{step}: {exc}") from None
 
-    def send_reply(self, platform: str, kind: str, token: str, target_id: str, text: str) -> str:
-        """Answer a reply (target_id) under one of Felix's posts."""
+    def send_reply(self, platform: str, kind: str, token: str, target_id: str, text: str,
+                   account_id: str = "me") -> str:
+        """Answer a reply (target_id) under one of Felix's posts. Uses the Threads user id like publish()."""
         if platform != "threads" or kind != "comment":
             raise PublishError(f"Antworten auf {platform}/{kind} nicht möglich.")
-        container = check(self.http.post(f"{API}/{VERSION}/me/threads", data={
-            "media_type": "TEXT", "text": text, "reply_to_id": target_id, "access_token": token}), PublishError)
-        data = check(self.http.post(f"{API}/{VERSION}/me/threads_publish",
-                                    data={"creation_id": container["id"], "access_token": token}), PublishError)
+        try:
+            container = check(self.http.post(f"{API}/{VERSION}/{account_id}/threads", data={
+                "media_type": "TEXT", "text": text, "reply_to_id": target_id, "access_token": token}), PublishError)
+        except PublishError as exc:
+            raise PublishError(f"Antwort vorbereiten: {exc}") from None
+        try:
+            data = check(self.http.post(f"{API}/{VERSION}/{account_id}/threads_publish",
+                                        data={"creation_id": container["id"], "access_token": token}), PublishError)
+        except PublishError as exc:
+            raise PublishError(f"Antwort veröffentlichen: {exc}") from None
         return str(data["id"])
 
 

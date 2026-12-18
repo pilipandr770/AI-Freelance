@@ -516,16 +516,16 @@ def threads_api(replies, posted):
 
     def handler(req: httpx.Request):
         path = req.url.path
-        if path.endswith("/th1/threads"):
+        if path.endswith("/th1/threads") and req.method == "GET":
             return httpx.Response(200, json={"data": [{"id": "post1", "timestamp": now}]})
         if path.endswith("/th1"):
             return httpx.Response(200, json={"id": "th1", "username": "felix.ki.agent"})
         if path.endswith("/post1/replies"):
             return httpx.Response(200, json={"data": replies(now)})
-        if path.endswith("/me/threads"):
+        if path.endswith("/th1/threads") and req.method == "POST":
             posted.append(dict(httpx.QueryParams(req.content.decode())))
             return httpx.Response(200, json={"id": "cont1"})
-        if path.endswith("/me/threads_publish"):
+        if path.endswith("/th1/threads_publish"):
             return httpx.Response(200, json={"id": "pub1"})
         return httpx.Response(404, json={"error": {"message": "unexpected " + path}})
 
