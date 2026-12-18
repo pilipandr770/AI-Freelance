@@ -3,15 +3,17 @@
 Docs: https://learn.microsoft.com/linkedin/marketing/community-management/shares/posts-api
 Posting as an organization needs the Community Management API product on the app and the
 scopes w_organization_social + r_organization_admin. Only pages where the signed-in member is
-ADMINISTRATOR are offered. Phase 1 posts text only. Access tokens live 60 days; reconnect then.
+ADMINISTRATOR are offered. Posts: text, one image, or a multi-image carousel (2-20 images, Images + MultiImage API). Access tokens live 60 days; reconnect then.
 """
 from urllib.parse import urlencode
 
-from .base import ConnectionData, OAuthError, Provider, PublishError, check
+from .base import ConnectionData, OAuthError, Provider, PublishError, check, fetch_image
 from .meta import parse_expiry
 
 SCOPES = ["w_organization_social", "r_organization_admin"]
 API = "https://api.linkedin.com/rest"
+MAX_IMAGES = 20
+IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif"}
 
 
 class LinkedInProvider(Provider):
@@ -62,16 +64,40 @@ class LinkedInProvider(Provider):
         return result
 
     def publish(self, platform: str, external_id: str, token: str, text: str, image_url: str = "") -> str:
-        if image_url:
-            raise PublishError("Bilder für LinkedIn kommen in Phase 2. Bitte ohne Bild posten.")
+        return self._post(external_id, token, text, [image_url] if image_url else [])
+
+    def publish_carousel(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
+        return self._post(external_id, token, text, image_urls[:MAX_IMAGES])
+
+    def _upload_image(self, owner: str, token: str, url: str) -> str:
+        """Images API: initializeUpload, then PUT the bytes to the returned URL. Returns the image URN."""
+        image, _mime = fetch_image(self.http, url, IMAGE_TYPES)
+        init = check(self.http.post(f"{API}/images?action=initializeUpload", headers=self._headers(token),
+                                    json={"initializeUploadRequest": {"owner": owner}}), PublishError)
+        value = init.get("value") or {}
+        upload_url, urn = value.get("uploadUrl"), value.get("image")
+        if not upload_url or not urn or not upload_url.startswith("https://"):
+            raise PublishError("LinkedIn hat keine Upload-Adresse geliefert.")
+        resp = self.http.put(upload_url, headers={"Authorization": f"Bearer {token}"}, content=image)
+        if resp.status_code >= 300:
+            raise PublishError(f"Bild-Upload bei LinkedIn fehlgeschlagen (HTTP {resp.status_code}).")
+        return urn
+
+    def _post(self, author: str, token: str, text: str, image_urls: list[str]) -> str:
         body = {
-            "author": external_id,
+            "author": author,
             "commentary": text,
             "visibility": "PUBLIC",
             "distribution": {"feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": []},
             "lifecycleState": "PUBLISHED",
             "isReshareDisabledByAuthor": False,
         }
+        if image_urls:
+            urns = [self._upload_image(author, token, u) for u in image_urls]
+            if len(urns) == 1:
+                body["content"] = {"media": {"id": urns[0]}}
+            else:
+                body["content"] = {"multiImage": {"images": [{"id": u} for u in urns]}}
         resp = self.http.post(f"{API}/posts", json=body, headers=self._headers(token))
         check(resp, PublishError)
         return resp.headers.get("x-restli-id", "")

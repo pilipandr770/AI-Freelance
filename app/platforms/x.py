@@ -9,9 +9,8 @@ import base64
 import hashlib
 from urllib.parse import urlencode
 
-import httpx
 
-from .base import ConnectionData, Provider, PublishError, check
+from .base import ConnectionData, Provider, PublishError, check, fetch_image
 from .meta import parse_expiry
 
 # media.write + users.write: upload and set the profile picture (connections made before need a reconnect)
@@ -76,25 +75,10 @@ class XProvider(Provider):
     def _tweet(self, token: str, text: str, image_urls: list[str]) -> str:
         body: dict = {"text": text}
         if image_urls:
-            body["media"] = {"media_ids": [self._upload(token, *self._download(u)) for u in image_urls]}
+            body["media"] = {"media_ids": [self._upload(token, *fetch_image(self.http, u, IMAGE_TYPES, MAX_IMAGE_BYTES)) for u in image_urls]}
         data = check(self.http.post(f"{API}/tweets", json=body,
                                     headers={"Authorization": f"Bearer {token}"}), PublishError)
         return data["data"]["id"]
-
-    def _download(self, url: str) -> tuple[bytes, str]:
-        """Fetch one of our own https image URLs (no redirects, size and type checked)."""
-        if not url.startswith("https://"):
-            raise PublishError("Bild-URL muss https sein.")
-        try:
-            resp = self.http.get(url, follow_redirects=False)
-        except httpx.HTTPError as exc:
-            raise PublishError(f"Bild konnte nicht geladen werden: {exc.__class__.__name__}") from None
-        mime = resp.headers.get("content-type", "").split(";")[0].strip().lower()
-        if resp.status_code != 200 or mime not in IMAGE_TYPES:
-            raise PublishError("Bild konnte nicht geladen werden oder hat ein ungültiges Format (JPEG, PNG, GIF, WebP).")
-        if len(resp.content) > MAX_IMAGE_BYTES:
-            raise PublishError("Bild ist größer als 5 MB (Limit von X).")
-        return resp.content, mime
 
     def _upload(self, token: str, image: bytes, mime: str) -> str:
         up = check(self.http.post(f"{API}/media/upload", headers={"Authorization": f"Bearer {token}"},
