@@ -16,6 +16,10 @@ CATALOG = {
     "sicherheits-check": ("🛡️", "Cybersicherheit: passiver Check mit Bericht",
                           "Prüfung von außen, ohne Angriff: HTTPS, Zertifikat, Sicherheits-Header, Cookies, "
                           "sichtbare Versionen. Verständlicher Bericht mit Prioritäten."),
+    "ki-testpanel": ("👥", "Marktforschung mit 200 KI-Personas",
+                     "Idee, Angebot oder Landingpage testen, bevor Sie entwickeln: 200 fiktive Kundinnen und "
+                     "Kunden sagen, was sie verstehen, was sie stört, welche Funktionen zählen und was es "
+                     "kosten darf."),
     "barrierefreiheit": ("♿", "Barrierefreiheits-Check (BFSG)",
                          "Können alle Menschen Ihre Website nutzen? Prüfung nach WCAG 2.1 mit Liste der Mängel "
                          "und Lösungen."),
@@ -25,9 +29,6 @@ CATALOG = {
     "landingpage": ("🌐", "Website-Visitenkarte",
                     "Moderne einseitige Website für Ihr Unternehmen, mit Impressum und Datenschutz, ohne "
                     "Cookies und Tracking."),
-    "ki-testpanel": ("👥", "KI-Testpanel: 200 Personas",
-                     "200 fiktive Kundinnen und Kunden lesen Ihr Angebot und sagen, was sie verstehen, was "
-                     "sie stört und ob sie kaufen würden."),
     "dokumente": ("📄", "Präsentation, Word oder Excel",
                   "Aus Stichpunkten oder Zahlen wird eine fertige Präsentation, ein Dokument oder eine "
                   "Tabelle."),
