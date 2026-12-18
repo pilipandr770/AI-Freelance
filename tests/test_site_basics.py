@@ -51,15 +51,17 @@ def test_empfehlungen_marked_as_werbung(client):
 
 def test_offer_cards_are_whole_links_and_new_offers_are_one_entry(client):
     import re
+    from app.cards import CATALOG
     from tests.test_orders import setting
     html = client.get("/").text
     section = html.split('id="angebote"', 1)[1].split("</section>", 1)[0]
     links = re.findall(r'<a class="offer-card[^"]*" href="([^"]+)"', section)
-    assert links[0] == "/horoskop" and any("kichatpro.de" in u for u in links) and any("shop.andrii-it.de" in u for u in links)
-    assert "9,99 €" in section and "bald" in section  # horoscope sale still closed
-    assert "Kundensupport per WhatsApp" in section and "Online-Shop mit KI" in section
-    assert section.count(">Werbung<") == 2 and "Provision" in section
-    with setting(horoskop_enabled=True):
+    assert links[:2] == ["/auftrag?service=ki-sichtbarkeit", "/auftrag?service=sicherheits-check"]  # owner's order
+    assert len([u for u in links if u.startswith("/auftrag?service=")]) == len(CATALOG)
+    assert "/horoskop" in links and any("kichatpro.de" in u for u in links) and any("shop.andrii-it.de" in u for u in links)
+    assert "9,99 €" in section and "ab " in section and ">bald<" in section  # orders and horoscope still closed
+    assert "Kundensupport per WhatsApp" in section and section.count(">Werbung<") == 2 and "Provision" in section
+    with setting(horoskop_enabled=True, orders_enabled=True):
         section = client.get("/").text.split('id="angebote"', 1)[1].split("</section>", 1)[0]
         assert ">bald<" not in section
     assert 'href="/#angebote"' in html
