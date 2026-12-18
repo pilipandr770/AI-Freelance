@@ -48,6 +48,16 @@ OWN = [
         "badge": lambda: f"{settings.horoskop_price_cents / 100:.2f} €".replace(".", ","),
         "enabled": lambda: settings.horoskop_enabled,
     },
+    {
+        "key": "gesetze",
+        "icon": "⚖️",
+        "title": "Vorbereitung aufs Anwaltsgespräch",
+        "text": "Sie beschreiben Ihre Lage, Felix findet die passenden Paragraphen im Bundesrecht (wörtlich, aktuell), "
+                "erklärt sie allgemein und schreibt Ihre Fragen an die Anwältin oder den Anwalt. Keine Rechtsberatung.",
+        "url": "/gesetze",
+        "badge": lambda: f"{settings.gesetze_price_cents / 100:.2f} €".replace(".", ","),
+        "enabled": lambda: settings.gesetze_enabled,
+    },
 ]
 
 

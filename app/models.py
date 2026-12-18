@@ -292,3 +292,34 @@ class HoroskopMessage(Base):
     role: Mapped[str] = mapped_column(String(16))  # customer|felix
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GesetzeOrder(Base):
+    """'Vorbereitung aufs Anwaltsgespräch' for private customers: the customer describes a situation, Felix finds the
+    matching federal law sections (verbatim, from the laws service) and explains in general terms what they say,
+    plus documents and questions for the lawyer. No assessment of the individual case (RDG). Owner looks at each
+    report before the customer sees it."""
+
+    __tablename__ = "gesetze_orders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    # new (waiting for payment)|paid|running|review|delivered|failed|rejected
+    status: Mapped[str] = mapped_column(String(32), default="new")
+    customer_name: Mapped[str] = mapped_column(String(255))
+    customer_email: Mapped[str] = mapped_column(String(255))
+    situation: Mapped[str] = mapped_column(Text, default="")
+    consents: Mapped[str] = mapped_column(String(255), default="")
+    consent_text_version: Mapped[str] = mapped_column(String(32), default="")
+    net_cents: Mapped[int] = mapped_column(Integer, default=0)
+    vat_cents: Mapped[int] = mapped_column(Integer, default=0)
+    gross_cents: Mapped[int] = mapped_column(Integer, default=0)
+    stripe_session_id: Mapped[str] = mapped_column(String(255), default="")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payment_ref: Mapped[str] = mapped_column(String(255), default="")
+    hits_json: Mapped[str] = mapped_column(Text, default="[]")  # law sections, verbatim from the laws service
+    report_json: Mapped[str] = mapped_column(Text, default="{}")  # Felix' explanations, glossary, documents, questions
+    error: Mapped[str] = mapped_column(Text, default="")
+    owner_note: Mapped[str] = mapped_column(Text, default="")
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

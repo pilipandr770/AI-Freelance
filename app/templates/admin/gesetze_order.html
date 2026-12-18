@@ -1,0 +1,33 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Gesetze #{{ order.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin/gesetze">← Alle Bestellungen</a></p>
+  <h2>Gesetze #{{ order.id }} <span class="status {{ order.status }}">{{ order.status }}</span></h2>
+  <table>
+    <tr><th>Kunde</th><td>{{ order.customer_name }}, {{ order.customer_email }}</td></tr>
+    <tr><th>Lage</th><td style="white-space:pre-wrap">{{ order.situation or "–" }}</td></tr>
+    {% if rep.queries %}<tr><th>Suche</th><td>{{ rep.area }} · {{ rep.queries|join(" · ") }}</td></tr>{% endif %}
+    <tr><th>Preis</th><td>{{ price }} ({{ order.payment_ref or "unbezahlt" }})</td></tr>
+    <tr><th>Einwilligungen</th><td>{{ order.consents }} (Fassung {{ order.consent_text_version }})</td></tr>
+    <tr><th>Kundenlink</th><td><a href="/gesetze/{{ order.token }}">/gesetze/{{ order.token }}</a></td></tr>
+    {% if order.error %}<tr><th>Fehler</th><td class="error">{{ order.error }}</td></tr>{% endif %}
+  </table>
+  <p class="muted">Bitte prüfen: Keine Aussage, ob der Kunde im Recht ist, keine Erfolgsaussichten, keine Empfehlung zum Vorgehen (RDG). Unpassende Vorschriften? „Neu erstellen“ oder ablehnen.</p>
+  <div class="actions">
+    {% if order.status == "new" %}<form method="post" action="/admin/gesetze/{{ order.id }}/mark-paid" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Als bezahlt markieren (Test)</button></form>{% endif %}
+    {% if order.status in ("failed", "review") %}<form method="post" action="/admin/gesetze/{{ order.id }}/rerun" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Neu erstellen</button></form>{% endif %}
+    {% if order.status == "review" %}<form method="post" action="/admin/gesetze/{{ order.id }}/deliver" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Geprüft: an den Kunden liefern</button></form>{% endif %}
+    {% if order.status not in ("delivered", "rejected") %}<form method="post" action="/admin/gesetze/{{ order.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="note" placeholder="Grund (sieht der Kunde)"><button class="danger">Ablehnen</button></form>{% endif %}
+  </div>
+  {% if order.status in ("delivered", "rejected", "failed") and not order.erased_at %}<form method="post" action="/admin/gesetze/{{ order.id }}/erase" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Daten löschen (Kundenwunsch)</button></form>{% endif %}
+  {% if order.erased_at %}<p class="muted">Persönliche Daten gelöscht am {{ order.erased_at.strftime("%d.%m.%Y") }}.</p>{% endif %}
+  {% if order.status == "rejected" and order.payment_ref %}<p class="error">Bezahlt: bitte die Zahlung selbst in Stripe erstatten. Felix hat dazu keinen Zugriff.</p>{% endif %}
+</section>
+{% if rep.sections is defined %}
+<section class="card">
+  <h2>Ergebnis (so sieht es der Kunde)</h2>
+  {% include "public/_gesetze_report.html" %}
+</section>
+{% endif %}
+{% endblock %}

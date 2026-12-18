@@ -1,0 +1,25 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Gesetze – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Bereitschaft</h2>
+  <ul>
+    <li>Öffentlicher Verkauf: {% if enabled %}<span class="ok">offen</span>{% else %}<span class="error">geschlossen</span> (GESETZE_ENABLED=true in .env; Sie selbst können <a href="/gesetze">das Formular</a> schon testen){% endif %}</li>
+    <li>Gesetzes-Dienst: {% if ready %}<span class="ok">LAWS_API_URL gesetzt</span>{% else %}<span class="error">LAWS_API_URL fehlt</span>{% endif %}</li>
+    <li>Stripe: {% if stripe_ready %}<span class="ok">eingerichtet</span>{% else %}<span class="error">STRIPE_* fehlt</span>{% endif %}</li>
+    <li>Preis: {{ price }} inkl. USt. · Lieferung erst nach Ihrer Prüfung</li>
+  </ul>
+</section>
+<section class="card">
+  <h2>Bestellungen</h2>
+  <table>
+    <tr><th>#</th><th>Eingang</th><th>Kunde</th><th>Preis</th><th>Status</th></tr>
+    {% for o in orders %}
+    <tr><td><a href="/admin/gesetze/{{ o.id }}">{{ o.id }}</a></td><td>{{ o.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+      <td>{{ o.customer_name }}</td><td>{{ eur(o.gross_cents) }}</td><td><span class="status {{ o.status }}">{{ o.status }}</span></td></tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">Noch keine Bestellungen.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

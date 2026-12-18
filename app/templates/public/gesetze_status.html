@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Ihre Vorbereitung aufs Anwaltsgespräch – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Vorbereitung aufs Anwaltsgespräch</h1>
+  <p class="muted">Bestellung #{{ order.id }}{% if rep.area %} · {{ rep.area }}{% endif %}</p>
+  {% if order.status == "new" %}
+    <p>Die Zahlung ist noch offen.</p>
+    <form method="post" action="/gesetze/{{ order.token }}/bezahlen"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="button primary" type="submit">Jetzt bezahlen ({{ price }})</button></form>
+  {% elif order.status in ("paid", "running") %}
+    <p role="status">{% if just_paid %}Danke, die Zahlung ist angekommen. {% endif %}Felix sucht jetzt die passenden Vorschriften und schreibt die Erklärungen. Danach sieht ein Mensch die Unterlage an. Speichern Sie diese Seite als Lesezeichen.</p>
+  {% elif order.status == "review" %}
+    <p role="status">Ihre Unterlage ist fertig und wird jetzt von einem Menschen angesehen. Danach erscheint sie hier.</p>
+  {% elif order.status == "failed" %}
+    <p role="status">Bei der Erstellung gab es eine Verzögerung. Ihre Zahlung ist registriert, der Betreiber kümmert sich darum. Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% elif order.status == "rejected" %}
+    <p role="status">Diese Unterlage konnte nicht geliefert werden. {{ order.owner_note }} Eine bereits bezahlte Summe wird erstattet. Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% elif order.status == "delivered" %}
+    <p class="muted">Zum Ausdrucken oder Speichern als PDF: Strg+P (Mac: ⌘+P).</p>
+    {% include "public/_gesetze_report.html" %}
+  {% endif %}
+</article>
+{% endblock %}
