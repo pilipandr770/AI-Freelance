@@ -354,7 +354,9 @@ def dashboard(request: Request, owner: Owner = Depends(current_owner), db: Sessi
     providers = [(k, provider_for(k)) for k in PROVIDERS]
     from .models import Carousel
     carousels = db.scalars(select(Carousel).order_by(Carousel.created_at.desc()).limit(10)).all()
+    from .schedule import schedules_by_draft
     return render(request, "admin/dashboard.html", owner=owner, connections=connections, drafts=drafts,
+                  schedules=schedules_by_draft(db),
                   providers=providers, stopped=automation_stopped(db), flash=request.session.pop("flash", ""),
                   carousels=carousels)
 
@@ -501,9 +503,12 @@ def draft_view(draft_id: int, request: Request, owner: Owner = Depends(current_o
     connections = db.scalars(select(Connection).order_by(Connection.platform)).all()
     pubs = db.scalars(select(Publication).where(Publication.draft_id == draft_id)).all()
     selected = {int(x) for x in draft.targets.split(",") if x}
+    from .schedule import berlin, schedule_of
+    sched = schedule_of(db, draft.id)
     return render(request, "admin/draft.html", draft=draft, connections=connections, selected=selected,
                   pubs=pubs, final_text=final_text(draft, video_url), stopped=automation_stopped(db),
-                  images=draft_images(db, draft), video_url=video_url, no_video=NO_VIDEO if video_url else ())
+                  images=draft_images(db, draft), video_url=video_url, no_video=NO_VIDEO if video_url else (),
+                  schedule=berlin(sched.publish_at) if sched else None)
 
 
 def draft_images(db: Session, draft: Draft) -> list[str]:
@@ -547,6 +552,8 @@ def set_targets(draft_id: int, request: Request, targets: list[int] = Form(defau
     draft.targets = ",".join(str(t) for t in targets)
     draft.status = "draft"  # changing targets requires a fresh approval
     draft.approved_at = None
+    from .schedule import clear_schedule
+    clear_schedule(db, draft.id)
     db.commit()
     return RedirectResponse(f"/admin/drafts/{draft_id}", status_code=303)
 
@@ -575,6 +582,8 @@ def reject(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner =
     if draft.status == "published":
         raise HTTPException(400, "Bereits veröffentlicht.")
     draft.status = "rejected"
+    from .schedule import clear_schedule
+    clear_schedule(db, draft.id)
     db.commit()
     audit(db, owner.email, "draft_rejected", f"#{draft.id}")
     return RedirectResponse("/admin", status_code=303)
@@ -599,15 +608,8 @@ def _fresh_token(db: Session, conn: Connection, provider) -> str:
     return tok["access_token"]
 
 
-@app.post("/admin/drafts/{draft_id}/publish")
-def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
-            db: Session = Depends(get_db)):
-    require_csrf(request, csrf)
-    draft = _draft(db, draft_id)
-    if automation_stopped(db):
-        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
-    if draft.status not in ("approved", "failed"):
-        raise HTTPException(400, "Nur freigegebene Entwürfe können veröffentlicht werden.")
+def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
+    """Send an approved draft to its targets (each target at most once). Returns True when every target is done."""
     video_url = draft_video_url(db, draft)
     text = final_text(draft, video_url)
     images = draft_images(db, draft)
@@ -630,17 +632,33 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
                 post_id = provider.publish_media(conn.platform, conn.external_id, token, text, images)
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
                                external_post_id=str(post_id)))
-            audit(db, owner.email, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")
+            audit(db, actor, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")
         except (PublishError, OAuthError) as exc:
             ok_all = False
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=False,
                                error=str(exc)[:2000]))
-            audit(db, owner.email, "publish_failed", f"#{draft.id} → {conn.platform}: {exc}")
+            audit(db, actor, "publish_failed", f"#{draft.id} → {conn.platform}: {exc}")
     draft.status = "published" if ok_all else "failed"
     db.commit()
+    return ok_all
+
+
+@app.post("/admin/drafts/{draft_id}/publish")
+def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+            db: Session = Depends(get_db)):
+    require_csrf(request, csrf)
+    draft = _draft(db, draft_id)
+    if automation_stopped(db):
+        raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
+    if draft.status not in ("approved", "failed"):
+        raise HTTPException(400, "Nur freigegebene Entwürfe können veröffentlicht werden.")
+    from .schedule import clear_schedule
+    clear_schedule(db, draft.id)  # publishing now replaces a planned time
+    publish_draft(db, draft, owner.email)
     return RedirectResponse(f"/admin/drafts/{draft_id}", status_code=303)
 
 # Client orders (phase 2): routes live in app/orders/routes.py
 from .orders import routes as _order_routes  # noqa: E402,F401
 from .media import routes as _media_routes  # noqa: E402,F401
 from .inbox import routes as _inbox_routes  # noqa: E402,F401
+from . import schedule as _schedule  # noqa: E402,F401
