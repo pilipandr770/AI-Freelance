@@ -15,6 +15,7 @@ PARTNERS = {
         "code": "FELIX",
         "benefit": "25 % Rabatt auf die erste Zahlung",
         "how": "Code nach der Registrierung auf der Tarifseite eingeben.",
+        "card": {"icon": "💬", "title": "Kundensupport per WhatsApp (KI Chat Pro)"},
     },
     "smartshop": {
         "name": "SmartShop",
@@ -24,6 +25,7 @@ PARTNERS = {
         "code": "FELIX",
         "benefit": "25 % Rabatt auf den ersten Monat nach der kostenlosen Testphase",
         "how": "Der Code ist über den Link schon eingetragen.",
+        "card": {"icon": "🛒", "title": "Online-Shop mit KI (SmartShop)"},
     },
 }
 

@@ -326,3 +326,27 @@ body.cine {
 .motion .steps[data-reveal].in li:nth-child(2) { transition-delay:.28s; }
 .motion .steps[data-reveal].in li:nth-child(3) { transition-delay:.56s; }
 .motion .steps[data-reveal].in li:nth-child(4) { transition-delay:.84s; }
+
+/* ===== Start page: clickable offer cards (#angebote) ===== */
+.offers { padding-top:3rem; padding-bottom:3rem; }
+.offers-lead { margin-top:-.4rem; }
+.offer-grid { list-style:none; padding:0; margin:1.2rem 0 0; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:1rem; }
+.offer-card { position:relative; display:flex; flex-direction:column; gap:.55rem; height:100%; padding:1.3rem 1.3rem 1.1rem; border-radius:18px; border:1px solid var(--line); background:#fff; color:var(--ink); text-decoration:none; transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.offer-card:hover, .offer-card:focus-visible { transform:translateY(-3px); border-color:var(--ink); box-shadow:0 10px 30px rgba(0,0,0,.12); }
+.offer-card:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+.offer-icon { font-size:1.8rem; line-height:1; }
+.offer-title { font-size:1.15rem; }
+.offer-text { color:var(--ink-soft); flex:1; }
+.offer-badge { align-self:flex-start; max-width:calc(100% - 2.2rem); font-weight:700; font-size:.9rem; padding:.25rem .65rem; border-radius:999px; background:#eef4f6; }
+.offer-go { position:absolute; right:1.1rem; bottom:1rem; font-size:1.3rem; transition:transform .18s ease; }
+.offer-card:hover .offer-go { transform:translateX(4px); }
+.offer-tag { position:absolute; top:1rem; right:1.1rem; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; padding:.15rem .5rem; border-radius:6px; border:1px solid var(--line); color:var(--ink-soft); }
+.offer-card.soon { opacity:.85; }
+.offers-note { margin-top:1rem; font-size:.85rem; max-width:60ch; }
+.cine .offer-card { background:var(--panel); border-color:var(--rule); color:var(--text); }
+.cine .offer-card:hover, .cine .offer-card:focus-visible { border-color:var(--lamp); box-shadow:0 0 0 1px var(--lamp), 0 14px 40px rgba(38,198,184,.14); }
+.cine .offer-card:focus-visible { outline-color:var(--lamp); }
+.cine .offer-text, .cine .offer-tag { color:var(--text-soft); border-color:var(--rule); }
+.cine .offer-badge { background:rgba(38,198,184,.14); color:var(--lamp); }
+.cine .offer-go { color:var(--lamp); }
+@media (prefers-reduced-motion: reduce) { .offer-card, .offer-go { transition:none; } .offer-card:hover { transform:none; } }
