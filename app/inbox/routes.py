@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import _fresh_token, app, current_owner, provider_for, render, require_csrf
-from ..models import AuditLog, Connection, InboxAudio, InboxItem, Owner
+from ..models import AuditLog, Connection, InboxAudio, InboxItem, Owner, Setting
 from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
 from . import replier, telegram, voice
@@ -318,6 +318,21 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
 THREADS_MAX_AGE = timedelta(hours=24)  # older replies are not answered any more (e.g. after downtime)
 
 
+THREADS_STATUS_KEY = "threads_poll_status"
+
+
+def _set_threads_status(db: Session, text: str) -> None:
+    """Remember the outcome of the last Threads poll so the owner can see it in the inbox."""
+    stamp = _now().strftime("%d.%m.%Y %H:%M UTC")
+    row = db.get(Setting, THREADS_STATUS_KEY)
+    value = f"{stamp}: {text}"[:500]
+    if row:
+        row.value = value
+    else:
+        db.add(Setting(key=THREADS_STATUS_KEY, value=value))
+    db.commit()
+
+
 def poll_threads() -> list[int]:
     """Threads has no reply webhook here: read the replies under Felix's recent posts and store new ones."""
     new_ids: list[int] = []
@@ -325,15 +340,21 @@ def poll_threads() -> list[int]:
         if automation_stopped(db):
             return []
         conns = db.scalars(select(Connection).where(Connection.platform == "threads")).all()
+        if not conns:
+            _set_threads_status(db, "Kein Threads-Konto verbunden.")
         for conn in conns:
             if "threads_read_replies" not in (conn.scopes or ""):
-                continue  # connected before replies were possible: reconnect Threads first
+                # connected before replies were possible: reconnect Threads first
+                _set_threads_status(db, "Berechtigung threads_read_replies fehlt – bitte Threads neu verbinden.")
+                continue
             try:
                 provider = provider_for("threads")
                 replies = provider.recent_replies(conn.external_id, _fresh_token(db, conn, provider))
             except (PublishError, OAuthError, httpx.HTTPError) as exc:
                 log.warning("threads poll failed: %s", exc)
+                _set_threads_status(db, f"Fehler beim Abfragen: {exc}")
                 continue
+            before = len(new_ids)
             for r in replies:
                 ext = f"threads:reply:{r['id']}"
                 ts = r["ts"]
@@ -347,6 +368,8 @@ def poll_threads() -> list[int]:
                 db.add(item)
                 db.commit()
                 new_ids.append(item.id)
+            _set_threads_status(db, f"{len(replies)} Antworten unter den letzten Beiträgen gelesen, "
+                                    f"{len(new_ids) - before} neu.")
     return new_ids
 
 
@@ -407,7 +430,9 @@ def inbox_page(request: Request, owner: Owner = Depends(current_owner), db: Sess
     done = db.scalars(select(InboxItem).where(InboxItem.status.in_(("auto_sent", "sent", "ignored")))
                       .order_by(InboxItem.received_at.desc()).limit(50)).all()
     pages = db.scalars(select(Connection).where(Connection.platform == "facebook")).all()
+    threads_row = db.get(Setting, THREADS_STATUS_KEY)
     return render(request, "admin/inbox.html", waiting=waiting, done=done, pages=pages,
+                  threads_status=threads_row.value if threads_row else "",
                   flash=request.session.pop("flash", ""), webhook_url=f"{settings.base_url}/meta/webhook")
 
 

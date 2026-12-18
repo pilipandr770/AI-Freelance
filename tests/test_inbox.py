@@ -13,7 +13,7 @@ from app.inbox import replier
 from app.inbox import webhook as wh
 from app.main import app
 from app.inbox import voice
-from app.models import InboxAudio, AuditLog, Connection, InboxItem
+from app.models import InboxAudio, AuditLog, Connection, InboxItem, Setting
 from app.services import set_automation_stopped
 from tests.test_admin import _mock
 from tests.test_orders import setting
@@ -560,6 +560,9 @@ def test_threads_reply_is_polled_and_answered_once(threads_account, notes):
             ("threads", "comment", "@erika", "auto_sent")]
         assert items[0].reply_id == "pub1"
     assert len(posted) == 1 and posted[0]["reply_to_id"] == "r1" and posted[0]["media_type"] == "TEXT"
+    with SessionLocal() as db:
+        status = db.get(Setting, "threads_poll_status").value
+    assert "2 Antworten" in status and "0 neu" in status  # last poll: both replies already known
 
 
 def test_threads_not_polled_without_reply_scope(notes):
@@ -575,6 +578,7 @@ def test_threads_not_polled_without_reply_scope(notes):
         inbox_routes.sweep()
     with SessionLocal() as db:
         assert db.query(InboxItem).count() == 0
+        assert "threads_read_replies fehlt" in db.get(Setting, "threads_poll_status").value
     assert posted == []
 
 
@@ -659,6 +663,13 @@ def test_language_of_messages_and_localized_texts():
     assert "розробник" in replier.handoff_text(settings, "Поверніть гроші")
     assert "Sprache der Nachricht" in replier.SYSTEM
 
+
+def test_inbox_page_shows_threads_poll_status(logged_in, threads_account):
+    from app.inbox import routes as inbox_routes
+    threads_api(lambda now: [], [])
+    inbox_routes.poll_threads()
+    page = logged_in.get("/admin/inbox")
+    assert page.status_code == 200 and "0 Antworten" in page.text
 
 def test_long_cyrillic_answer_is_shortened_once_and_sent(client, accounts, sent, notes):
     long_ru = "Я Felix, ИИ-фрилансер. " + "Мы делаем сайты, магазины и проверки безопасности. " * 12
