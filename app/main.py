@@ -77,9 +77,10 @@ def _asset_version() -> str:
     return h.hexdigest()[:10]
 
 
+from . import cards as _cards  # noqa: E402
 from . import partners as _partners  # noqa: E402
 templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS, asset_v=_asset_version(),
-                             partners=_partners)
+                             partners=_partners, cards=_cards)
 
 
 @app.middleware("http")
