@@ -525,6 +525,8 @@ def threads_api(replies, posted):
         if path.endswith("/th1/threads") and req.method == "POST":
             posted.append(dict(httpx.QueryParams(req.content.decode())))
             return httpx.Response(200, json={"id": "cont1"})
+        if path.endswith("/cont1"):
+            return httpx.Response(200, json={"id": "cont1", "status": "FINISHED"})
         if path.endswith("/th1/threads_publish"):
             return httpx.Response(200, json={"id": "pub1"})
         return httpx.Response(404, json={"error": {"message": "unexpected " + path}})
