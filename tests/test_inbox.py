@@ -732,3 +732,35 @@ def test_threads_poll_error_names_the_failing_step(threads_account):
     with SessionLocal() as db:
         value = db.get(Setting, "threads_poll_status").value
     assert "Antworten zu Beitrag p1 lesen" in value and "does not exist" in value
+
+
+def test_facts_know_every_service_how_it_works_and_the_developer():
+    from app.orders.catalog import SERVICES
+    f = replier.facts(settings)
+    for svc in SERVICES.values():
+        assert svc["title"] in f and svc["deliverable"][:40] in f
+    assert "/horoskop" in f and "Lal Kitab" in f and "/gesetze" in f and "Keine Rechtsberatung" in f
+    assert "Gesetzes-Datenbank" in f and "Astrolog-Dienst" in f and "selbst entwickelt" in f
+    assert "Sprüche 31" in f and "Sparziels" in f and "Stripe" in f
+
+
+def test_system_allows_any_topic_within_policy_and_keeps_goal():
+    assert "jedes Thema" in replier.SYSTEM and "Nutzungsrichtlinien von Anthropic" in replier.SYSTEM
+    assert "Ziel" in replier.SYSTEM and "TelefonSeelsorge" in replier.SYSTEM
+
+
+def test_lawyer_prep_offer_is_not_a_legal_handoff_but_lawyer_topics_are():
+    assert not replier.human_topic("Was kostet die Vorbereitung aufs Anwaltsgespräch?")
+    assert replier.human_topic("Ich brauche einen Anwalt gegen meinen Vermieter")
+
+
+def test_carousel_writer_gets_the_same_facts():
+    from app.media import carousel
+    seen = {}
+
+    def fake_write(system, prompt, s, max_tokens=0):
+        seen["system"] = system
+        return json.dumps({"caption": "c", "slides": [{"headline": "a"}, {"headline": "b"}]}), {}
+
+    carousel.plan("Thema", "", 2, 0, settings, write=fake_write)
+    assert "Frieda" in seen["system"] and "/horoskop" in seen["system"]
