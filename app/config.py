@@ -111,6 +111,14 @@ class Settings:
     telegram_bot_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
     telegram_owner_chat_id: str = field(default_factory=lambda: _env("TELEGRAM_OWNER_CHAT_ID"))
     smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
+    # Horoscope (Lal Kitab / Jyotish): calculation, text and PDF come from the owner's Astrolog service
+    # over a private API (bearer token). Public sale stays closed until HOROSKOP_ENABLED=true (the owner can test).
+    astrolog_api_url: str = field(default_factory=lambda: _env("ASTROLOG_API_URL").rstrip("/"))
+    astrolog_api_token: str = field(default_factory=lambda: _env("ASTROLOG_API_TOKEN"))
+    horoskop_enabled: bool = field(default_factory=lambda: _env("HOROSKOP_ENABLED", "false").lower() == "true")
+    horoskop_price_cents: int = field(default_factory=lambda: int(_env("HOROSKOP_PRICE_CENTS", "999") or 999))
+    # false (default): the owner looks at every PDF before the client gets it
+    horoskop_auto_deliver: bool = field(default_factory=lambda: _env("HOROSKOP_AUTO_DELIVER", "false").lower() == "true")
 
     def validate(self) -> None:
         missing = [n for n, v in (("SECRET_KEY", self.secret_key), ("TOKEN_ENCRYPTION_KEY", self.token_key)) if not v]

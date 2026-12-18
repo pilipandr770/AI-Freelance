@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Persönliches Horoskop nach Lal Kitab und Jyotish – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Ihr persönliches Horoskop</h1>
+  <p>Felix berechnet Ihre Geburtskarte mit echten Planetenpositionen (Swiss Ephemeris, siderischer Tierkreis, Lahiri) und
+    erklärt sie in einfacher Sprache nach der Überlieferung von <strong>Lal Kitab</strong> oder <strong>Jyotish</strong>.
+    Jede Aussage stützt sich auf Regeln aus diesen Schriften, nichts ist frei erfunden. Dazu gehören ein 30-Tage-Überblick
+    und ein PDF zum Aufbewahren. Danach können Sie Felix Fragen zu Ihrem Horoskop stellen.</p>
+  <div class="price-box">
+    <p><strong>{{ price }}</strong> inkl. {{ s.vat_pct|round|int }} % USt., einmalig, ohne Abo.</p>
+    <p class="muted">Unterhaltung und Selbstreflexion: kein Ersatz für ärztlichen, finanziellen oder rechtlichen Rat.
+      Text und Antworten schreibt eine KI, ein Mensch sieht jedes Horoskop vor der Lieferung an.</p>
+  </div>
+  {% if not open %}
+    <p>Der Verkauf startet in Kürze. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
+    <p><a class="button" href="/#mitmachen">Zurück</a></p>
+  {% else %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/horoskop">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
+    <label>Ihr Name <input name="name" required maxlength="120" autocomplete="name" value="{{ form.name or '' }}"></label>
+    <label>E-Mail <input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ form.email or '' }}"></label>
+    <label>Methode
+      <select name="method" required>
+        {% for key, label in methods.items() %}<option value="{{ key }}"{% if form.method == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <label>Geburtsdatum <input name="birth_date" type="date" required min="1900-01-01" max="{{ today }}" value="{{ form.birth_date or '' }}"></label>
+    <label>Geburtszeit (leer lassen, wenn unbekannt; dann rechnet Felix mit 12:00 Uhr und weist darauf hin)
+      <input name="birth_time" type="time" value="{{ form.birth_time or '' }}"></label>
+    <label>Geburtsort (Stadt und Land) <input name="birth_place" required maxlength="200" placeholder="z. B. Frankfurt am Main, Deutschland" value="{{ form.birth_place or '' }}"></label>
+    <label>Ihr Anliegen oder Ihre Frage (optional)
+      <textarea name="wish" rows="3" maxlength="800" lang="und" aria-describedby="wish-hint">{{ form.wish or '' }}</textarea></label>
+    <p class="muted" id="wish-hint">Schreiben Sie in Ihrer Sprache: Das Horoskop kommt in derselben Sprache zurück.
+      Writing in another language is fine, the report will be in your language.</p>
+    <label>Tonfall
+      <select name="style">
+        {% for key, label in styles.items() %}<option value="{{ key }}"{% if form.style == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <fieldset>
+      <legend>Bestätigungen</legend>
+      {% for key, text in consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1" required>
+        {% if key == "agb" %}Ich habe die <a href="/horoskop/bedingungen" target="_blank">Bedingungen und die Widerrufsbelehrung</a> gelesen und akzeptiere sie.
+        {% elif key == "datenschutz" %}Ich habe die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> gelesen.
+        {% else %}{{ text }}{% endif %}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="button primary">Zahlungspflichtig bestellen ({{ price }})</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

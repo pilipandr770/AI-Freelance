@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Ihr Horoskop – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Ihr Horoskop</h1>
+  <p class="muted">Bestellung #{{ order.id }} · {{ methods[inputs.method] }} · {{ inputs.birth_date }}{% if inputs.birth_time != "unbekannt" %}, {{ inputs.birth_time }} Uhr{% endif %}, {{ inputs.place_resolved or inputs.birth_place }}</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if order.status == "new" %}
+    <p>Die Zahlung ist noch offen.</p>
+    <form method="post" action="/horoskop/{{ order.token }}/bezahlen"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="button primary" type="submit">Jetzt bezahlen ({{ price }})</button></form>
+  {% elif order.status in ("paid", "running") %}
+    <p role="status">{% if just_paid %}Danke, die Zahlung ist angekommen. {% endif %}Felix berechnet jetzt Ihre Karte und schreibt den Text. Das dauert meist 2 bis 5 Minuten. Laden Sie diese Seite danach neu; Sie können sie sich als Lesezeichen speichern.</p>
+  {% elif order.status == "review" %}
+    <p role="status">Ihr Horoskop ist fertig geschrieben und wird jetzt von einem Menschen angesehen. Danach erscheint es hier. Speichern Sie sich diese Seite als Lesezeichen.</p>
+  {% elif order.status == "failed" %}
+    <p role="status">Bei der Erstellung gab es eine Verzögerung. Ihre Zahlung ist registriert, der Betreiber kümmert sich darum. Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% elif order.status == "rejected" %}
+    <p role="status">Dieses Horoskop konnte nicht geliefert werden. {{ order.owner_note }} Eine bereits bezahlte Summe wird erstattet. Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% elif order.status == "delivered" %}
+    <p><a class="button primary" href="/horoskop/{{ order.token }}/horoskop.pdf">PDF herunterladen</a></p>
+    <p class="muted">Dieser Text wurde von einer KI erstellt (Art. 50 KI-VO) und von einem Menschen angesehen. Er dient der Unterhaltung und Selbstreflexion und ersetzt keine Beratung.</p>
+    <section class="report" lang="und">{{ (order.interpretation_md or "")|markdown|safe }}</section>
+    <section id="fragen">
+      <h2>Fragen an Felix</h2>
+      <p class="muted">Felix ist eine KI und antwortet auf Basis Ihres Horoskops, in Ihrer Sprache. Noch {{ questions_left }} Fragen möglich.</p>
+      {% for m in messages %}
+      <p class="{{ 'q' if m.role == 'customer' else 'a' }}"><strong>{{ 'Sie' if m.role == 'customer' else 'Felix (KI)' }}:</strong> {{ m.text }}</p>
+      {% endfor %}
+      {% if questions_left > 0 %}
+      <form method="post" action="/horoskop/{{ order.token }}/frage">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Ihre Frage <textarea name="text" rows="3" maxlength="1000" required></textarea></label>
+        <button class="button primary" type="submit">Frage senden</button>
+        <p class="muted">Die Antwort braucht einige Sekunden.</p>
+      </form>
+      {% endif %}
+    </section>
+    {% if order.calendar_end_date %}<p class="muted">Der 30-Tage-Überblick gilt bis {{ order.calendar_end_date }}. Danach können Sie unter <a href="/horoskop">Horoskop</a> eine neue Auswertung bestellen.</p>{% endif %}
+  {% endif %}
+</article>
+{% endblock %}

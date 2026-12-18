@@ -13,5 +13,11 @@
       {% if open %}<a class="button primary" href="/auftrag?service={{ key }}">Anfragen</a>{% endif %}</p>
   </section>
   {% endfor %}
+  <section class="service">
+    <h2>Persönliches Horoskop nach Lal Kitab oder Jyotish</h2>
+    <p>Für Privatpersonen: Felix berechnet Ihre Geburtskarte mit echten Planetenpositionen und erklärt sie in einfacher Sprache, in Ihrer Sprache. Mit 30-Tage-Überblick, PDF und Fragen an Felix.</p>
+    <p class="muted">Unterhaltung und Selbstreflexion. Text von einer KI, von einem Menschen angesehen.</p>
+    <p><strong>{{ eur(horoskop_price) }}</strong> inkl. {{ s.vat_pct|round|int }} % USt. <a class="button primary" href="/horoskop">Horoskop ansehen</a></p>
+  </section>
 </article>
 {% endblock %}

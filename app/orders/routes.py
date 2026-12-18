@@ -78,7 +78,8 @@ def _orders_open(request: Request) -> bool:
 def order_form(request: Request, service: str = ""):
     if service not in SERVICES:  # overview of all services with their prices
         quotes = {k: pricing.quote(v, settings) for k, v in SERVICES.items()}
-        return render(request, "public/leistungen.html", open=_orders_open(request), quotes=quotes)
+        return render(request, "public/leistungen.html", open=_orders_open(request), quotes=quotes,
+                      horoskop_price=settings.horoskop_price_cents)
     quote = pricing.quote(SERVICES[service], settings)
     return render(request, "public/auftrag.html", open=_orders_open(request), service=service,
                   svc=SERVICES[service], quote=quote, error="", form={})
@@ -239,6 +240,10 @@ async def stripe_webhook(request: Request, background: BackgroundTasks, db: Sess
         raise HTTPException(400, "invalid signature")
     if event.get("type") in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         obj = event["data"]["object"]
+        if (obj.get("metadata") or {}).get("horoskop_id"):  # horoscope orders are handled in app/horoskop
+            from ..horoskop.routes import handle_stripe_event
+            handle_stripe_event(db, obj, background)
+            return {"ok": True}
         order_id = int((obj.get("metadata") or {}).get("order_id") or 0)
         order = db.get(Order, order_id)
         if order and obj.get("payment_status") == "paid" and order.status == "quoted" \

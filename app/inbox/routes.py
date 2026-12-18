@@ -386,6 +386,12 @@ def sweep() -> None:
         publish_due()
     except Exception:
         log.exception("scheduled publishing failed")
+    try:
+        from ..horoskop.routes import purge_old, recover_stale
+        recover_stale()
+        purge_old()
+    except Exception:
+        log.exception("horoskop housekeeping failed")
     with SessionLocal() as db:
         _cleanup(db)
         stale = _now() - timedelta(minutes=STALE_MINUTES)
