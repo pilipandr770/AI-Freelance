@@ -713,3 +713,20 @@ def test_short_answer_is_not_shortened(client, accounts, sent, notes):
     finally:
         app.state.inbox_shortener = None
     assert len(sent) == 1
+
+
+def test_threads_poll_error_names_the_failing_step(threads_account):
+    from app.inbox import routes as inbox_routes
+
+    def handler(request):
+        if request.url.path.endswith("/th1/threads"):
+            return httpx.Response(200, json={"data": [{"id": "p1", "timestamp": datetime.now(timezone.utc)
+                                                       .strftime("%Y-%m-%dT%H:%M:%S+0000")}]})
+        if request.url.path.endswith("/th1"):
+            return httpx.Response(200, json={"username": "felix.ki.agent"})
+        return httpx.Response(400, json={"error": {"message": "The requested resource does not exist"}})
+    _mock(handler)
+    inbox_routes.poll_threads()
+    with SessionLocal() as db:
+        value = db.get(Setting, "threads_poll_status").value
+    assert "Antworten zu Beitrag p1 lesen" in value and "does not exist" in value
