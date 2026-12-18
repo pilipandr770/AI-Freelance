@@ -2,11 +2,14 @@
 
 Docs: https://docs.x.com/fundamentals/authentication/oauth-2-0/user-access-token
 Account must carry the "Automated" label (set in X profile settings).
-Images need the media upload endpoint; phase 1 posts text only (link stays in the profile).
+Posts: text with up to 4 images (media upload endpoint). Video is not supported. No replies/reading here:
+X allows AI reply bots only with written approval, and API replies only to posts that mention the account.
 """
 import base64
 import hashlib
 from urllib.parse import urlencode
+
+import httpx
 
 from .base import ConnectionData, Provider, PublishError, check
 from .meta import parse_expiry
@@ -14,6 +17,9 @@ from .meta import parse_expiry
 # media.write + users.write: upload and set the profile picture (connections made before need a reconnect)
 SCOPES = ["tweet.read", "tweet.write", "users.read", "users.write", "media.write", "offline.access"]
 API = "https://api.x.com/2"
+MAX_IMAGES = 4
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}
 
 
 def pkce_challenge(verifier: str) -> str:
@@ -61,11 +67,43 @@ class XProvider(Provider):
         return self._token({"grant_type": "refresh_token", "refresh_token": refresh_token})
 
     def publish(self, platform: str, external_id: str, token: str, text: str, image_url: str = "") -> str:
-        if image_url:
-            raise PublishError("Bilder für X kommen in Phase 2. Bitte ohne Bild posten.")
-        data = check(self.http.post(f"{API}/tweets", json={"text": text},
+        return self._tweet(token, text, [image_url] if image_url else [])
+
+    def publish_carousel(self, platform: str, external_id: str, token: str, text: str, image_urls: list[str]) -> str:
+        """X shows up to 4 images in one post; further slides are left out (the draft page says so)."""
+        return self._tweet(token, text, image_urls[:MAX_IMAGES])
+
+    def _tweet(self, token: str, text: str, image_urls: list[str]) -> str:
+        body: dict = {"text": text}
+        if image_urls:
+            body["media"] = {"media_ids": [self._upload(token, *self._download(u)) for u in image_urls]}
+        data = check(self.http.post(f"{API}/tweets", json=body,
                                     headers={"Authorization": f"Bearer {token}"}), PublishError)
         return data["data"]["id"]
+
+    def _download(self, url: str) -> tuple[bytes, str]:
+        """Fetch one of our own https image URLs (no redirects, size and type checked)."""
+        if not url.startswith("https://"):
+            raise PublishError("Bild-URL muss https sein.")
+        try:
+            resp = self.http.get(url, follow_redirects=False)
+        except httpx.HTTPError as exc:
+            raise PublishError(f"Bild konnte nicht geladen werden: {exc.__class__.__name__}") from None
+        mime = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+        if resp.status_code != 200 or mime not in IMAGE_TYPES:
+            raise PublishError("Bild konnte nicht geladen werden oder hat ein ungültiges Format (JPEG, PNG, GIF, WebP).")
+        if len(resp.content) > MAX_IMAGE_BYTES:
+            raise PublishError("Bild ist größer als 5 MB (Limit von X).")
+        return resp.content, mime
+
+    def _upload(self, token: str, image: bytes, mime: str) -> str:
+        up = check(self.http.post(f"{API}/media/upload", headers={"Authorization": f"Bearer {token}"},
+                                  files={"media": ("image" + IMAGE_TYPES[mime], image, mime)},
+                                  data={"media_category": "tweet_image"}), PublishError)
+        media_id = str((up.get("data") or {}).get("id") or up.get("media_id_string") or "")
+        if not media_id:
+            raise PublishError("X hat keine Medien-ID geliefert.")
+        return media_id
 
     def set_profile_picture(self, token: str, image: bytes) -> str:
         """Upload the JPEG (POST /2/media/upload) and make it the profile image (PUT /2/users/me/profile_image)."""

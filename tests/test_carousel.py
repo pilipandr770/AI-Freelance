@@ -188,16 +188,3 @@ def test_threads_carousel():
     p = ThreadsProvider(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
     p.sleep = lambda s: None
     assert p.publish_media("threads", "u1", "tok", "Hallo", ["https://a/1.png", "https://a/2.png"]) == "th1"
-
-
-def test_x_gets_text_only_for_carousel():
-    from app.platforms.x import XProvider
-    seen = []
-
-    def handler(req):
-        seen.append(json.loads(req.content))
-        return httpx.Response(201, json={"data": {"id": "t1"}})
-
-    p = XProvider(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
-    assert p.publish_media("x", "me", "tok", "Hallo", ["https://a/1.png", "https://a/2.png"]) == "t1"
-    assert seen == [{"text": "Hallo"}]

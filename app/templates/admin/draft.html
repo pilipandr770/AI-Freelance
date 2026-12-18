@@ -6,7 +6,7 @@
   <p class="muted">Erstellt von {{ "Felix (KI)" if draft.created_by == "agent" else "Betreiber" }} am {{ draft.created_at.strftime("%d.%m.%Y %H:%M") }}</p>
   <h2>Vorschau (so wird veröffentlicht)</h2>
   <div class="preview">{% if images|length > 1 %}<div class="slides">{% for u in images %}<img src="{{ u }}" alt="Folie {{ loop.index }} von {{ images|length }}" loading="lazy">{% endfor %}</div>
-    <p class="muted">Karussell mit {{ images|length }} Folien (Instagram, Facebook, Threads). X und LinkedIn bekommen nur Text.</p>
+    <p class="muted">Karussell mit {{ images|length }} Folien (Instagram, Facebook, Threads). X zeigt die ersten 4 Folien, LinkedIn bekommt nur Text.</p>
   {% elif images %}<img src="{{ images[0] }}" alt="Bild zum Beitrag">{% endif %}
   {% if video_url %}<video src="{{ video_url }}" controls preload="metadata" width="320"></video>
     <p class="muted">Video-Beitrag: Instagram (Reel), Facebook (Seitenvideo) und Threads. X und LinkedIn unterstützen Video hier noch nicht; sie werden bei Video-Beiträgen automatisch ausgelassen.</p>{% endif %}<p>{{ final_text }}</p></div>

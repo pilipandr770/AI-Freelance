@@ -1,0 +1,74 @@
+import json
+
+import httpx
+import pytest
+
+from app.config import settings
+from app.platforms.base import PublishError
+from app.platforms.x import XProvider
+from tests.test_carousel import png
+
+
+def provider(handler):
+    return XProvider(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def handler_for(calls, image_mime="image/png", image=None, upload_ids=("m1", "m2", "m3", "m4", "m5")):
+    ids = iter(upload_ids)
+
+    def handler(req: httpx.Request):
+        calls.append(req)
+        if req.url.host == "img.example":
+            return httpx.Response(200, content=image if image is not None else png(), headers={"content-type": image_mime})
+        if req.url.path.endswith("/media/upload"):
+            return httpx.Response(200, json={"data": {"id": next(ids)}})
+        if req.url.path.endswith("/tweets"):
+            return httpx.Response(201, json={"data": {"id": "t1"}})
+        return httpx.Response(404, json={"detail": "unexpected " + req.url.path})
+    return handler
+
+
+def tweet_body(calls):
+    return json.loads(next(c for c in calls if c.url.path.endswith("/tweets")).content)
+
+
+def test_text_only_post_has_no_media():
+    calls = []
+    assert provider(handler_for(calls)).publish("x", "u1", "tok", "Hallo") == "t1"
+    assert tweet_body(calls) == {"text": "Hallo"}
+
+
+def test_single_image_is_uploaded_and_attached():
+    calls = []
+    p = provider(handler_for(calls))
+    assert p.publish_media("x", "u1", "tok", "Hallo", ["https://img.example/a.png"]) == "t1"
+    assert tweet_body(calls) == {"text": "Hallo", "media": {"media_ids": ["m1"]}}
+    assert any(c.url.path.endswith("/media/upload") for c in calls)
+
+
+def test_carousel_posts_first_four_images_only():
+    calls = []
+    p = provider(handler_for(calls))
+    p.publish_media("x", "u1", "tok", "Hallo", [f"https://img.example/{i}.png" for i in range(6)])
+    assert tweet_body(calls)["media"]["media_ids"] == ["m1", "m2", "m3", "m4"]
+
+
+@pytest.mark.parametrize("kwargs, url", [
+    ({"image_mime": "text/html"}, "https://img.example/a.png"),
+    ({"image": b"x" * (5 * 1024 * 1024 + 1)}, "https://img.example/a.png"),
+    ({}, "http://img.example/a.png"),
+])
+def test_bad_images_are_refused_before_posting(kwargs, url):
+    calls = []
+    with pytest.raises(PublishError):
+        provider(handler_for(calls, **kwargs)).publish("x", "u1", "tok", "Hallo", url)
+    assert not any(c.url.path.endswith("/tweets") for c in calls)
+
+
+def test_missing_media_id_is_an_error():
+    def handler(req):
+        if req.url.host == "img.example":
+            return httpx.Response(200, content=png(), headers={"content-type": "image/png"})
+        return httpx.Response(200, json={})
+    with pytest.raises(PublishError):
+        provider(handler).publish("x", "u1", "tok", "Hallo", "https://img.example/a.png")
