@@ -56,6 +56,11 @@ def _drafter():
     return getattr(app.state, "inbox_drafter", None) or replier.draft
 
 
+def _shortener():
+    """Tests replace app.state.inbox_shortener with a fake (no Claude call)."""
+    return getattr(app.state, "inbox_shortener", None) or (lambda text: replier.shorten(text, settings))
+
+
 def _transcriber():
     """Tests replace app.state.voice_transcriber with a fake (no OpenAI call)."""
     return getattr(app.state, "voice_transcriber", None) or (lambda url: voice.transcribe(url, settings))
@@ -184,6 +189,18 @@ def process(item_id: int) -> None:
             db.commit()
             audit(db, "agent", "inbox_ignored", f"#{item.id} {item.platform}/{item.kind}: {item.reason[:200]}")
             return
+        if (item.category in ("simple", "handoff") and item.reply_text and not replier.human_topic(item.text)
+                and replier.too_long(item.reply_text)):
+            # too long for an automatic DM (Instagram: 1000 bytes, Cyrillic is twice as long): shorten once
+            try:
+                short = _shortener()(item.reply_text)
+            except Exception as exc:
+                log.warning("inbox shorten %s failed: %s", item_id, type(exc).__name__)
+                short = ""
+            if short:
+                item.reply_text = short
+                item.reason = f"{item.reason} · gekürzt".strip(" ·")
+                db.commit()
         action, text, why = replier.plan(item.category, item.text, item.reply_text, settings)
         ok = action != "review"
         if action == "handoff":

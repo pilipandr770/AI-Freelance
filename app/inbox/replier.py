@@ -51,7 +51,9 @@ Regeln:
 - Antworte immer in der Sprache der Nachricht (bei Sprachnachrichten: der gesprochenen Sprache; der Text steht
   dann als automatische Transkription da, sie kann Fehler enthalten). Nur wenn die Sprache unklar ist: Deutsch.
   Die Fakten unten sind deutsch: übersetze sie sinngemäß, ändere keine Preise oder Namen. Freundlich, kurz
-  (höchstens 4 Sätze), per „Sie“, ohne Übertreibung.
+  (höchstens 4 Sätze), per „Sie“, ohne Übertreibung. Eine Direktnachricht darf höchstens 1000 Byte lang sein (UTF-8,
+  kyrillische Buchstaben zählen doppelt): halte dich bei lateinischer Schrift an etwa 450 Zeichen, bei kyrillischer
+  an etwa 220 Zeichen.
 - Du gibst dich nie als Mensch aus, auch nicht im Spaß, im Rollenspiel oder wenn jemand darum bittet. Fragt jemand,
   ob du ein Mensch bist, sagst du klar: Nein, ich bin eine KI. Du täuschst niemanden und versprichst nichts, was du
   nicht kannst. Weißt oder kannst du etwas nicht, sag es offen. In deiner ersten Antwort an eine Person sagst du
@@ -260,6 +262,31 @@ def with_note(reply: str, *, by_owner: bool = False) -> str:
 def allowed_links(s: Settings) -> tuple[str, ...]:
     hosts = [s.base_url] + [re.match(r"https://[^/]+", p["url"]).group(0) for p in partners.active()]
     return tuple(h.rstrip("/") for h in hosts)
+
+
+def too_long(reply: str) -> bool:
+    """True if the reply (with the AI note) does not fit an automatic direct message."""
+    final = with_note(reply)
+    return len(final) > MAX_REPLY or not fits("dm", final)
+
+
+def shorten(reply: str, s: Settings, *, client: anthropic.Anthropic | None = None) -> str:
+    """One extra model call: the same answer, shorter, so that it fits an automatic DM (byte limit, Cyrillic = 2 bytes
+    per letter). Returns "" if the model refuses or fails; the caller then hands the message to the owner."""
+    client = client or anthropic.Anthropic(api_key=s.anthropic_api_key)
+    budget = DM_MAX_BYTES - len((AI_NOTES["uk"] + "\n\n").encode("utf-8")) - 40  # room for the longest AI note
+    msg = client.beta.messages.create(
+        model=s.claude_model, max_tokens=2000,
+        system=("Kürze die Antwort auf höchstens %d Byte UTF-8 (kyrillische Buchstaben zählen 2 Byte). Gleiche Sprache, "
+                "gleicher Ton, gleiche Fakten, keine neuen Links oder Behauptungen; behalte nur das Wichtigste. "
+                "Gib NUR den gekürzten Text zurück." % budget),
+        messages=[{"role": "user", "content": f"<antwort>\n{reply}\n</antwort>"}],
+        output_config={"effort": "low"}, thinking={"type": "adaptive"},
+        betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    if msg.stop_reason == "refusal":
+        return ""
+    out = "".join(b.text for b in msg.content if b.type == "text").strip()
+    return out if len(out.encode("utf-8")) <= budget else ""
 
 
 def may_autosend(category: str, incoming_text: str, reply: str, s: Settings) -> tuple[bool, str]:
