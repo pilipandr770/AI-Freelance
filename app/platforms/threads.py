@@ -88,25 +88,40 @@ class ThreadsProvider(Provider):
 
     def recent_replies(self, external_id: str, token: str, *, days: int = 14, max_posts: int = 10) -> list[dict]:
         """Top-level replies to Felix's own recent posts: [{id, text, username, ts, post_id}].
-        Threads has no webhook-free DM API; replies are read by polling."""
+        Threads has no webhook-free DM API; replies are read by polling.
+        Errors name the step that failed; a post whose replies cannot be read is skipped."""
         since = datetime.now(timezone.utc) - timedelta(days=days)
-        posts = check(self.http.get(f"{API}/{VERSION}/{external_id}/threads", params={
-            "fields": "id,timestamp", "limit": max_posts, "access_token": token}), PublishError).get("data", [])
-        me = check(self.http.get(f"{API}/{VERSION}/{external_id}", params={
-            "fields": "username", "access_token": token}), PublishError).get("username", "")
+        posts = self._get("Beiträge lesen", f"{external_id}/threads",
+                          {"fields": "id,timestamp", "limit": max_posts, "access_token": token}).get("data", [])
+        me = self._get("Profil lesen", external_id, {"fields": "username", "access_token": token}).get("username", "")
         out = []
+        failures: list[str] = []
+        checked = 0
         for p in posts:
             ts = parse_ts(p.get("timestamp"))
             if ts and ts < since:
                 continue
-            replies = check(self.http.get(f"{API}/{VERSION}/{p['id']}/replies", params={
-                "fields": "id,text,username,timestamp", "access_token": token}), PublishError).get("data", [])
+            checked += 1
+            try:
+                replies = self._get(f"Antworten zu Beitrag {p['id']} lesen", f"{p['id']}/replies", {
+                    "fields": "id,text,username,timestamp", "access_token": token}).get("data", [])
+            except PublishError as exc:
+                failures.append(str(exc))
+                continue
             for r in replies:
                 if not r.get("text") or (me and r.get("username") == me):
                     continue  # media without text, or Felix himself
                 out.append({"id": str(r["id"]), "text": r["text"], "username": r.get("username", ""),
                             "ts": parse_ts(r.get("timestamp")), "post_id": str(p["id"])})
+        if failures and len(failures) == checked:
+            raise PublishError(failures[0])  # nothing readable at all: surface it
         return out
+
+    def _get(self, step: str, path: str, params: dict) -> dict:
+        try:
+            return check(self.http.get(f"{API}/{VERSION}/{path}", params=params), PublishError)
+        except PublishError as exc:
+            raise PublishError(f"{step}: {exc}") from None
 
     def send_reply(self, platform: str, kind: str, token: str, target_id: str, text: str) -> str:
         """Answer a reply (target_id) under one of Felix's posts."""
