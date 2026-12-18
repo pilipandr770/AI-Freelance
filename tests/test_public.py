@@ -88,3 +88,12 @@ def test_access_log_hides_query_string():
                             ("1.2.3.4:1", "GET", "/admin/oauth/x/callback?code=secret&state=s", "1.1", 303), None)
     _StripQuery().filter(rec)
     assert "secret" not in rec.getMessage() and "/admin/oauth/x/callback" in rec.getMessage()
+
+
+def test_home_is_cinematic_and_says_where_felix_answers(client):
+    home = client.get("/").text
+    assert '<body class="cine">' in home
+    assert "Wo Sie mit mir sprechen können" in home
+    assert "Instagram" in home and "Hier gibt es nur Beiträge" in home
+    assert "KI-Antworten" in home  # X and LinkedIn: posts only
+    assert client.get("/impressum").text.count('class="cine"') == 0  # legal pages keep the light layout
