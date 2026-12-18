@@ -1,0 +1,25 @@
+{# rep: report dict (Felix' text), law texts are verbatim from the laws service #}
+<div class="law-report" lang="und">
+  {% if rep.intro %}<p>{{ rep.intro }}</p>{% endif %}
+  <p class="law-disclaimer"><strong>Keine Rechtsberatung.</strong> Erstellt von einer KI (Art. 50 KI-VO), von einem Menschen angesehen.
+    Die Gesetzestexte sind wörtlich übernommen; die Erklärungen sind allgemein und beurteilen Ihren Fall nicht. Maßgeblich ist der amtliche Text.</p>
+  <h2>Passende Vorschriften</h2>
+  {% for sec in rep.sections or [] %}
+  <section class="law-section">
+    <h3>{{ sec.law }} {{ sec.enbez }}{% if sec.titel %} – {{ sec.titel }}{% endif %}</h3>
+    {% if sec.plain %}<p class="law-plain">{{ sec.plain }}</p>{% endif %}
+    <details>
+      <summary>Gesetzestext (wörtlich){% if sec.law_title %}: {{ sec.law_title }}{% endif %}</summary>
+      <blockquote lang="de">{{ sec.text }}</blockquote>
+      <p class="muted small">{% if sec.source_url %}Quelle: <a href="{{ sec.source_url }}" rel="noopener" target="_blank">{{ sec.source_url }}</a>. {% endif %}{% if sec.stand %}Stand: {{ sec.stand }}{% endif %}</p>
+    </details>
+  </section>
+  {% else %}
+  <p>Es wurden keine passenden Vorschriften gefunden.</p>
+  {% endfor %}
+  {% if rep.glossary %}<h2>Wörterbuch</h2>
+  <dl>{% for g in rep.glossary %}<dt lang="de">{{ g.term }}</dt><dd>{{ g.meaning }}</dd>{% endfor %}</dl>{% endif %}
+  {% if rep.documents %}<h2>Unterlagen fürs Gespräch</h2><ul>{% for d in rep.documents %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+  {% if rep.questions %}<h2>Fragen an die Anwältin oder den Anwalt</h2><ol>{% for q in rep.questions %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
+  {% if rep.note %}<p class="notice">{{ rep.note }}</p>{% endif %}
+</div>

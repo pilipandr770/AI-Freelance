@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Vorbereitung aufs Anwaltsgespräch – Felix{% endblock %}
+{% block head %}<meta name="description" content="Beschreiben Sie Ihre Lage: Felix findet die passenden Paragraphen im deutschen Bundesrecht, erklärt sie allgemein und schreibt Ihre Fragen an die Anwältin oder den Anwalt. Keine Rechtsberatung.">{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Vorbereitung aufs Anwaltsgespräch</h1>
+  <p>Sie beschreiben Ihre Lage in Ihren Worten und in Ihrer Sprache. Felix sucht in über 6.000 Gesetzen und Verordnungen des Bundes
+    (aktueller Stand von gesetze-im-internet.de) die Vorschriften, die zu Ihrem Thema passen, und bereitet Sie auf das Gespräch vor:</p>
+  <ul>
+    <li>die passenden Paragraphen <strong>wörtlich</strong>, mit Quelle und Stand,</li>
+    <li>zu jedem Paragraphen eine allgemeine Erklärung in einfacher Sprache,</li>
+    <li>ein kleines Wörterbuch der Fachbegriffe,</li>
+    <li>welche Unterlagen Sie mitnehmen sollten und welche Fragen Sie stellen können.</li>
+  </ul>
+  <div class="price-box">
+    <p><strong>{{ price }}</strong> inkl. {{ s.vat_pct|round|int }} % USt., einmalig. Lieferung meist am selben Tag, nachdem ein Mensch die Unterlage angesehen hat.</p>
+    <p class="muted"><strong>Keine Rechtsberatung.</strong> Felix ist eine KI. Felix prüft Ihren Fall nicht, sagt nicht, ob Sie im Recht sind,
+      und ersetzt keine Anwältin und keinen Anwalt. Landesrecht, Urteile und Verträge sind nicht enthalten. Bei geringem Einkommen gibt es
+      Beratungshilfe über das Amtsgericht; Fristen können laufen, warten Sie deshalb nicht zu lange.</p>
+  </div>
+  {% if not open %}
+    <p>Dieses Angebot startet in Kürze.</p>
+    <p><a class="button" href="/#angebote">Zurück</a></p>
+  {% else %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/gesetze">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
+    <label>Ihr Name <input name="name" required maxlength="120" autocomplete="name" value="{{ form.name or '' }}"></label>
+    <label>E-Mail <input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ form.email or '' }}"></label>
+    <label>Ihre Lage
+      <textarea name="situation" rows="8" minlength="40" maxlength="{{ limit }}" required lang="und" aria-describedby="sit-hint"
+        placeholder="z. B. Ich bin vor zwei Monaten ausgezogen und der Vermieter zahlt die Kaution nicht zurück …">{{ form.situation or '' }}</textarea></label>
+    <p class="muted" id="sit-hint">Schreiben Sie in Ihrer Sprache, die Unterlage kommt in derselben Sprache. Bitte keine Namen anderer
+      Personen, keine Adressen und keine Gesundheitsangaben; was zum Verständnis nötig ist, genügt.
+      Writing in another language is fine.</p>
+    <fieldset>
+      <legend>Bestätigungen</legend>
+      {% for key, text in consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1" required>
+        {% if key == "agb" %}Ich habe die <a href="/gesetze/bedingungen" target="_blank">Bedingungen und die Widerrufsbelehrung</a> gelesen und akzeptiere sie.
+        {% elif key == "datenschutz" %}Ich habe die <a href="/datenschutz#gesetze" target="_blank">Datenschutzerklärung</a> gelesen.
+        {% else %}{{ text }}{% endif %}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="button primary">Zahlungspflichtig bestellen ({{ price }})</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

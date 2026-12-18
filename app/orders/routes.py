@@ -244,6 +244,10 @@ async def stripe_webhook(request: Request, background: BackgroundTasks, db: Sess
             from ..horoskop.routes import handle_stripe_event
             handle_stripe_event(db, obj, background)
             return {"ok": True}
+        if (obj.get("metadata") or {}).get("gesetze_id"):  # law preparation orders are handled in app/gesetze
+            from ..gesetze.routes import handle_stripe_event as gesetze_event
+            gesetze_event(db, obj, background)
+            return {"ok": True}
         order_id = int((obj.get("metadata") or {}).get("order_id") or 0)
         order = db.get(Order, order_id)
         if order and obj.get("payment_status") == "paid" and order.status == "quoted" \
