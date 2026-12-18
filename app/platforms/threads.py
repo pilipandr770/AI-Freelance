@@ -134,6 +134,9 @@ class ThreadsProvider(Provider):
         except PublishError as exc:
             raise PublishError(f"Antwort vorbereiten: {exc}") from None
         try:
+            # Threads needs a moment before a container can be published (docs: about 30 seconds at most).
+            self.wait_ready(f"{API}/{VERSION}/{container['id']}", {"fields": "status", "access_token": token},
+                            "status", tries=12)
             data = check(self.http.post(f"{API}/{VERSION}/{account_id}/threads_publish",
                                         data={"creation_id": container["id"], "access_token": token}), PublishError)
         except PublishError as exc:
