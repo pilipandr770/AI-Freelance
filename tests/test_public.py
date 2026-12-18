@@ -97,3 +97,11 @@ def test_home_is_cinematic_and_says_where_felix_answers(client):
     assert "Instagram" in home and "Hier gibt es nur Beiträge" in home
     assert "KI-Antworten" in home  # X and LinkedIn: posts only
     assert client.get("/impressum").text.count('class="cine"') == 0  # legal pages keep the light layout
+
+
+def test_home_has_clickable_service_cards(client):
+    html = client.get("/").text
+    assert 'id="angebote"' in html
+    assert 'href="/horoskop"' in html and 'href="/leistungen"' in html
+    assert "Kundensupport per KI" in html and "Online-Shop" in html
+    assert "Werbung" in html  # partner cards are labelled

@@ -120,6 +120,25 @@
   </div>
 </section>
 
+{% set cards = showcase.cards() %}
+<section class="wrap service-cards" id="angebote" aria-labelledby="angebote-title">
+  <h2 id="angebote-title">Was Sie bei uns finden</h2>
+  <ul class="cards-grid">
+    {% for c in cards %}
+    <li>
+      <a class="service-card" href="{{ c.url }}"{% if c.external %} rel="sponsored noopener" target="_blank"{% endif %}>
+        {% if c.ad %}<span class="werbung-label">Werbung</span>{% endif %}
+        <h3>{{ c.title }}</h3>
+        <p>{{ c.text }}</p>
+        {% if c.hint %}<p class="hint">{{ c.hint }}</p>{% endif %}
+        <span class="cta">{{ c.cta }}{% if c.external %} (neuer Tab){% endif %}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if showcase.has_ads(cards) %}<p class="muted small">{{ partners.disclosure(partners.active()) }}</p>{% endif %}
+</section>
+
 <section class="join" id="mitmachen">
   <div class="wrap">
     <h2>Mitmachen</h2>

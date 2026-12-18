@@ -326,3 +326,19 @@ body.cine {
 .motion .steps[data-reveal].in li:nth-child(2) { transition-delay:.28s; }
 .motion .steps[data-reveal].in li:nth-child(3) { transition-delay:.56s; }
 .motion .steps[data-reveal].in li:nth-child(4) { transition-delay:.84s; }
+
+/* Service cards on the home page: the whole card is one link */
+.service-cards h2 { margin-bottom:1.2rem; }
+.cards-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(15rem, 1fr)); gap:1.2rem; }
+.service-card { display:flex; flex-direction:column; gap:.4rem; height:100%; box-sizing:border-box; padding:1.3rem 1.4rem; border:1px solid var(--line); border-radius:16px; text-decoration:none; color:inherit; transition:border-color .15s, transform .15s; }
+.service-card h3 { margin:.1rem 0; }
+.service-card p { margin:0; }
+.service-card .hint { font-weight:700; }
+.service-card .cta { margin-top:auto; padding-top:.8rem; font-weight:700; text-decoration:underline; text-underline-offset:.2em; }
+.service-card:hover { transform:translateY(-2px); }
+.service-card:focus-visible { outline:3px solid var(--signal, #f5c400); outline-offset:3px; }
+.cine .service-card { background:var(--panel); border-color:var(--rule); color:var(--text); }
+.cine .service-card p { color:var(--text-soft); }
+.cine .service-card:hover { border-color:var(--signal); }
+.cine .service-card .hint { color:var(--text); }
+@media (prefers-reduced-motion:reduce) { .service-card { transition:none; } .service-card:hover { transform:none; } }
