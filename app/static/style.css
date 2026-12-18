@@ -350,6 +350,8 @@ body.cine {
 .cine .offer-badge { background:rgba(38,198,184,.14); color:var(--lamp); }
 .cine .offer-go { color:var(--lamp); }
 @media (prefers-reduced-motion: reduce) { .offer-card, .offer-go { transition:none; } .offer-card:hover { transform:none; } }
+.offers-group { margin:2rem 0 0; font-size:1.2rem; }
+.offers-group small { font-weight:400; font-size:.8em; opacity:.7; }
 
 /* ===== Law preparation report (/gesetze) ===== */
 .law-disclaimer { border-left:4px solid var(--ink); padding:.5rem .9rem; background:#f4f7f9; border-radius:6px; }
