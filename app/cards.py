@@ -1,14 +1,41 @@
 """Clickable service cards on the start page ("Angebote").
 
-One list for everything a visitor can click straight away: Felix' own offers (e.g. the horoscope) and the
-products of the same operator that Felix recommends with the code FELIX (partners.py). To add a card, add an
-entry to OWN or a partner to partners.PARTNERS (with "card" texts). Partner cards are always marked as
-advertising, and the disclosure from partners.py is shown under the grid.
+Two groups: Felix' own offers (the order catalog in orders/catalog.py plus the horoscope) and the products of the
+same operator that Felix recommends with the code FELIX (partners.py). To add a card for a new catalog service,
+add its key to CATALOG with an icon, a short title and one or two sentences; partner cards come from
+partners.PARTNERS ("card" texts). Partner cards are always marked as advertising, with the disclosure under them.
 """
 from . import partners
 from .config import settings
 
-# Felix' own offers. "enabled" decides whether the card says "bald" (the page still opens and explains).
+# Order on the start page. key -> (icon, card title, card text). Prices come from the catalog.
+CATALOG = {
+    "ki-sichtbarkeit": ("🔎", "SEO- und KI-Sichtbarkeits-Audit",
+                        "Findet Google Ihre Website, und können ChatGPT, Claude und Perplexity sie lesen und "
+                        "empfehlen? Bericht mit konkreten Schritten."),
+    "sicherheits-check": ("🛡️", "Cybersicherheit: passiver Check mit Bericht",
+                          "Prüfung von außen, ohne Angriff: HTTPS, Zertifikat, Sicherheits-Header, Cookies, "
+                          "sichtbare Versionen. Verständlicher Bericht mit Prioritäten."),
+    "barrierefreiheit": ("♿", "Barrierefreiheits-Check (BFSG)",
+                         "Können alle Menschen Ihre Website nutzen? Prüfung nach WCAG 2.1 mit Liste der Mängel "
+                         "und Lösungen."),
+    "website-waechter": ("👁️", "Website-Wächter: 6 Monate",
+                         "Einmal im Monat: Erreichbarkeit, Zertifikat, Sicherheit, Barrierefreiheit und "
+                         "Sichtbarkeit. Sie hören von Felix, wenn sich etwas verschlechtert."),
+    "landingpage": ("🌐", "Website-Visitenkarte",
+                    "Moderne einseitige Website für Ihr Unternehmen, mit Impressum und Datenschutz, ohne "
+                    "Cookies und Tracking."),
+    "ki-testpanel": ("👥", "KI-Testpanel: 200 Personas",
+                     "200 fiktive Kundinnen und Kunden lesen Ihr Angebot und sagen, was sie verstehen, was "
+                     "sie stört und ob sie kaufen würden."),
+    "dokumente": ("📄", "Präsentation, Word oder Excel",
+                  "Aus Stichpunkten oder Zahlen wird eine fertige Präsentation, ein Dokument oder eine "
+                  "Tabelle."),
+    "shop-einrichtung": ("🧩", "SmartShop einrichten",
+                         "Felix füllt Ihren neuen SmartShop: Texte, Kategorien, Produkte, Startseite und SEO."),
+}
+
+# Felix' own offers outside the order catalog. "enabled" decides whether the card says "bald".
 OWN = [
     {
         "key": "horoskop",
@@ -23,11 +50,25 @@ OWN = [
 ]
 
 
-def all_cards() -> list[dict]:
+def own_cards() -> list[dict]:
+    from .orders import pricing
+    from .orders.catalog import SERVICES
     cards = []
+    for key, (icon, title, text) in CATALOG.items():
+        if key not in SERVICES:
+            continue
+        cents = pricing.quote(SERVICES[key], settings).gross_cents
+        cards.append({"key": key, "icon": icon, "title": title, "text": text, "url": f"/auftrag?service={key}",
+                      "badge": "ab " + pricing.eur(cents), "soon": not settings.orders_enabled, "ad": False,
+                      "external": False})
     for c in OWN:
         cards.append({"key": c["key"], "icon": c["icon"], "title": c["title"], "text": c["text"], "url": c["url"],
                       "badge": c["badge"](), "soon": not c["enabled"](), "ad": False, "external": False})
+    return cards
+
+
+def partner_cards() -> list[dict]:
+    cards = []
     for p in partners.active():
         card = p.get("card", {})
         cards.append({"key": p["key"], "icon": card.get("icon", "↗"), "title": card.get("title", p["name"]),
@@ -36,9 +77,5 @@ def all_cards() -> list[dict]:
     return cards
 
 
-def ads(cards: list[dict]) -> list[dict]:
-    return [c for c in cards if c["ad"]]
-
-
 def disclosure(cards: list[dict]) -> str:
-    return partners.disclosure([{"name": c["name"]} for c in ads(cards)])
+    return partners.disclosure([{"name": c["name"]} for c in cards if c["ad"]])

@@ -144,13 +144,7 @@
   </div>
 </section>
 
-{% set offer = cards.all_cards() %}
-{% if offer %}
-<section class="offers wrap" id="angebote">
-  <h2>Angebote</h2>
-  <p class="offers-lead">Was Sie schon jetzt nutzen können. Klicken Sie auf eine Karte.</p>
-  <ul class="offer-grid" data-reveal>
-    {% for c in offer %}
+{% macro offer_card(c) %}
     <li>
       <a class="offer-card{% if c.soon %} soon{% endif %}" href="{{ c.url }}"{% if c.external %} rel="sponsored noopener" target="_blank"{% endif %}>
         {% if c.ad %}<span class="offer-tag">Werbung</span>{% elif c.soon %}<span class="offer-tag">bald</span>{% endif %}
@@ -161,11 +155,23 @@
         <span class="offer-go" aria-hidden="true">{{ "↗" if c.external else "→" }}</span>
       </a>
     </li>
-    {% endfor %}
+{% endmacro %}
+{% set own = cards.own_cards() %}{% set ads = cards.partner_cards() %}
+<section class="offers wrap" id="angebote">
+  <h2>Angebote</h2>
+  <p class="offers-lead">Klicken Sie auf eine Karte. Fester Preis vorab, ein Mensch prüft jedes Ergebnis.</p>
+  <h3 class="offers-group">Das erledigt Felix für Sie</h3>
+  <ul class="offer-grid" data-reveal>
+    {% for c in own %}{{ offer_card(c) }}{% endfor %}
   </ul>
-  {% if cards.ads(offer) %}<p class="muted small offers-note">{{ cards.disclosure(offer) }}</p>{% endif %}
+  {% if ads %}
+  <h3 class="offers-group">Empfehlungen <small>(Werbung)</small></h3>
+  <ul class="offer-grid" data-reveal>
+    {% for c in ads %}{{ offer_card(c) }}{% endfor %}
+  </ul>
+  <p class="muted small offers-note">{{ cards.disclosure(ads) }}</p>
+  {% endif %}
 </section>
-{% endif %}
 
 <section class="platforms wrap">
   <div class="prose">
