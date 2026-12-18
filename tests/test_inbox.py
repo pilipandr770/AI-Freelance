@@ -732,3 +732,15 @@ def test_threads_poll_error_names_the_failing_step(threads_account):
     with SessionLocal() as db:
         value = db.get(Setting, "threads_poll_status").value
     assert "Antworten zu Beitrag p1 lesen" in value and "does not exist" in value
+
+
+def test_felix_knows_all_services_creator_and_goal():
+    from app.config import settings
+    from app.inbox import replier
+    f = replier.facts(settings)
+    for needle in ("Horoskop", "/horoskop", "/gesetze", "Anwaltstermin", "Frieda", "Sprüche 31", "Astrolog", "SmartShop",
+                   "KI Chat Pro", "Entwickler"):
+        assert needle in f, needle
+    for key in replier.SERVICES:
+        assert f"service={key}" in f
+    assert "Ergebnis:" in f and "Gespräche:" in replier.SYSTEM and "Anthropic" in replier.SYSTEM
