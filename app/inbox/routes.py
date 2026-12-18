@@ -293,7 +293,8 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
     try:
         provider = provider_for("threads" if item.platform == "threads" else "meta")
         token = _fresh_token(db, conn, provider)
-        reply_id = provider.send_reply(item.platform, item.kind, token, target, final)
+        extra = {"account_id": conn.external_id} if item.platform == "threads" else {}
+        reply_id = provider.send_reply(item.platform, item.kind, token, target, final, **extra)
     except (PublishError, OAuthError) as exc:
         item.status, item.error, item.reply_text = "failed", str(exc)[:1000], text
         db.commit()
