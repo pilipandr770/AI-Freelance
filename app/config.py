@@ -118,6 +118,10 @@ class Settings:
     horoskop_enabled: bool = field(default_factory=lambda: _env("HOROSKOP_ENABLED", "false").lower() == "true")
     horoskop_price_cents: int = field(default_factory=lambda: int(_env("HOROSKOP_PRICE_CENTS", "999") or 999))
     # false (default): the owner looks at every PDF before the client gets it
+    # Law preparation for private customers (app/gesetze): the internal laws service (laws_pipeline, Docker network laws_net)
+    laws_api_url: str = field(default_factory=lambda: _env("LAWS_API_URL").rstrip("/"))
+    gesetze_enabled: bool = field(default_factory=lambda: _env("GESETZE_ENABLED", "false").lower() == "true")
+    gesetze_price_cents: int = field(default_factory=lambda: int(_env("GESETZE_PRICE_CENTS", "1499") or 1499))
     horoskop_auto_deliver: bool = field(default_factory=lambda: _env("HOROSKOP_AUTO_DELIVER", "false").lower() == "true")
 
     def validate(self) -> None:

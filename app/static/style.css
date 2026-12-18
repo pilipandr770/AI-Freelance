@@ -350,3 +350,12 @@ body.cine {
 .cine .offer-badge { background:rgba(38,198,184,.14); color:var(--lamp); }
 .cine .offer-go { color:var(--lamp); }
 @media (prefers-reduced-motion: reduce) { .offer-card, .offer-go { transition:none; } .offer-card:hover { transform:none; } }
+
+/* ===== Law preparation report (/gesetze) ===== */
+.law-disclaimer { border-left:4px solid var(--ink); padding:.5rem .9rem; background:#f4f7f9; border-radius:6px; }
+.law-section { border-top:1px solid var(--line); padding-top:.8rem; margin-top:1rem; }
+.law-section h3 { margin-bottom:.3rem; }
+.law-section blockquote { white-space:pre-wrap; margin:.6rem 0; padding:.6rem .9rem; border-left:3px solid var(--line); background:#fbfcfd; font-size:.95rem; }
+.law-report dt { font-weight:700; margin-top:.5rem; }
+.law-report dd { margin:0 0 .3rem 0; }
+@media print { .ai-banner, .dev-banner, header.top, footer, .skip-link { display:none !important; } .law-section details { display:block; } .law-section details > * { display:block; } }

@@ -27,6 +27,14 @@ services:
     # Only reachable from the host; put a TLS reverse proxy (Caddy/nginx) in front.
     ports:
       - "127.0.0.1:8000:8000"
+    networks:
+      - default
+      - laws_net   # internal laws service (laws_pipeline on the same server), see LAWS_API_URL
+
+networks:
+  laws_net:
+    external: true
+    name: laws_net
 
 volumes:
   pgdata:

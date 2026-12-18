@@ -661,6 +661,7 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
 # Client orders (phase 2): routes live in app/orders/routes.py
 from .orders import routes as _order_routes  # noqa: E402,F401
 from .horoskop import routes as _horoskop_routes  # noqa: E402,F401
+from .gesetze import routes as _gesetze_routes  # noqa: E402,F401
 from .media import routes as _media_routes  # noqa: E402,F401
 from .inbox import routes as _inbox_routes  # noqa: E402,F401
 from . import schedule as _schedule  # noqa: E402,F401
