@@ -1,0 +1,6 @@
+<fieldset>
+  <legend>Ihr Thema</legend>
+  <p class="muted">Schreiben Sie in Ihrer Sprache. Bitte ohne Namen und ohne Daten Dritter. Felix prüft Ihren Fall nicht rechtlich: Er sucht nur die passenden Gesetzestexte.</p>
+  <label>Worum geht es? * <textarea name="sachverhalt" rows="8" required maxlength="4000" placeholder="z. B. Ein Kunde zahlt eine Rechnung seit drei Monaten nicht. Ich möchte wissen, welche Vorschriften zu Mahnung und Verzug gelten.">{{ form.sachverhalt or '' }}</textarea></label>
+  <label>Rechtsgebiet, falls bekannt (optional) <input name="rechtsgebiet" maxlength="120" placeholder="z. B. Vertragsrecht, Arbeitsrecht, Mietrecht" value="{{ form.rechtsgebiet or '' }}"></label>
+</fieldset>

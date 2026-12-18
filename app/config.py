@@ -110,6 +110,8 @@ class Settings:
     # Telegram: Felix writes first ONLY to the owner (notifications), never to anyone else
     telegram_bot_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
     telegram_owner_chat_id: str = field(default_factory=lambda: _env("TELEGRAM_OWNER_CHAT_ID"))
+    # internal law search service (laws_pipeline, Docker network laws_net), e.g. http://laws-api:8000
+    laws_api_url: str = field(default_factory=lambda: _env("LAWS_API_URL", "").rstrip("/"))
     smartshop_domain: str = field(default_factory=lambda: _env("SMARTSHOP_DOMAIN", "shop.andrii-it.de").lower())
     # Horoscope (Lal Kitab / Jyotish): calculation, text and PDF come from the owner's Astrolog service
     # over a private API (bearer token). Public sale stays closed until HOROSKOP_ENABLED=true (the owner can test).

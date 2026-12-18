@@ -44,7 +44,7 @@ def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
     if runners is None:
-        from . import a11y, documents, ki_check, landing, panel, seccheck
+        from . import a11y, documents, gesetze, ki_check, landing, panel, seccheck
         runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
                    "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
                    "landingpage": lambda inputs: landing.run(inputs, settings),
@@ -52,7 +52,8 @@ def _order_runners() -> dict:
                    "ki-testpanel": lambda inputs: panel.run(inputs, settings),
                    "barrierefreiheit": lambda inputs: a11y.run(inputs, settings),
                    "dokumente": lambda inputs: documents.run(inputs, settings),
-                   "website-waechter": lambda inputs: waechter.run(inputs, settings)}
+                   "website-waechter": lambda inputs: waechter.run(inputs, settings),
+                   "anwalt-vorbereitung": lambda inputs: gesetze.run(inputs, settings)}
     return runners
 
 
@@ -92,7 +93,7 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000,
                 "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20,
                 "weitere_seiten": 1000, "dokumenttyp": 20, "titel": 200, "zweck": 500, "inhalt": 15000,
-                "umfang": 200}
+                "umfang": 200, "sachverhalt": 4000, "rechtsgebiet": 120}
 
 
 @router.post("/auftrag")

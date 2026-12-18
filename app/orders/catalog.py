@@ -155,4 +155,30 @@ SERVICES = {
         "extra_consents": {"rechte": "Ich bin Inhaber dieser Website und Domain oder ausdrücklich berechtigt, sie "
                                      "6 Monate lang regelmäßig prüfen zu lassen."},
     },
+    "anwalt-vorbereitung": {
+        "title": "Vorbereitung auf den Anwaltstermin",
+        "short": "Sie haben ein rechtliches Thema und einen Termin bei einer Anwältin oder einem Anwalt? Felix sucht die "
+                 "passenden Paragraphen im deutschen Bundesrecht und stellt sie zusammen: Originaltext mit Quelle und Stand, "
+                 "was die Vorschrift allgemein regelt, ein Glossar, Unterlagen zum Mitbringen und Fragen für das Gespräch. "
+                 "Sie schreiben in Ihrer Sprache, die Erläuterungen bekommen Sie in Ihrer Sprache.",
+        "deliverable": "Unterlage (in Ihrer Sprache, Gesetzestexte auf Deutsch). KEINE Rechtsberatung: Felix wendet keine "
+                       "Vorschrift auf Ihren Fall an und bewertet weder Chancen noch Ansprüche. Das kann nur eine Anwältin "
+                       "oder ein Anwalt. Ein Mensch prüft die Unterlage vor der Lieferung. "
+                       "Lieferung in der Regel innerhalb von 2 Werktagen nach Zahlung.",
+        "skill": "eigene Anleitung (Gesetzessuche im Bundesrecht, RDG-Grenze)",
+        "est_input_tokens": 30_000,
+        "est_output_tokens": 9_000,
+        "est_web_searches": 0,
+        "server_eur": 0.30,
+        "review_minutes": 10,
+        "form": "public/_anwalt_fields.html",
+        "fields": ["sachverhalt", "rechtsgebiet", "hinweise"],
+        "required": ["sachverhalt"],
+        "extra_consents": {
+            "keine_beratung": "Mir ist klar: Das ist keine Rechtsberatung und keine Prüfung meines Falls, sondern eine "
+                              "Zusammenstellung von Gesetzestexten zur Vorbereitung auf ein Gespräch mit einer Anwältin oder "
+                              "einem Anwalt.",
+            "keine_dritten": "Ich habe in meiner Beschreibung keine Namen oder Daten Dritter angegeben.",
+        },
+    },
 }
