@@ -678,7 +678,7 @@ def test_long_cyrillic_answer_is_shortened_once_and_sent(client, accounts, sent,
     assert replier.too_long(long_ru)
     drafter(reply=long_ru)
     shortened = []
-    app.state.inbox_shortener = lambda t: shortened.append(t) or "Я Felix, ИИ. Делаю сайты, магазины и проверки."
+    app.state.inbox_shortener = lambda t, p="": shortened.append(t) or "Я Felix, ИИ. Делаю сайты, магазины и проверки."
     try:
         with setting(inbox_autoreply=True):
             post_event(client, ig_dm(text="Расскажи, какие услуги ты делаешь?"))
@@ -695,7 +695,7 @@ def test_long_cyrillic_answer_is_shortened_once_and_sent(client, accounts, sent,
 def test_too_long_even_after_shortening_goes_to_the_owner(client, accounts, sent, notes):
     long_ru = "Это очень длинный ответ. " * 60
     drafter(reply=long_ru)
-    app.state.inbox_shortener = lambda t: ""
+    app.state.inbox_shortener = lambda t, p="": ""
     try:
         with setting(inbox_autoreply=True):
             post_event(client, ig_dm(text="Расскажи подробно?"))
@@ -708,7 +708,7 @@ def test_too_long_even_after_shortening_goes_to_the_owner(client, accounts, sent
 
 def test_short_answer_is_not_shortened(client, accounts, sent, notes):
     drafter()
-    app.state.inbox_shortener = lambda t: (_ for _ in ()).throw(AssertionError("must not be called"))
+    app.state.inbox_shortener = lambda t, p="": (_ for _ in ()).throw(AssertionError("must not be called"))
     try:
         with setting(inbox_autoreply=True):
             post_event(client, ig_dm())
@@ -764,3 +764,13 @@ def test_carousel_writer_gets_the_same_facts():
 
     carousel.plan("Thema", "", 2, 0, settings, write=fake_write)
     assert "Frieda" in seen["system"] and "/horoskop" in seen["system"]
+
+
+def test_threads_reply_limit_500_chars():
+    """Threads rejects replies above 500 characters (HTTP 400): such a draft counts as too long there only."""
+    reply = "Hallo! " + "Wir bauen Websites und Shops für Unternehmen. " * 10  # about 470 characters, fine for Meta
+    assert len(replier.with_note(reply)) > 500
+    assert not replier.too_long(reply)  # fits a Meta comment/DM
+    assert replier.too_long(reply, "threads")
+    assert replier.fits("comment", "x" * 500, "threads")
+    assert not replier.fits("comment", "x" * 501, "threads")
