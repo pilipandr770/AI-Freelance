@@ -181,6 +181,7 @@ fieldset { border:1px solid var(--line); border-radius:12px; margin:1rem 0; padd
 .site-preview { width:100%; height:640px; border:2px solid var(--line); border-radius:12px; background:#fff; }
 textarea.code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.85rem; }
 .status.revision { background:#fff4c2; }
+.order-list { list-style:none; padding:0; } .order-list li { border-top:1px solid var(--line); padding:1rem 0; } .order-list h2, .order-list p { margin:0 0 .4rem; }
 
 .skip-link { position:absolute; left:1rem; top:-3rem; z-index:100; background:var(--ink); color:var(--signal); padding:.6rem 1rem; border-radius:.5rem; font-weight:700; }
 .skip-link:focus { top:1rem; }

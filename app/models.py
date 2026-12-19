@@ -159,6 +159,18 @@ class Order(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CustomerLogin(Base):
+    """One-time login link for the customer account. Only the hash of the code is stored; rows go after a day."""
+
+    __tablename__ = "customer_logins"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Watch(Base):
     """Website-Wächter: a prepaid number of monthly passive checks for one website, created when the first
     (baseline) report of a "website-waechter" order is delivered."""

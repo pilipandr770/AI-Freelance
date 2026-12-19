@@ -6,7 +6,7 @@
   <h1>Auftrag #{{ order.id }}</h1>
   <p><span class="status {{ order.status }}">{{ status_labels.get(order.status, order.status) }}</span></p>
   <p>{{ svc.title }} · {{ inputs.url or inputs.firma }}</p>
-  <p class="muted">Bitte bewahren Sie den Link dieser Seite auf. Wer ihn kennt, sieht den Auftrag.</p>
+  <p class="muted">Bitte bewahren Sie den Link dieser Seite auf. Wer ihn kennt, sieht den Auftrag. Alle Aufträge finden Sie auch unter <a href="/konto">Meine Aufträge</a>.</p>
 
   {% if just_paid and order.status == "quoted" %}<p class="notice">Danke! Die Zahlung wird gerade bestätigt. Laden Sie die Seite in einer Minute neu.</p>{% endif %}
 
