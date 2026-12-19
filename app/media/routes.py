@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import SessionLocal, get_db
-from ..main import _fresh_token, app, current_owner, provider_for, render, require_csrf
+from ..main import _fresh_token, app, current_owner, default_targets, provider_for, render, require_csrf
 from ..models import Avatar, Carousel, Connection, Draft, DraftVideo, Owner, Setting
 from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
@@ -53,7 +53,7 @@ def run_carousel(carousel_id: int) -> None:
         c.cost_json = json.dumps(out["cost"], ensure_ascii=False)
         links = cmod.urls(c)
         draft = Draft(text=c.caption or c.topic, image_url=links[0] if links else "", ai_generated_media=True,
-                      created_by="agent")
+                      targets=default_targets(db, bool(links)), created_by="agent")
         db.add(draft)
         db.flush()
         c.draft_id = draft.id
@@ -268,7 +268,8 @@ def video_upload(request: Request, text: str = Form(...), file: UploadFile = Fil
     text = text.strip()[:5000]
     if not text:
         raise HTTPException(400, "Bitte einen Begleittext eingeben.")
-    draft = Draft(text=text, ai_generated_media=True, created_by="owner")  # video clips are AI-made: label them
+    draft = Draft(text=text, ai_generated_media=True, targets=default_targets(db, True),
+                  created_by="owner")  # video clips are AI-made: label them
     db.add(draft)
     db.flush()
     video = DraftVideo(draft_id=draft.id, file="pending")

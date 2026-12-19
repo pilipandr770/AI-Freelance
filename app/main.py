@@ -354,7 +354,7 @@ def dashboard(request: Request, owner: Owner = Depends(current_owner), db: Sessi
     from .models import Carousel
     carousels = db.scalars(select(Carousel).order_by(Carousel.created_at.desc()).limit(10)).all()
     from .schedule import schedules_by_draft
-    return render(request, "admin/dashboard.html", owner=owner, connections=connections, drafts=drafts,
+    return render(request, "admin/dashboard.html", default_platforms=DEFAULT_PLATFORMS, owner=owner, connections=connections, drafts=drafts,
                   schedules=schedules_by_draft(db),
                   providers=providers, stopped=automation_stopped(db), flash=request.session.pop("flash", ""),
                   carousels=carousels)
@@ -448,6 +448,13 @@ def disconnect(conn_id: int, request: Request, csrf: str = Form(""), owner: Owne
 # ---------------------------------------------------------------- drafts → approve → publish
 
 AI_LABEL = "🤖 KI-generiert"
+DEFAULT_PLATFORMS = ("facebook", "instagram", "threads")  # ticked on every new draft; X and LinkedIn are opt-in
+
+
+def default_targets(db: Session, has_media: bool) -> str:
+    """Accounts ticked on a new draft. Instagram takes no text-only posts, so it needs an image or a video."""
+    return ",".join(str(c.id) for c in db.scalars(select(Connection).order_by(Connection.id)).all()
+                    if c.platform in DEFAULT_PLATFORMS and (has_media or c.platform != "instagram"))
 
 
 @app.post("/admin/drafts")
@@ -457,6 +464,9 @@ def create_draft(request: Request, text: str = Form(...), image_url: str = Form(
     require_csrf(request, csrf)
     if image_url and not image_url.startswith("https://"):
         raise HTTPException(400, "Bild-URL muss mit https:// beginnen.")
+    if not image_url.strip():  # Instagram is ticked by default but cannot publish text only
+        no_text_only = set(db.scalars(select(Connection.id).where(Connection.platform == "instagram")).all())
+        targets = [t for t in targets if t not in no_text_only]
     draft = Draft(text=text.strip()[:5000], image_url=image_url.strip(), ai_generated_media=ai_generated_media,
                   targets=",".join(str(t) for t in targets), created_by="owner")
     db.add(draft)
@@ -480,7 +490,7 @@ def agent_create_draft(payload: dict, authorization: str = Header(""), db: Sessi
     if image_url and not image_url.startswith("https://"):
         raise HTTPException(422, "image_url must be https")
     draft = Draft(text=text, image_url=image_url, ai_generated_media=bool(payload.get("ai_generated_media")),
-                  created_by="agent")
+                  targets=default_targets(db, bool(image_url)), created_by="agent")
     db.add(draft)
     db.commit()
     audit(db, "agent", "draft_created", f"#{draft.id}")

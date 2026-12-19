@@ -131,7 +131,7 @@ def test_instagram_without_image_fails_cleanly(logged_in):
         ig = db.query(Connection).filter_by(platform="instagram").one()
     c = logged_in
     c.post("/admin/drafts", data={"text": "Nur Text", "targets": [str(ig.id)], "csrf": c.csrf})
-    c.post("/admin/drafts/1/approve", data={"csrf": c.csrf})
+    c.post("/admin/drafts/1/approve", data={"targets": [str(ig.id)], "targets_shown": "1", "csrf": c.csrf})
     c.post("/admin/drafts/1/publish", data={"csrf": c.csrf})
     page = c.get("/admin/drafts/1").text
     assert "Instagram braucht ein Bild" in page and "failed" in page
@@ -279,3 +279,30 @@ def test_x_token_refreshed_before_publish(logged_in):
     c.post("/admin/drafts/1/approve", data={"csrf": c.csrf})
     c.post("/admin/drafts/1/publish", data={"csrf": c.csrf})
     assert "t2" in c.get("/admin/drafts/1").text
+
+
+def test_new_drafts_tick_facebook_instagram_threads(logged_in):
+    from app import security
+    from app.db import SessionLocal
+    from app.models import Connection, Draft
+    connect_meta(logged_in, [])
+    with SessionLocal() as db:
+        for p in ("threads", "x", "linkedin"):
+            db.add(Connection(platform=p, external_id=p, display_name=p, access_token_enc=security.encrypt("tok")))
+        db.commit()
+        ids = {x.platform: str(x.id) for x in db.query(Connection).all()}
+    c = logged_in
+    page = c.get("/admin").text
+    for p, i in ids.items():
+        assert (f'name="targets" value="{i}" checked' in page) == (p in ("facebook", "instagram", "threads")), p
+    ticked = [ids["facebook"], ids["instagram"], ids["threads"]]
+    auth = {"Authorization": "Bearer agent-token"}
+    c.post("/admin/drafts", data={"text": "Nur Text", "targets": ticked, "csrf": c.csrf})
+    c.post("/admin/drafts", data={"text": "Mit Bild", "image_url": "https://e.example/a.jpg", "targets": ticked, "csrf": c.csrf})
+    c.post("/api/drafts", json={"text": "Agent, nur Text"}, headers=auth)
+    c.post("/api/drafts", json={"text": "Agent, Bild", "image_url": "https://e.example/a.jpg"}, headers=auth)
+    c.post("/admin/drafts", data={"text": "Nichts angekreuzt", "csrf": c.csrf})
+    with SessionLocal() as db:
+        got = [set(d.targets.split(",")) - {""} for d in db.query(Draft).order_by(Draft.id)]
+    no_ig = {ids["facebook"], ids["threads"]}
+    assert got == [no_ig, set(ticked), no_ig, set(ticked), set()]
