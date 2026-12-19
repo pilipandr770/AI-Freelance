@@ -116,6 +116,7 @@ def test_carousel_to_draft_and_publish_instagram_facebook(logged_in):
         fb = db.query(Connection).filter_by(platform="facebook").one()
         ig = db.query(Connection).filter_by(platform="instagram").one()
         links = cmod.urls(car)
+        assert set(draft.targets.split(",")) == {str(fb.id), str(ig.id)}  # ticked by default
     assert len(links) == 4 and links[0].startswith("https://felix.example/media/c")
 
     # slides are publicly reachable (Meta downloads them), but nothing else in the media folder

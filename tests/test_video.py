@@ -148,6 +148,7 @@ def test_video_draft_never_targets_x_or_linkedin(logged_in, tmp_path):
         draft_id = int(_upload(logged_in).headers["location"].rsplit("/", 1)[1])
         with SessionLocal() as db:
             ids = {c.platform: c.id for c in db.query(Connection).all()}
+            assert set(db.get(Draft, draft_id).targets.split(",")) == {str(ids["facebook"]), str(ids["instagram"])}
         logged_in.post(f"/admin/drafts/{draft_id}/targets",
                        data={"targets": [str(ids["x"]), str(ids["facebook"])], "csrf": logged_in.csrf})
         with SessionLocal() as db:

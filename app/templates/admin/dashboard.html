@@ -46,7 +46,7 @@
     <label>Bild-URL (https, öffentlich erreichbar; für Instagram Pflicht) <input name="image_url" type="url"></label>
     <label class="check"><input type="checkbox" name="ai_generated_media" value="true"> Bild ist KI-generiert (wird gekennzeichnet)</label>
     {% if connections %}<fieldset><legend>Zielkonten</legend>
-      {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}"> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}</label>{% endfor %}
+      {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}" {{ "checked" if c.platform in default_platforms }}> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}{% if c.platform == "instagram" %} <span class="muted">(nur mit Bild)</span>{% endif %}</label>{% endfor %}
     </fieldset>{% endif %}
     <button type="submit">Entwurf speichern</button>
   </form>
