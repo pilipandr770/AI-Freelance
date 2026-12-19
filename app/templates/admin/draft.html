@@ -14,32 +14,31 @@
 
 <section class="card">
   <h2>Zielkonten</h2>
-  <form method="post" action="/admin/drafts/{{ draft.id }}/targets">
+  <form method="post" action="/admin/drafts/{{ draft.id }}/targets" id="targets-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="targets_shown" value="1">
+    {% if draft.status == "approved" %}<button hidden formaction="/admin/drafts/{{ draft.id }}/schedule"></button>{% endif %}{# first button = Enter in the date field: plan, do not save targets and reset the approval #}
     {% for c in connections %}<label class="check"><input type="checkbox" name="targets" value="{{ c.id }}" {{ "checked" if c.id in selected }} {{ "disabled" if draft.status == "published" or c.platform in no_video }}> {{ platform_labels.get(c.platform, c.platform) }}: {{ c.display_name }}{% if c.platform in no_video %} <span class="muted">(kein Video)</span>{% endif %}</label>{% endfor %}
-    {% if draft.status != "published" %}<button class="secondary">Ziele speichern (Freigabe wird zurückgesetzt)</button>{% endif %}
+    {% if draft.status != "published" %}<button class="secondary" formnovalidate>Ziele speichern (Freigabe wird zurückgesetzt)</button>{% endif %}
   </form>
 </section>
 
 <section class="card row">
   {% if draft.status == "draft" %}
-    <form method="post" action="/admin/drafts/{{ draft.id }}/approve"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Freigeben</button></form>
+    <button form="targets-form" formaction="/admin/drafts/{{ draft.id }}/approve" formnovalidate>Freigeben</button>
   {% endif %}
   {% if draft.status in ("approved", "failed") %}
     {% if stopped %}<p class="error">Stopp-Schalter aktiv – Veröffentlichen gesperrt.</p>
-    {% else %}<form method="post" action="/admin/drafts/{{ draft.id }}/publish"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt veröffentlichen</button></form>{% endif %}
+    {% else %}<button form="targets-form" formaction="/admin/drafts/{{ draft.id }}/publish" formnovalidate>Jetzt veröffentlichen</button>{% endif %}
   {% endif %}
   {% if draft.status == "approved" %}
     {% if schedule %}
       <p>Geplant für <strong>{{ schedule.strftime("%d.%m.%Y %H:%M") }}</strong> (Berlin){% if stopped %} <span class="error">– Stopp-Schalter aktiv, nichts wird veröffentlicht.</span>{% endif %}</p>
       <form method="post" action="/admin/drafts/{{ draft.id }}/unschedule"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Plan entfernen</button></form>
     {% endif %}
-    <form method="post" action="/admin/drafts/{{ draft.id }}/schedule" class="row">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Veröffentlichen am (Berlin) <input type="datetime-local" name="publish_at" required></label>
-      <button class="secondary">{{ "Zeit ändern" if schedule else "Planen" }}</button>
-    </form>
-    <p class="muted">Gilt für alle gewählten Konten (Facebook, Instagram, Threads, X, LinkedIn). Wird alle 2 Minuten geprüft.</p>
+    <label>Veröffentlichen am (Berlin) <input type="datetime-local" name="publish_at" form="targets-form" required></label>
+    <button class="secondary" form="targets-form" formaction="/admin/drafts/{{ draft.id }}/schedule">{{ "Zeit ändern" if schedule else "Planen" }}</button>
+    <p class="muted">Gilt für alle oben angekreuzten Konten (Facebook, Instagram, Threads, X, LinkedIn). Wird alle 2 Minuten geprüft.</p>
   {% endif %}
   {% if draft.status != "published" and draft.status != "rejected" %}
     <form method="post" action="/admin/drafts/{{ draft.id }}/reject"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Ablehnen</button></form>

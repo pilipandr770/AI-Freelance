@@ -538,6 +538,26 @@ def final_text(draft: Draft, video_url: str = "") -> str:
     return draft.text
 
 
+def _clean_targets(db: Session, draft: Draft, targets: list[int]) -> str:
+    """Submitted account ids as stored in Draft.targets: existing accounts only, no X/LinkedIn for a video draft."""
+    allowed = {c.id for c in db.scalars(select(Connection)).all()
+               if not (c.platform in NO_VIDEO and draft_video_url(db, draft))}
+    return ",".join(str(t) for t in dict.fromkeys(targets) if t in allowed)
+
+
+def take_ticked_targets(db: Session, draft: Draft, actor: str, targets: list[int], shown: str) -> None:
+    """Approve, publish and schedule act on the accounts ticked on the page, saved or not (caller commits).
+    shown: marker sent together with the checkboxes; without it the stored targets stay as they are."""
+    if not shown:
+        return
+    new = _clean_targets(db, draft, targets)
+    if not new:
+        raise HTTPException(400, "Bitte zuerst Zielkonten wählen.")
+    if set(new.split(",")) != set(draft.targets.split(",")):
+        old, draft.targets = draft.targets, new
+        audit(db, actor, "draft_targets", f"#{draft.id}: {old or '-'} → {new}")
+
+
 @app.post("/admin/drafts/{draft_id}/targets")
 def set_targets(draft_id: int, request: Request, targets: list[int] = Form(default=[]), csrf: str = Form(""),
                 owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
@@ -545,10 +565,7 @@ def set_targets(draft_id: int, request: Request, targets: list[int] = Form(defau
     draft = _draft(db, draft_id)
     if draft.status in ("published",):
         raise HTTPException(400, "Bereits veröffentlicht.")
-    if draft_video_url(db, draft):  # X and LinkedIn cannot take video: never keep them as targets of a video draft
-        no_video = {c.id for c in db.scalars(select(Connection).where(Connection.platform.in_(NO_VIDEO))).all()}
-        targets = [t for t in targets if t not in no_video]
-    draft.targets = ",".join(str(t) for t in targets)
+    draft.targets = _clean_targets(db, draft, targets)
     draft.status = "draft"  # changing targets requires a fresh approval
     draft.approved_at = None
     from .schedule import clear_schedule
@@ -558,12 +575,13 @@ def set_targets(draft_id: int, request: Request, targets: list[int] = Form(defau
 
 
 @app.post("/admin/drafts/{draft_id}/approve")
-def approve(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
-            db: Session = Depends(get_db)):
+def approve(draft_id: int, request: Request, csrf: str = Form(""), targets: list[int] = Form(default=[]), targets_shown: str = Form(""),
+            owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     draft = _draft(db, draft_id)
     if draft.status != "draft":
         raise HTTPException(400, "Nur Entwürfe können freigegeben werden.")
+    take_ticked_targets(db, draft, owner.email, targets, targets_shown)
     if not draft.targets:
         raise HTTPException(400, "Bitte zuerst Zielkonten wählen.")
     draft.status = "approved"
@@ -643,14 +661,15 @@ def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
 
 
 @app.post("/admin/drafts/{draft_id}/publish")
-def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
-            db: Session = Depends(get_db)):
+def publish(draft_id: int, request: Request, csrf: str = Form(""), targets: list[int] = Form(default=[]), targets_shown: str = Form(""),
+            owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     draft = _draft(db, draft_id)
     if automation_stopped(db):
         raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
     if draft.status not in ("approved", "failed"):
         raise HTTPException(400, "Nur freigegebene Entwürfe können veröffentlicht werden.")
+    take_ticked_targets(db, draft, owner.email, targets, targets_shown)
     from .schedule import clear_schedule
     clear_schedule(db, draft.id)  # publishing now replaces a planned time
     publish_draft(db, draft, owner.email)

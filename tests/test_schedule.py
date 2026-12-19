@@ -149,3 +149,62 @@ def test_sweep_runs_the_schedule(approved, notes):
     plan(approved, now() - timedelta(minutes=1))
     inbox_routes.sweep()
     assert draft_status(approved) == "published"
+
+
+@pytest.fixture
+def two_more(approved):
+    """Facebook and LinkedIn next to the Threads account; returns their ids."""
+    from app import security
+    with SessionLocal() as db:
+        rows = [Connection(platform=p, external_id=p, display_name=p, access_token_enc=security.encrypt("t"))
+                for p in ("facebook", "linkedin")]
+        db.add_all(rows)
+        db.commit()
+        return [r.id for r in rows]
+
+
+def test_publish_uses_ticked_accounts_without_saving_first(logged_in, approved, two_more, monkeypatch):
+    from app import main
+    seen = []
+    monkeypatch.setattr(main, "publish_draft", lambda db, draft, actor: seen.append(draft.targets) or True)
+    with SessionLocal() as db:
+        threads_id = int(db.get(Draft, approved).targets)
+    r = logged_in.post(f"/admin/drafts/{approved}/publish", data={
+        "csrf": logged_in.csrf, "targets_shown": "1", "targets": [threads_id, two_more[0], 999]})
+    assert r.status_code == 303 and seen == [f"{threads_id},{two_more[0]}"]  # unknown account ignored
+    with SessionLocal() as db:
+        assert "draft_targets" in [a.action for a in db.query(AuditLog).all()]
+
+
+def test_publish_with_nothing_ticked_is_refused(logged_in, approved):
+    plan(approved, now() + timedelta(hours=2))
+    r = logged_in.post(f"/admin/drafts/{approved}/publish", data={"csrf": logged_in.csrf, "targets_shown": "1"})
+    assert r.status_code == 400 and draft_status(approved) == "approved"
+    with SessionLocal() as db:
+        assert db.query(Publication).count() == 0 and db.query(DraftSchedule).count() == 1
+
+
+def test_schedule_and_approve_use_ticked_accounts(logged_in, approved, two_more):
+    when = (now() + timedelta(hours=2)).astimezone(schedule.BERLIN).strftime("%Y-%m-%dT%H:%M")
+    logged_in.post(f"/admin/drafts/{approved}/schedule", data={
+        "csrf": logged_in.csrf, "publish_at": when, "targets_shown": "1", "targets": [two_more[0]]})
+    with SessionLocal() as db:
+        d = db.get(Draft, approved)
+        assert d.targets == str(two_more[0]) and d.status == "approved" and db.query(DraftSchedule).count() == 1
+        d.status = "draft"
+        db.commit()
+    logged_in.post(f"/admin/drafts/{approved}/approve", data={
+        "csrf": logged_in.csrf, "targets_shown": "1", "targets": two_more})
+    with SessionLocal() as db:
+        d = db.get(Draft, approved)
+        assert d.status == "approved" and d.targets == ",".join(map(str, two_more))
+
+
+def test_draft_page_buttons_belong_to_the_targets_form(logged_in, approved):
+    page = logged_in.get(f"/admin/drafts/{approved}").text
+    assert 'id="targets-form"' in page and 'name="targets_shown"' in page
+    for action in ("publish", "schedule"):
+        assert f'form="targets-form" formaction="/admin/drafts/{approved}/{action}"' in page
+    form = page[page.index('id="targets-form"'):]
+    first = form[form.index("<button"):form.index(">", form.index("<button"))]
+    assert "/schedule" in first  # Enter in the date field plans; it must not save targets (resets the approval)
