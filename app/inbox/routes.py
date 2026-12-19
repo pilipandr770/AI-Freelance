@@ -431,6 +431,8 @@ def sweep() -> None:
     try:
         from .. import offers
         offers.housekeeping()  # own offers: restart stuck runs, erase old data
+        from .. import konto
+        konto.purge_old()
     except Exception:
         log.exception("offer housekeeping failed")
     with SessionLocal() as db:

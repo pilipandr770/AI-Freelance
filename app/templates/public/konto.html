@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Meine Aufträge – Felix{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Meine Aufträge</h1>
+  {% if email %}
+    <p class="muted">Angemeldet als {{ email }}</p>
+    {% if rows %}
+    <ul class="order-list">
+      {% for r in rows %}
+      <li>
+        <h2><a href="{{ r.url }}">{{ r.title }}</a></h2>
+        <p><span class="status {{ r.order.status }}">{{ r.label }}</span></p>
+        <p class="muted">Nr. {{ r.order.id }} · {{ r.order.created_at.strftime("%d.%m.%Y") }}{% if r.order.gross_cents %} · {{ eur(r.order.gross_cents) }}{% if r.order.paid_at %}, bezahlt am {{ r.order.paid_at.strftime("%d.%m.%Y") }}{% endif %}{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted">Rechnungen schickt Ihnen Stripe nach der Zahlung per E-Mail.</p>
+    {% else %}
+    <p>Zu dieser Adresse gibt es keine Aufträge.</p>
+    {% endif %}
+    <form method="post" action="/konto/abmelden">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="button">Abmelden</button>
+    </form>
+  {% elif sent %}
+    <p class="notice" role="status">Wenn es zu dieser Adresse Aufträge gibt, ist der Anmeldelink jetzt unterwegs. Er gilt {{ link_minutes }} Minuten.</p>
+    <p>Nichts angekommen? Sehen Sie im Spam-Ordner nach und prüfen Sie, ob Sie dieselbe Adresse wie bei der Bestellung eingegeben haben.</p>
+    <p><a href="/konto">Andere Adresse eingeben</a></p>
+  {% elif mail_ready %}
+    <p>Geben Sie die E-Mail-Adresse Ihrer Bestellung ein. Felix schickt Ihnen einen Link zum Anmelden, ein Passwort brauchen Sie nicht.</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/konto">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>E-Mail-Adresse <input type="email" name="email" autocomplete="email" required maxlength="255"></label>
+      <button class="button primary">Link schicken</button>
+    </form>
+  {% else %}
+    <p>Die Anmeldung per E-Mail ist gerade nicht verfügbar. Ihren Auftrag erreichen Sie über den Link aus der Bestellung. Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Anmelden – Felix{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Anmelden</h1>
+  {% if valid %}
+  <p>Mit einem Klick sehen Sie Ihre Aufträge.</p>
+  <form method="post" action="/konto/anmelden">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="code" value="{{ code }}">
+    <button class="button primary">Jetzt anmelden</button>
+  </form>
+  {% else %}
+  <p role="status">Dieser Link ist abgelaufen oder wurde schon benutzt.</p>
+  <p><a class="button primary" href="/konto">Neuen Link anfordern</a></p>
+  {% endif %}
+</article>
+{% endblock %}

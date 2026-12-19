@@ -33,8 +33,9 @@ class _StripQuery(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
             path = args[2].split("?", 1)[0] + ("?…" if "?" in args[2] else "")
-            if path.startswith("/auftrag/"):  # client status links are secrets
-                path = "/auftrag/…" + ("/" + path.rsplit("/", 1)[1] if path.count("/") > 2 else "")
+            for secret in ("/auftrag/", "/horoskop/", "/gesetze/"):  # client status links are secrets
+                if path.startswith(secret) and path != secret + "bedingungen":
+                    path = secret + "…" + ("/" + path.rsplit("/", 1)[1] if path.count("/") > 2 else "")
             record.args = args[:2] + (path,) + args[3:]
         return True
 
@@ -94,8 +95,10 @@ async def security_headers(request: Request, call_next):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
     if settings.cookie_secure:  # production runs behind HTTPS only
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
-    if request.url.path.startswith(("/auftrag/", "/admin")):
+    if request.url.path.startswith(("/auftrag/", "/admin", "/konto")):
         response.headers.setdefault("X-Robots-Tag", "noindex")
+    if request.url.path.startswith("/konto"):
+        response.headers.setdefault("Cache-Control", "no-store")
     response.headers.setdefault("Content-Security-Policy", (
         "default-src 'self'; img-src 'self' https: data:; style-src 'self'; form-action 'self' https:; "
         "frame-ancestors 'none'"
@@ -161,7 +164,7 @@ SITEMAP_PATHS = ["/", "/auftrag", "/impressum", "/datenschutz", "/agb", "/nutzun
 @app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 def robots_txt():
     # client status pages (/auftrag/<token>) and the admin must never be indexed
-    return (f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auftrag/\n\n"
+    return (f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auftrag/\nDisallow: /konto\n\n"
             f"Sitemap: {settings.base_url}/sitemap.xml\n")
 
 
@@ -682,3 +685,4 @@ _offers.mount()  # own offers (app/<key>/offer.py), unless switched off in SERVI
 from .media import routes as _media_routes  # noqa: E402,F401
 from .inbox import routes as _inbox_routes  # noqa: E402,F401
 from . import schedule as _schedule  # noqa: E402,F401
+from . import konto as _konto  # noqa: E402,F401
