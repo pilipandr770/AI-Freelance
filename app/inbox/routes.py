@@ -14,6 +14,7 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -374,6 +375,42 @@ def poll_threads() -> list[int]:
     return new_ids
 
 
+FB_COMMENT_MAX_AGE = timedelta(hours=24)
+
+
+def poll_facebook_comments() -> list[int]:
+    """Comments under the Page's posts are read here as well: Meta does not always deliver the feed webhook.
+    The external id is the same as the webhook's, so a comment is stored only once, whichever path is first."""
+    new_ids: list[int] = []
+    with SessionLocal() as db:
+        if automation_stopped(db):
+            return []
+        for conn in db.scalars(select(Connection).where(Connection.platform == "facebook")).all():
+            try:
+                provider = provider_for("meta")
+                comments = provider.recent_page_comments(conn.external_id, _fresh_token(db, conn, provider))
+            except (PublishError, OAuthError, httpx.HTTPError) as exc:
+                log.warning("facebook comment poll failed: %s", exc)
+                continue
+            for c in comments:
+                ext = f"facebook:comment:{c['id']}"
+                if c["ts"] is None or _now() - c["ts"] > FB_COMMENT_MAX_AGE:
+                    continue
+                if db.scalar(select(InboxItem.id).where(InboxItem.external_id == ext)):
+                    continue
+                item = InboxItem(platform="facebook", kind="comment", account_id=conn.external_id, external_id=ext,
+                                 sender_id=c["sender_id"], sender_name=c["sender_name"], ref_id=c["post_id"],
+                                 text=c["text"][:4000], received_at=_received(c["ts"]))
+                db.add(item)
+                try:
+                    db.commit()
+                except IntegrityError:  # the webhook stored it in the meantime
+                    db.rollback()
+                    continue
+                new_ids.append(item.id)
+    return new_ids
+
+
 def sweep() -> None:
     """Periodic: delete old items and recover items a restart left behind (never re-sends anything)."""
     try:
@@ -381,6 +418,11 @@ def sweep() -> None:
             process(item_id)
     except Exception:
         log.exception("threads poll failed")
+    try:
+        for item_id in poll_facebook_comments():
+            process(item_id)
+    except Exception:
+        log.exception("facebook comment poll failed")
     try:
         from ..schedule import publish_due
         publish_due()

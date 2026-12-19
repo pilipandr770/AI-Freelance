@@ -774,3 +774,49 @@ def test_threads_reply_limit_500_chars():
     assert replier.too_long(reply, "threads")
     assert replier.fits("comment", "x" * 500, "threads")
     assert not replier.fits("comment", "x" * 501, "threads")
+
+
+def test_facebook_page_comments_are_polled_answered_once_and_own_comments_skipped(client, accounts, notes):
+    from app.inbox import routes as inbox_routes
+    now = datetime.now(timezone.utc)
+    fmt = "%Y-%m-%dT%H:%M:%S+0000"
+    replies = []
+
+    def handler(req: httpx.Request):
+        path = req.url.path
+        if path.endswith(f"/{PAGE}/feed") and req.method == "GET":
+            assert "filter(toplevel)" in req.url.params["fields"]
+            return httpx.Response(200, json={"data": [{"id": f"{PAGE}_post1", "comments": {"data": [
+                {"id": "c1", "from": {"id": "u1", "name": "Erika"}, "message": "Gut gemacht!",
+                 "created_time": now.strftime(fmt)},
+                {"id": "c2", "from": {"id": PAGE, "name": "Felix KI"}, "message": "Danke!",
+                 "created_time": now.strftime(fmt)},
+                {"id": "c3", "from": {"id": "u2", "name": "Alt"}, "message": "Alter Kommentar",
+                 "created_time": (now - timedelta(days=2)).strftime(fmt)},
+            ]}}]})
+        if path.endswith("/c1/comments") and req.method == "POST":
+            replies.append(dict(httpx.QueryParams(req.content.decode())))
+            return httpx.Response(200, json={"id": "c1_r1"})
+        return httpx.Response(200, json={"data": []})
+    _mock(handler)
+    drafter()
+    with setting(inbox_autoreply=True):
+        inbox_routes.sweep()
+        inbox_routes.sweep()  # second round: nothing new
+    with SessionLocal() as db:
+        items = db.query(InboxItem).all()
+    assert [(i.platform, i.kind, i.external_id, i.sender_name, i.status) for i in items] == [
+        ("facebook", "comment", "facebook:comment:c1", "Erika", "auto_sent")]
+    assert len(replies) == 1 and replies[0]["message"].startswith("Der Check kostet")
+
+
+def test_facebook_comment_from_webhook_is_not_polled_again(client, accounts):
+    from app.inbox import routes as inbox_routes
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")
+    with SessionLocal() as db:
+        db.add(InboxItem(platform="facebook", kind="comment", account_id=PAGE, external_id="facebook:comment:c1",
+                         sender_id="u1", text="Gut gemacht!", status="auto_sent"))
+        db.commit()
+    _mock(lambda req: httpx.Response(200, json={"data": [{"id": "post1", "comments": {"data": [
+        {"id": "c1", "from": {"id": "u1", "name": "Erika"}, "message": "Gut gemacht!", "created_time": now}]}}]}))
+    assert inbox_routes.poll_facebook_comments() == []
