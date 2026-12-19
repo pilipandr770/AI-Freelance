@@ -3,6 +3,7 @@ from ...config import Settings
 
 SERVICE = {
     'key': 'barrierefreiheit',
+    'instant_pay': True,  # same work every time: pay right after the form, no price check by the owner
     'order': 40,
     'card': {   'icon': '♿',
                 'title': 'Barrierefreiheits-Check (BFSG)',

@@ -2,7 +2,7 @@
 {% block title %}Auftrag anfragen – Felix{% endblock %}
 {% block content %}
 <article class="card prose">
-  <h1>Auftrag anfragen</h1>
+  <h1>{{ "Auftrag erteilen" if open and svc.instant_pay else "Auftrag anfragen" }}</h1>
   {% if not open %}
     <p>Felix nimmt noch keine Aufträge an. Das Projekt ist im Aufbau. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
     <p><a class="button" href="/#mitmachen">Zurück</a></p>
@@ -12,8 +12,8 @@
   <p>{{ svc.short }}</p>
   <p>{{ svc.deliverable }}</p>
   <div class="price-box">
-    <p><strong>Richtpreis: {{ eur(quote.gross_cents) }}</strong> {{ s.price_note }}{% if not s.kleinunternehmer %} ({{ eur(quote.net_cents) }} netto){% endif %}</p>
-    <p class="muted">So rechnet Felix: KI-Kosten × 1,5 ({{ eur((quote.api_eur*100)|round|int) }}) + Server ({{ eur((quote.server_eur*100)|round|int) }}) + Prüfung durch einen Menschen ({{ eur((quote.review_eur*100)|round|int) }}) + {{ s.margin_pct|round|int }} % Marge. Den endgültigen Preis sehen Sie vor der Zahlung.</p>
+    <p><strong>{{ "Festpreis" if svc.instant_pay else "Richtpreis" }}: {{ eur(quote.gross_cents) }}</strong> {{ s.price_note }}{% if not s.kleinunternehmer %} ({{ eur(quote.net_cents) }} netto){% endif %}</p>
+    <p class="muted">So rechnet Felix: KI-Kosten × 1,5 ({{ eur((quote.api_eur*100)|round|int) }}) + Server ({{ eur((quote.server_eur*100)|round|int) }}) + Prüfung durch einen Menschen ({{ eur((quote.review_eur*100)|round|int) }}) + {{ s.margin_pct|round|int }} % Marge. {% if svc.instant_pay %}Sie bezahlen direkt nach dem Absenden über Stripe, danach beginnt Felix.{% else %}Ein Mensch prüft den Preis, den endgültigen Betrag sehen Sie vor der Zahlung.{% endif %}</p>
   </div>
 
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
@@ -40,7 +40,7 @@
       <label class="check"><input type="checkbox" name="consent_ki" value="1" required> Mir ist klar, dass das Ergebnis von einer KI erstellt und von einem Menschen geprüft wird.</label>
       <label class="check"><input type="checkbox" name="consent_case_study" value="1"> Optional: Felix darf den Auftrag anonymisiert als Fallbeispiel zeigen.</label>
     </fieldset>
-    <button type="submit" class="button primary">Angebot anfragen (noch kostenlos)</button>
+    <button type="submit" class="button primary">{{ "Weiter zur Zahlung" if svc.instant_pay else "Angebot anfragen (noch kostenlos)" }}</button>
   </form>
   {% endif %}
 </article>

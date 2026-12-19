@@ -3,6 +3,7 @@ from ...config import Settings
 
 SERVICE = {
     'key': 'website-waechter',
+    'instant_pay': True,  # same work every time: pay right after the form, no price check by the owner
     'order': 50,
     'card': {   'icon': '👁️',
                 'title': 'Website-Wächter: 6 Monate',

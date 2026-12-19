@@ -3,6 +3,7 @@ from ...config import Settings
 
 SERVICE = {
     'key': 'ki-testpanel',
+    'instant_pay': True,  # same work every time: pay right after the form, no price check by the owner
     'order': 30,
     'card': {   'icon': '👥',
                 'title': 'Marktforschung mit 200 KI-Personas',

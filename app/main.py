@@ -199,7 +199,7 @@ def llms_txt():
     ]
     for key, svc in SERVICES.items():
         price = pricing.eur(pricing.quote(svc, settings).gross_cents)
-        lines.append(f"- [{svc['title']}]({b}/auftrag?service={key}): {svc['short']} Richtpreis {price} ({settings.price_note.rstrip('.')}).")
+        lines.append(f"- [{svc['title']}]({b}/auftrag?service={key}): {svc['short']} {'Festpreis' if svc.get('instant_pay') else 'Richtpreis'} {price} ({settings.price_note.rstrip('.')}).")
     lines += [
         "",
         "## Über das Projekt",

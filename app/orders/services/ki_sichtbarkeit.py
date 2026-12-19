@@ -3,6 +3,7 @@ from ...config import Settings
 
 SERVICE = {
     'key': 'ki-sichtbarkeit',
+    'instant_pay': True,  # same work every time: pay right after the form, no price check by the owner
     'order': 10,
     'card': {   'icon': '🔎',
                 'title': 'SEO- und KI-Sichtbarkeits-Audit',

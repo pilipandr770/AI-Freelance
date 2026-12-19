@@ -8,8 +8,8 @@ from . import offers, partners
 from .config import Settings
 from .orders import pricing
 
-HOW_ORDERS_WORK = ("So läuft ein Auftrag für Unternehmen: Formular ausfüllen → ein Mensch prüft den Preis → Bezahlung "
-                   "per Stripe → die KI arbeitet → ein Mensch prüft das Ergebnis → Lieferung, meist in 1–3 Werktagen. "
+HOW_ORDERS_WORK = ("So läuft ein Auftrag für Unternehmen: Formular ausfüllen → Bezahlung "
+                   "per Stripe (bei Leistungen mit Richtpreis prüft vorher ein Mensch den Preis) → die KI arbeitet → ein Mensch prüft das Ergebnis → Lieferung, meist in 1–3 Werktagen. "
                    "Nur für Unternehmen (§ 14 BGB).")
 
 
@@ -24,7 +24,7 @@ def services_text(s: Settings) -> str:
         for key, svc in SERVICES.items():
             price = pricing.eur(pricing.quote(svc, s).gross_cents)
             extra = f" {svc['bot']}" if svc.get("bot") else ""
-            lines.append(f"- {svc['title']} – Richtpreis {price}. Was: {svc['short']} "
+            lines.append(f"- {svc['title']} – {'Festpreis' if svc.get('instant_pay') else 'Richtpreis'} {price}. Was: {svc['short']} "
                          f"Ergebnis: {svc.get('deliverable', '')}{extra} Link: {b}/auftrag?service={key}")
         lines.append(HOW_ORDERS_WORK)
     own = offers.installed(s)

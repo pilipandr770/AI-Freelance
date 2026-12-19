@@ -5,7 +5,8 @@ from app.orders import pricing, stripe_pay
 from app.orders.catalog import load
 from tests.test_orders import setting
 
-PAGES = ["/auftrag", "/auftrag?service=ki-check", "/horoskop", "/gesetze", "/agb", "/llms.txt"]
+PAGES = ["/auftrag", "/auftrag?service=ki-check", "/horoskop", "/gesetze", "/agb", "/llms.txt",
+         "/horoskop/bedingungen", "/gesetze/bedingungen"]
 
 
 def test_vat_rate_and_quote():
