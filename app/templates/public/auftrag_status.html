@@ -11,10 +11,10 @@
   {% if just_paid and order.status == "quoted" %}<p class="notice">Danke! Die Zahlung wird gerade bestätigt. Laden Sie die Seite in einer Minute neu.</p>{% endif %}
 
   {% if order.status == "new" %}
-    <p>Ein Mensch prüft jetzt den Preis. Richtwert: <strong>{{ eur(order.gross_cents) }}</strong> inkl. USt.</p>
+    <p>Ein Mensch prüft jetzt den Preis. Richtwert: <strong>{{ eur(order.gross_cents) }}</strong> {{ s.price_note }}</p>
   {% elif order.status == "quoted" %}
     <h2>Angebot</h2>
-    <p><strong>{{ eur(order.gross_cents) }}</strong> inkl. {{ s.vat_pct|round|int }} % USt. ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.)</p>
+    <p><strong>{{ eur(order.gross_cents) }}</strong> {{ s.price_note }}{% if not s.kleinunternehmer %} ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.){% endif %}</p>
     {% if order.owner_note %}<p>{{ order.owner_note }}</p>{% endif %}
     {% if stripe_ready %}
     <form method="post" action="/auftrag/{{ order.token }}/bezahlen">

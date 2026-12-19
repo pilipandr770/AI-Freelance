@@ -22,7 +22,7 @@
 
 <section class="card">
   <h2>Preis</h2>
-  <p>Aktuell: <strong>{{ eur(order.gross_cents) }}</strong> brutto ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.)</p>
+  <p>Aktuell: <strong>{{ eur(order.gross_cents) }}</strong> {% if s.kleinunternehmer %}{{ s.price_note }}{% else %}brutto ({{ eur(order.net_cents) }} netto + {{ eur(order.vat_cents) }} USt.){% endif %}</p>
   {% if breakdown %}<p class="muted">Formel: KI {{ "%.2f"|format(breakdown.api_eur) }} € + Server {{ "%.2f"|format(breakdown.server_eur) }} € + Prüfung {{ "%.2f"|format(breakdown.review_eur) }} € + Marge {{ "%.2f"|format(breakdown.margin_eur) }} €, aufgerundet.</p>{% endif %}
   {% if order.status in ("new", "quoted") %}
   <form method="post" action="/admin/orders/{{ order.id }}/quote">
