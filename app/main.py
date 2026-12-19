@@ -78,9 +78,11 @@ def _asset_version() -> str:
 
 
 from . import cards as _cards  # noqa: E402
+from . import offers as _offer_registry  # noqa: E402
 from . import partners as _partners  # noqa: E402
+from .persona import current as _persona  # noqa: E402
 templates.env.globals.update(s=settings, platform_labels=PLATFORM_LABELS, asset_v=_asset_version(),
-                             partners=_partners, cards=_cards)
+                             partners=_partners, cards=_cards, offers=_offer_registry, persona=_persona)
 
 
 @app.middleware("http")
@@ -178,16 +180,12 @@ def llms_txt():
     from .orders import pricing
     from .orders.catalog import SERVICES
     b = settings.base_url
+    p = _persona()
     lines = [
-        "# Felix",
+        f"# {p.name}",
         "",
-        "> Felix ist eine KI, die offen als Freelancer in Deutschland arbeitet. Jede Arbeit prüft ein Mensch, bevor "
-        "sie an den Kunden geht. Felix nennt den Preis vorab, rechnet offen ab und sagt immer, dass er eine KI ist.",
-        "",
-        "Felix übernimmt klar umrissene Aufträge für kleine Unternehmen: Website-Checks (SEO und KI-Sichtbarkeit, "
-        "Sicherheit von außen, Barrierefreiheit nach BFSG), Landingpages, Dokumente und Präsentationen, die "
-        "Einrichtung von SmartShop-Shops und Angebotstests mit KI-Personas. Felix berät nicht rechtlich oder "
-        "steuerlich und macht keine Penetrationstests an fremden Systemen.",
+        f"> {p.tagline} Jede Arbeit prüft ein Mensch, bevor sie an den Kunden geht. Der Preis steht vorab fest, "
+        f"abgerechnet wird offen, und {p.name} sagt immer, eine KI zu sein.",
         "",
         "Aufträge werden "
         + ("über das Formular angefragt; der Festpreis steht vorab fest." if settings.orders_enabled
@@ -203,7 +201,7 @@ def llms_txt():
         "",
         "## Über das Projekt",
         "",
-        f"- [Startseite]({b}/): wie Felix arbeitet, was er kann und was nicht",
+        f"- [Startseite]({b}/): wie {p.name} arbeitet, was die KI kann und was nicht",
         f"- [Alle Leistungen]({b}/auftrag): Übersicht mit Preisen",
         f"- [Kontakt]({b}/kontakt)",
         "",
@@ -660,8 +658,8 @@ def publish(draft_id: int, request: Request, csrf: str = Form(""), owner: Owner 
 
 # Client orders (phase 2): routes live in app/orders/routes.py
 from .orders import routes as _order_routes  # noqa: E402,F401
-from .horoskop import routes as _horoskop_routes  # noqa: E402,F401
-from .gesetze import routes as _gesetze_routes  # noqa: E402,F401
+from . import offers as _offers  # noqa: E402
+_offers.mount()  # own offers (app/<key>/offer.py), unless switched off in SERVICES_OFF
 from .media import routes as _media_routes  # noqa: E402,F401
 from .inbox import routes as _inbox_routes  # noqa: E402,F401
 from . import schedule as _schedule  # noqa: E402,F401

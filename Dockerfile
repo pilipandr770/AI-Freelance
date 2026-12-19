@@ -4,6 +4,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY persona ./persona
 RUN useradd --system --uid 10001 felix && mkdir -p /srv/data && chown felix /srv/data
 USER felix
 EXPOSE 8000
