@@ -764,3 +764,16 @@ def test_carousel_writer_gets_the_same_facts():
 
     carousel.plan("Thema", "", 2, 0, settings, write=fake_write)
     assert "Frieda" in seen["system"] and "/horoskop" in seen["system"]
+
+
+def test_threads_limit_is_500_characters_with_note():
+    from app.inbox import replier
+    reply = "Hallo! " + "Ich helfe gern bei Fragen zu meinen Leistungen. " * 10  # about 490 characters
+    final = replier.with_note(reply)
+    assert 500 < len(final) < 1000
+    assert replier.fits("comment", final)  # Facebook/Instagram comments: fine
+    assert not replier.fits("comment", final, "threads")
+    assert replier.too_long(reply, "threads") and not replier.too_long(reply)
+    for lang in ("de", "en", "ru", "uk"):  # the fixed handoff text must fit a Threads reply
+        text = replier.HANDOFF_TEXTS[lang].format(email="info@example.com")
+        assert replier.fits("comment", replier.with_note(text), "threads"), lang

@@ -56,9 +56,9 @@ def _drafter():
     return getattr(app.state, "inbox_drafter", None) or replier.draft
 
 
-def _shortener():
+def _shortener(platform: str = ""):
     """Tests replace app.state.inbox_shortener with a fake (no Claude call)."""
-    return getattr(app.state, "inbox_shortener", None) or (lambda text: replier.shorten(text, settings))
+    return getattr(app.state, "inbox_shortener", None) or (lambda text: replier.shorten(text, settings, platform=platform))
 
 
 def _transcriber():
@@ -190,10 +190,10 @@ def process(item_id: int) -> None:
             audit(db, "agent", "inbox_ignored", f"#{item.id} {item.platform}/{item.kind}: {item.reason[:200]}")
             return
         if (item.category in ("simple", "handoff") and item.reply_text and not replier.human_topic(item.text)
-                and replier.too_long(item.reply_text)):
+                and replier.too_long(item.reply_text, item.platform)):
             # too long for an automatic DM (Instagram: 1000 bytes, Cyrillic is twice as long): shorten once
             try:
-                short = _shortener()(item.reply_text)
+                short = _shortener(item.platform)(item.reply_text)
             except Exception as exc:
                 log.warning("inbox shorten %s failed: %s", item_id, type(exc).__name__)
                 short = ""
@@ -201,7 +201,7 @@ def process(item_id: int) -> None:
                 item.reply_text = short
                 item.reason = f"{item.reason} · gekürzt".strip(" ·")
                 db.commit()
-        action, text, why = replier.plan(item.category, item.text, item.reply_text, settings)
+        action, text, why = replier.plan(item.category, item.text, item.reply_text, settings, item.platform)
         ok = action != "review"
         if action == "handoff":
             item.reply_text = text  # also the draft the owner sees if it does not go out automatically
@@ -267,8 +267,9 @@ def _send(db: Session, item: InboxItem, text: str, actor: str) -> str:
     error = ""
     if not (text or "").strip():
         error = "Antwort ist leer."
-    elif not replier.fits(item.kind, final):
-        error = ("Antwort zu lang: Direktnachrichten höchstens 1000 Byte inkl. KI-Hinweis."
+    elif not replier.fits(item.kind, final, item.platform):
+        error = ("Antwort zu lang: Threads erlaubt höchstens 500 Zeichen inkl. KI-Hinweis." if item.platform == "threads"
+                 else "Antwort zu lang: Direktnachrichten höchstens 1000 Byte inkl. KI-Hinweis."
                  if item.kind == "dm" else "Antwort zu lang.")
     elif item.kind == "dm" and not _window_open(db, item):
         error = "24-Stunden-Fenster von Meta ist abgelaufen: bitte direkt in der App antworten."

@@ -46,6 +46,7 @@ def lang_of(text: str) -> str:
 MAX_REPLY = 900  # characters for automatic replies; short answers read better anyway
 DM_MAX_BYTES = 1000  # Meta: text DMs at most 1000 UTF-8 bytes (including the AI note)
 COMMENT_MAX_CHARS = 2000
+THREADS_MAX_CHARS = 500  # Threads API: a post or reply has at most 500 characters (including the AI note)
 
 SYSTEM = """Du bist {name}, eine KI. Wer du bist, deine Rolle, Geschichte und dein Ziel stehen in deiner Persona
 (unten in den Fakten). Betreiber: {owner}.
@@ -169,6 +170,8 @@ def draft(platform: str, kind: str, text: str, s: Settings, *, history: list[tup
     client = client or anthropic.Anthropic(api_key=s.anthropic_api_key)
     label = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads"}.get(platform, platform)
     what = "Direktnachricht" if kind == "dm" else "Kommentar"
+    if platform == "threads":  # the API refuses longer replies; the code adds the AI note on top
+        what += " (Threads: deine Antwort höchstens 380 Zeichen)"
     msg = client.beta.messages.create(
         model=s.claude_model, max_tokens=4000,
         system=SYSTEM.format(name=_persona(s).name, owner=s.owner_name, platform=label, facts=facts(s)),
@@ -200,7 +203,9 @@ def _cost(msg, s: Settings) -> dict:
             "api_cost_eur": round(usd * s.usd_eur, 5)}
 
 
-def fits(kind: str, final: str) -> bool:
+def fits(kind: str, final: str, platform: str = "") -> bool:
+    if platform == "threads":
+        return len(final) <= THREADS_MAX_CHARS
     if kind == "dm":
         return len(final.encode("utf-8")) <= DM_MAX_BYTES
     return len(final) <= COMMENT_MAX_CHARS
@@ -250,39 +255,45 @@ def allowed_links(s: Settings) -> tuple[str, ...]:
     return tuple(h.rstrip("/") for h in hosts)
 
 
-def too_long(reply: str) -> bool:
-    """True if the reply (with the AI note) does not fit an automatic direct message."""
+def too_long(reply: str, platform: str = "") -> bool:
+    """True if the reply (with the AI note) does not fit an automatic direct message (or a Threads reply)."""
     final = with_note(reply)
-    return len(final) > MAX_REPLY or not fits("dm", final)
+    return len(final) > MAX_REPLY or not fits("dm", final, platform)
 
 
-def shorten(reply: str, s: Settings, *, client: anthropic.Anthropic | None = None) -> str:
+def shorten(reply: str, s: Settings, *, client: anthropic.Anthropic | None = None, platform: str = "") -> str:
     """One extra model call: the same answer, shorter, so that it fits an automatic DM (byte limit, Cyrillic = 2 bytes
     per letter). Returns "" if the model refuses or fails; the caller then hands the message to the owner."""
     client = client or anthropic.Anthropic(api_key=s.anthropic_api_key)
-    budget = DM_MAX_BYTES - len((AI_NOTES["uk"] + "\n\n").encode("utf-8")) - 40  # room for the longest AI note
+    if platform == "threads":  # Threads counts characters: 500 including the AI note
+        budget = THREADS_MAX_CHARS - max(len(n) for n in AI_NOTES.values()) - 20
+        unit = "%d Zeichen" % budget
+    else:
+        budget = DM_MAX_BYTES - len((AI_NOTES["uk"] + "\n\n").encode("utf-8")) - 40  # room for the longest AI note
+        unit = "%d Byte UTF-8 (kyrillische Buchstaben zählen 2 Byte)" % budget
     msg = client.beta.messages.create(
         model=s.claude_model, max_tokens=2000,
-        system=("Kürze die Antwort auf höchstens %d Byte UTF-8 (kyrillische Buchstaben zählen 2 Byte). Gleiche Sprache, "
+        system=("Kürze die Antwort auf höchstens %s. Gleiche Sprache, "
                 "gleicher Ton, gleiche Fakten, keine neuen Links oder Behauptungen; behalte nur das Wichtigste. "
-                "Gib NUR den gekürzten Text zurück." % budget),
+                "Gib NUR den gekürzten Text zurück." % unit),
         messages=[{"role": "user", "content": f"<antwort>\n{reply}\n</antwort>"}],
         output_config={"effort": "low"}, thinking={"type": "adaptive"},
         betas=["server-side-fallback-2026-07-01"], fallbacks="default")
     if msg.stop_reason == "refusal":
         return ""
     out = "".join(b.text for b in msg.content if b.type == "text").strip()
-    return out if len(out.encode("utf-8")) <= budget else ""
+    size = len(out) if platform == "threads" else len(out.encode("utf-8"))
+    return out if size <= budget else ""
 
 
-def may_autosend(category: str, incoming_text: str, reply: str, s: Settings) -> tuple[bool, str]:
+def may_autosend(category: str, incoming_text: str, reply: str, s: Settings, platform: str = "") -> tuple[bool, str]:
     if category != "simple":
         return False, f"{P.name} stuft es nicht als einfache Frage ein."
     if not reply:
         return False, "Keine Antwort."
     if HUMAN_WORDS.search(incoming_text) or HUMAN_WORDS.search(reply):
         return False, "Thema ist immer für den Menschen (Geld, Recht, Datenschutz …)."
-    if len(with_note(reply)) > MAX_REPLY or not fits("dm", with_note(reply)):
+    if len(with_note(reply)) > MAX_REPLY or not fits("dm", with_note(reply), platform):
         return False, "Antwort zu lang für eine automatische Antwort."
     links = re.findall(r"https?://\S+", reply, re.I)
     allowed = tuple(h.lower() + "/" for h in allowed_links(s))
@@ -312,7 +323,7 @@ def handoff_text(s: Settings, incoming_text: str = "") -> str:
     return HANDOFF_TEXTS[lang_of(incoming_text)].format(email=s.owner_email)
 
 
-def plan(category: str, incoming_text: str, reply: str, s: Settings) -> tuple[str, str, str]:
+def plan(category: str, incoming_text: str, reply: str, s: Settings, platform: str = "") -> tuple[str, str, str]:
     """Route one drafted item: ("answer" | "handoff" | "review", text to send, reason).
 
     answer: the bot's reply goes out. handoff: a reply goes out and the owner takes over. review: nothing is sent, the
@@ -321,7 +332,7 @@ def plan(category: str, incoming_text: str, reply: str, s: Settings) -> tuple[st
         return "review", "", f"{P.name} antwortet hier bewusst nicht selbst."
     if human_topic(incoming_text) or human_topic(reply):
         return "handoff", handoff_text(s, incoming_text), f"Thema für dich (Geld, Recht, Datenschutz …): {P.name} hat übergeben."
-    ok, why = may_autosend("simple", incoming_text, reply, s)
+    ok, why = may_autosend("simple", incoming_text, reply, s, platform)
     if not ok:
         return "review", "", why
     if category == "handoff":
