@@ -25,6 +25,13 @@ class Settings:
     hosting_provider: str = field(default_factory=lambda: _env("HOSTING_PROVIDER", "[Hosting-Anbieter in .env eintragen]"))
     owner_vat_id: str = field(default_factory=lambda: _env("OWNER_VAT_ID", "DE456902445"))
 
+    # Persona folder (see docs/PERSONA.md); empty = the bundled Felix persona
+    persona_dir: str = field(default_factory=lambda: _env("PERSONA_DIR"))
+    # Switch services on and off without code: empty = all. SERVICES_ENABLED lists order-catalog keys,
+    # OFFERS_ENABLED lists extra offer packages (app/<name>/offer.py)
+    services_enabled: str = field(default_factory=lambda: _env("SERVICES_ENABLED"))
+    offers_enabled: str = field(default_factory=lambda: _env("OFFERS_ENABLED", "horoskop,gesetze"))
+
     # Savings goal for Felix's colleague Frieda, shown on the home page (EUR, whole numbers)
     frieda_goal_eur: int = field(default_factory=lambda: int(_env("FRIEDA_GOAL_EUR", "1000") or 1000))
     frieda_saved_eur: int = field(default_factory=lambda: int(_env("FRIEDA_SAVED_EUR", "0") or 0))

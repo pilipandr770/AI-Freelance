@@ -452,7 +452,9 @@ def test_conversation_history_is_passed(client, accounts, sent):
 
 def test_facts_know_owner_role_and_ai_act():
     f = replier.facts(settings)
-    assert settings.owner_name in f and "Art. 50" in f and "nie jemanden von mir aus an" in f
+    assert settings.owner_name in f and "Frieda" in f
+    prompt = replier.system_prompt("Instagram", settings)  # AI Act and capabilities are fixed code, not persona text
+    assert "Art. 50" in prompt and "nie jemanden von dir aus an" in prompt
 
 
 def test_telegram_only_to_owner():
@@ -497,7 +499,7 @@ def test_self_disclosure_reply_is_sent_without_extra_note(client, accounts, sent
 def test_facts_tell_story_privacy_and_impressum():
     f = replier.facts(settings)
     assert "/impressum" in f and "öffentliche Person" in f and "Frieda" in f and "Roboter" in f
-    assert "Daten anderer Kunden" in f and "nicht mit Spenden" in f
+    assert "nicht mit Spenden" in f and "Daten anderer Kunden" in replier.system_prompt("Instagram", settings)
     assert "nie als Mensch aus" in replier.SYSTEM and "andere Kunden" in replier.SYSTEM
 
 

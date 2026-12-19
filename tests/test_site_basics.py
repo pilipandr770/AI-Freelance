@@ -51,7 +51,7 @@ def test_empfehlungen_marked_as_werbung(client):
 
 def test_offer_cards_are_whole_links_and_new_offers_are_one_entry(client):
     import re
-    from app.cards import CATALOG
+    from app.orders.catalog import SERVICES as CATALOG
     from tests.test_orders import setting
     html = client.get("/").text
     section = html.split('id="angebote"', 1)[1].split("</section>", 1)[0]

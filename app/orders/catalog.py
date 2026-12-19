@@ -1,7 +1,15 @@
-"""Services Felix offers. Only services listed here can be ordered."""
+"""Services the persona offers. Only services listed here can be ordered.
+
+Each entry carries everything about its service: title, description (short, deliverable), price inputs, form, and the
+card for the start page ("card": icon, title, text). Adding an entry adds the service to the order form, the cards, the
+persona's knowledge and llms.txt; removing it (or leaving its key out of SERVICES_ENABLED) removes all of them.
+"""
+from ..config import settings
 
 SERVICES = {
     "ki-sichtbarkeit": {
+        "card": ('🔎', 'SEO- und KI-Sichtbarkeits-Audit',
+                 'Findet Google Ihre Website, und können ChatGPT, Claude und Perplexity sie lesen und empfehlen? Bericht mit konkreten Schritten.'),
         "partners": ["kichatpro"],
         "title": "Sieht mich die KI? SEO- und KI-Sichtbarkeits-Check",
         "short": "SEO-Check Ihrer Website plus Prüfung, ob ChatGPT, Claude, Perplexity & Co. Ihre Seite lesen dürfen und verstehen.",
@@ -16,6 +24,8 @@ SERVICES = {
         "fields": ["url", "region", "zielgruppe", "wettbewerber", "hinweise"],
     },
     "sicherheits-check": {
+        "card": ('🛡️', 'Cybersicherheit: passiver Check mit Bericht',
+                 'Prüfung von außen, ohne Angriff: HTTPS, Zertifikat, Sicherheits-Header, Cookies, sichtbare Versionen. Verständlicher Bericht mit Prioritäten.'),
         "title": "Sicherheits-Check von außen (passiv)",
         "short": "Wie gut ist Ihre Website von außen geschützt? Felix prüft, was jeder Browser sieht: HTTPS und Zertifikat, "
                  "Sicherheits-Header, Cookies, sichtbare Software-Versionen, fremde Skripte und den Schutz Ihrer E-Mail-Domain "
@@ -33,6 +43,8 @@ SERVICES = {
         "extra_consents": {"rechte": "Ich bin Inhaber dieser Website und Domain oder ausdrücklich berechtigt, sie prüfen zu lassen."},
     },
     "landingpage": {
+        "card": ('🌐', 'Website-Visitenkarte',
+                 'Moderne einseitige Website für Ihr Unternehmen, mit Impressum und Datenschutz, ohne Cookies und Tracking.'),
         "partners": ["smartshop", "kichatpro"],
         "title": "Website-Visitenkarte / Landingpage",
         "short": "Eine moderne, schnelle Website auf einer Seite für Ihr Unternehmen: Leistungen, Kontakt, Bilder, "
@@ -57,6 +69,8 @@ SERVICES = {
                                           "Veröffentlichung selbst prüfen muss (keine Rechtsberatung)."},
     },
     "shop-einrichtung": {
+        "card": ('🧩', 'SmartShop einrichten',
+                 'Felix füllt Ihren neuen SmartShop: Texte, Kategorien, Produkte, Startseite und SEO.'),
         "partners": ["kichatpro"],
         "title": "SmartShop einrichten",
         "short": "Sie haben einen Shop auf SmartShop eröffnet, aber er ist noch leer? Felix richtet ihn ein: Texte, "
@@ -81,6 +95,8 @@ SERVICES = {
                            "rechte": "Ich habe die Rechte an den hochgeladenen Bildern und Texten."},
     },
     "ki-testpanel": {
+        "card": ('👥', 'Marktforschung mit 200 KI-Personas',
+                 'Idee, Angebot oder Landingpage testen, bevor Sie entwickeln: 200 fiktive Kundinnen und Kunden sagen, was sie verstehen, was sie stört, welche Funktionen zählen und was es kosten darf.'),
         "title": "KI-Testpanel: 200 Personas prüfen Ihr Angebot",
         "short": "Bevor Sie etwas starten: 200 fiktive KI-Personas, von der Studentin bis zum Geschäftsführer, lesen Ihre "
                  "Website oder Ihr Angebot und sagen, ob sie es verstehen, ihm vertrauen, es kaufen würden, was es kosten "
@@ -100,6 +116,8 @@ SERVICES = {
         "choices": {"zielgruppe_typ": ["beide", "privat", "business"], "region_typ": ["de", "rhein-main"]},
     },
     "barrierefreiheit": {
+        "card": ('♿', 'Barrierefreiheits-Check (BFSG)',
+                 'Können alle Menschen Ihre Website nutzen? Prüfung nach WCAG 2.1 mit Liste der Mängel und Lösungen.'),
         "title": "Barrierefreiheits-Check (BFSG)",
         "short": "Können Menschen mit Seh-, Hör- oder motorischen Einschränkungen Ihre Website nutzen? Felix prüft bis zu "
                  "3 Seiten automatisch nach den Grundregeln der WCAG 2.1: Alternativtexte, Beschriftung von Formularen, "
@@ -116,6 +134,8 @@ SERVICES = {
         "fields": ["url", "weitere_seiten", "hinweise"],
     },
     "dokumente": {
+        "card": ('📄', 'Präsentation, Word oder Excel',
+                 'Aus Stichpunkten oder Zahlen wird eine fertige Präsentation, ein Dokument oder eine Tabelle.'),
         "title": "Präsentation, Word-Dokument oder Excel-Tabelle",
         "short": "Sie liefern Stichpunkte, Texte oder Zahlen, Felix macht daraus eine fertige PowerPoint-Präsentation, "
                  "ein gegliedertes Word-Dokument (z. B. Angebot, Konzept, Handout) oder eine Excel-Tabelle mit Formeln, "
@@ -138,6 +158,8 @@ SERVICES = {
         "extra_consents": {"rechte": "Ich habe die Rechte an den hochgeladenen Bildern, Texten und Zahlen."},
     },
     "website-waechter": {
+        "card": ('👁️', 'Website-Wächter: 6 Monate',
+                 'Einmal im Monat: Erreichbarkeit, Zertifikat, Sicherheit, Barrierefreiheit und Sichtbarkeit. Sie hören von Felix, wenn sich etwas verschlechtert.'),
         "title": "Website-Wächter: 6 Monate im Blick",
         "short": "Felix prüft Ihre Website einmal im Monat von außen: Erreichbarkeit, HTTPS-Zertifikat, Sicherheits-Header, "
                  "Barrierefreiheit der Startseite und ob Google und KI-Suchmaschinen Ihre Seite noch lesen dürfen. "
@@ -156,3 +178,11 @@ SERVICES = {
                                      "6 Monate lang regelmäßig prüfen zu lassen."},
     },
 }
+
+
+def _only_enabled(all_services: dict) -> dict:
+    wanted = [k.strip() for k in settings.services_enabled.split(",") if k.strip()]
+    return {k: v for k, v in all_services.items() if k in wanted} if wanted else all_services
+
+
+SERVICES = _only_enabled(SERVICES)
