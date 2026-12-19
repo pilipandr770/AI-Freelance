@@ -362,7 +362,7 @@ def order_quote(order_id: int, request: Request, background: BackgroundTasks, cs
     audit(db, owner.email, "order_quoted", f"#{order.id} {pricing.eur(order.gross_cents)}")
     background.add_task(_notify, order.customer_email, f"Ihr Angebot für Auftrag #{order.id}",
                         f"Guten Tag {order.customer_name},\n\nder Preis für Ihren Auftrag steht fest: "
-                        f"{pricing.eur(order.gross_cents)} inkl. {settings.vat_pct:g} % USt.\n"
+                        f"{pricing.eur(order.gross_cents)} {settings.price_note}\n"
                         f"Hier können Sie bezahlen und den Stand verfolgen:\n{_status_link(order)}")
     return _back(order_id)
 

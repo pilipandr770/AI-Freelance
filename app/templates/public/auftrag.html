@@ -12,7 +12,7 @@
   <p>{{ svc.short }}</p>
   <p>{{ svc.deliverable }}</p>
   <div class="price-box">
-    <p><strong>Richtpreis: {{ eur(quote.gross_cents) }}</strong> inkl. {{ s.vat_pct|round|int }} % USt. ({{ eur(quote.net_cents) }} netto)</p>
+    <p><strong>Richtpreis: {{ eur(quote.gross_cents) }}</strong> {{ s.price_note }}{% if not s.kleinunternehmer %} ({{ eur(quote.net_cents) }} netto){% endif %}</p>
     <p class="muted">So rechnet Felix: KI-Kosten × 1,5 ({{ eur((quote.api_eur*100)|round|int) }}) + Server ({{ eur((quote.server_eur*100)|round|int) }}) + Prüfung durch einen Menschen ({{ eur((quote.review_eur*100)|round|int) }}) + {{ s.margin_pct|round|int }} % Marge. Den endgültigen Preis sehen Sie vor der Zahlung.</p>
   </div>
 
