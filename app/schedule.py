@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .db import SessionLocal, get_db
-from .main import _draft, app, current_owner, publish_draft, require_csrf
+from .main import _draft, app, current_owner, publish_draft, require_csrf, take_ticked_targets
 from .models import Draft, DraftSchedule, Owner
 from .services import audit, automation_stopped
 
@@ -65,6 +65,7 @@ def parse_local(value: str, now: datetime | None = None) -> datetime:
 
 @app.post("/admin/drafts/{draft_id}/schedule")
 def schedule_draft(draft_id: int, request: Request, publish_at: str = Form(""), csrf: str = Form(""),
+                   targets: list[int] = Form(default=[]), targets_shown: str = Form(""),
                    owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     require_csrf(request, csrf)
     draft = _draft(db, draft_id)
@@ -74,6 +75,7 @@ def schedule_draft(draft_id: int, request: Request, publish_at: str = Form(""), 
         at = parse_local(publish_at)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+    take_ticked_targets(db, draft, owner.email, targets, targets_shown)
     row = schedule_of(db, draft.id)
     if row is None:
         db.add(DraftSchedule(draft_id=draft.id, publish_at=at, created_by=owner.email))
