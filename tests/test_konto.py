@@ -128,3 +128,8 @@ def test_secret_links_stay_out_of_the_access_log():
         rec = logging.LogRecord("uvicorn.access", 20, "", 0, "", ("1.2.3.4", "GET", path, "1.1", 200), None)
         flt.filter(rec)
         assert rec.args[2] == shown
+
+
+def test_privacy_policy_names_the_mail_provider(client):
+    page = client.get("/datenschutz").text
+    assert "Zoho Corporation GmbH" in page and "Gmail" not in page
