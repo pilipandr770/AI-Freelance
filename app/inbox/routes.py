@@ -387,17 +387,10 @@ def sweep() -> None:
     except Exception:
         log.exception("scheduled publishing failed")
     try:
-        from ..horoskop.routes import purge_old, recover_stale
-        recover_stale()
-        purge_old()
+        from .. import offers
+        offers.housekeeping()  # own offers: restart stuck runs, erase old data
     except Exception:
-        log.exception("horoskop housekeeping failed")
-    try:
-        from ..gesetze.routes import purge_old as gesetze_purge, recover_stale as gesetze_recover
-        gesetze_recover()
-        gesetze_purge()
-    except Exception:
-        log.exception("gesetze housekeeping failed")
+        log.exception("offer housekeeping failed")
     with SessionLocal() as db:
         _cleanup(db)
         stale = _now() - timedelta(minutes=STALE_MINUTES)

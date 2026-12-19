@@ -51,13 +51,14 @@ def test_empfehlungen_marked_as_werbung(client):
 
 def test_offer_cards_are_whole_links_and_new_offers_are_one_entry(client):
     import re
-    from app.cards import CATALOG
+    from app.orders.catalog import SERVICES
     from tests.test_orders import setting
     html = client.get("/").text
     section = html.split('id="angebote"', 1)[1].split("</section>", 1)[0]
     links = re.findall(r'<a class="offer-card[^"]*" href="([^"]+)"', section)
-    assert links[:2] == ["/auftrag?service=ki-sichtbarkeit", "/auftrag?service=sicherheits-check"]  # owner's order
-    assert len([u for u in links if u.startswith("/auftrag?service=")]) == len(CATALOG)
+    assert links[:3] == ["/auftrag?service=ki-sichtbarkeit", "/auftrag?service=sicherheits-check",
+                         "/auftrag?service=ki-testpanel"]  # owner's order
+    assert len([u for u in links if u.startswith("/auftrag?service=")]) == len([k for k, v in SERVICES.items() if v.get("card")])
     assert "/horoskop" in links and "/gesetze" in links and any("kichatpro.de" in u for u in links) and any("shop.andrii-it.de" in u for u in links)
     assert "9,99 €" in section and "ab " in section and ">bald<" in section  # orders and horoscope still closed
     assert "Kundensupport per WhatsApp" in section and section.count(">Werbung<") == 2 and "Provision" in section

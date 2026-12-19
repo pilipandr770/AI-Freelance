@@ -26,6 +26,12 @@ class Settings:
     owner_vat_id: str = field(default_factory=lambda: _env("OWNER_VAT_ID", "DE456902445"))
 
     # Savings goal for Felix's colleague Frieda, shown on the home page (EUR, whole numbers)
+    # Who the blogger is: persona/<PERSONA>/persona.md (or a mounted folder in PERSONA_DIR), see persona/README.md
+    persona: str = field(default_factory=lambda: _env("PERSONA", "felix"))
+    persona_dir: str = field(default_factory=lambda: _env("PERSONA_DIR"))
+    # Services switched off (comma-separated keys): gone from site, order form and the bot's knowledge
+    services_off: tuple = field(default_factory=lambda: tuple(
+        k.strip() for k in _env("SERVICES_OFF").split(",") if k.strip()))
     frieda_goal_eur: int = field(default_factory=lambda: int(_env("FRIEDA_GOAL_EUR", "1000") or 1000))
     frieda_saved_eur: int = field(default_factory=lambda: int(_env("FRIEDA_SAVED_EUR", "0") or 0))
 

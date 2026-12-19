@@ -43,16 +43,8 @@ templates.env.filters["markdown"] = lambda text: _md.render(text or "")
 def _order_runners() -> dict:
     """Service key -> callable(inputs) -> (markdown, usage). Tests replace app.state.order_runners."""
     runners = getattr(app.state, "order_runners", None)
-    if runners is None:
-        from . import a11y, documents, ki_check, landing, panel, seccheck
-        runners = {"ki-sichtbarkeit": lambda inputs: ki_check.run(inputs, settings),
-                   "sicherheits-check": lambda inputs: seccheck.run(inputs, settings),
-                   "landingpage": lambda inputs: landing.run(inputs, settings),
-                   "shop-einrichtung": lambda inputs: shop_setup.run(inputs, settings, inputs.pop("_secret", "")),
-                   "ki-testpanel": lambda inputs: panel.run(inputs, settings),
-                   "barrierefreiheit": lambda inputs: a11y.run(inputs, settings),
-                   "dokumente": lambda inputs: documents.run(inputs, settings),
-                   "website-waechter": lambda inputs: waechter.run(inputs, settings)}
+    if runners is None:  # each service file brings its own run(inputs, settings)
+        runners = {key: (lambda inputs, run=svc["run"]: run(inputs, settings)) for key, svc in SERVICES.items()}
     return runners
 
 
@@ -240,13 +232,10 @@ async def stripe_webhook(request: Request, background: BackgroundTasks, db: Sess
         raise HTTPException(400, "invalid signature")
     if event.get("type") in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         obj = event["data"]["object"]
-        if (obj.get("metadata") or {}).get("horoskop_id"):  # horoscope orders are handled in app/horoskop
-            from ..horoskop.routes import handle_stripe_event
-            handle_stripe_event(db, obj, background)
-            return {"ok": True}
-        if (obj.get("metadata") or {}).get("gesetze_id"):  # law preparation orders are handled in app/gesetze
-            from ..gesetze.routes import handle_stripe_event as gesetze_event
-            gesetze_event(db, obj, background)
+        from .. import offers
+        handler = offers.stripe_handler(obj.get("metadata") or {})  # own offers (horoscope, …) handle their payments
+        if handler:
+            handler(db, obj, background)
             return {"ok": True}
         order_id = int((obj.get("metadata") or {}).get("order_id") or 0)
         order = db.get(Order, order_id)
