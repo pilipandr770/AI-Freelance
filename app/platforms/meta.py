@@ -196,6 +196,24 @@ class MetaProvider(Provider):
             return str(data.get("id", ""))
         raise PublishError(f"Antworten auf {platform}/{kind} nicht möglich.")
 
+    def recent_page_comments(self, page_id: str, token: str, *, max_posts: int = 25) -> list[dict]:
+        """Top-level comments under the Page's recent posts: [{id, text, sender_id, sender_name, ts, post_id}].
+        Fallback for the feed webhook, which Meta does not always deliver; the Page's own comments are skipped."""
+        data = check(self.http.get(f"{self.graph}/{page_id}/feed", params={
+            "fields": "id,comments.filter(toplevel).limit(25){id,from,message,created_time}",
+            "limit": max_posts, "access_token": token}), PublishError)
+        out = []
+        for post in data.get("data") or []:
+            for c in (post.get("comments") or {}).get("data") or []:
+                frm = c.get("from") or {}
+                sender = str(frm.get("id", ""))
+                text = (c.get("message") or "").strip()
+                if not c.get("id") or not text or sender == page_id:
+                    continue
+                out.append({"id": str(c["id"]), "text": text, "sender_id": sender, "sender_name": frm.get("name", ""),
+                            "ts": parse_graph_ts(c.get("created_time")), "post_id": str(post.get("id", ""))})
+        return out
+
     def subscribe_page(self, page_id: str, token: str) -> None:
         """Subscribe the Page (and its linked Instagram account) to message and comment webhooks for this app."""
         check(self.http.post(f"{self.graph}/{page_id}/subscribed_apps",
@@ -209,3 +227,11 @@ def parse_expiry(seconds) -> datetime | None:
     if not seconds:
         return None
     return datetime.now(timezone.utc) + timedelta(seconds=int(seconds))
+
+
+def parse_graph_ts(value) -> datetime | None:
+    """Graph timestamps look like 2026-12-19T14:13:47+0000."""
+    try:
+        return datetime.strptime(value or "", "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None
