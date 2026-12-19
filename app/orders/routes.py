@@ -165,6 +165,9 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         vat_cents=q.vat_cents, gross_cents=q.gross_cents, price_breakdown=json.dumps(q.as_dict()),
         secret_enc=encrypt(secret) if secret else "",
     )
+    instant = bool(svc.get("instant_pay"))
+    if instant:
+        order.status, order.quoted_at = "quoted", datetime.now(timezone.utc)
     db.add(order)
     db.commit()
     if images:
@@ -175,10 +178,16 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
     audit(db, "client", "order_created", f"#{order.id} {service} {subject}")
     background.add_task(_notify, order.customer_email, f"Ihr Auftrag #{order.id} bei Felix ist eingegangen",
                         f"Guten Tag {order.customer_name},\n\nIhr Auftrag „{svc['title']}“ ist eingegangen. "
-                        "Ein Mensch prüft jetzt den Preis. Den Stand sehen Sie jederzeit hier:\n"
-                        f"{_status_link(order)}\n\nBitte bewahren Sie diesen Link auf.")
+                        + (f"Der Preis beträgt {pricing.eur(order.gross_cents)} ({settings.price_note.rstrip('.')}).\n"
+                           "Felix beginnt nach der Zahlung. Hier können Sie bezahlen und den Stand verfolgen:\n"
+                           if instant else
+                           "Ein Mensch prüft jetzt den Preis. Den Stand sehen Sie jederzeit hier:\n")
+                        + f"{_status_link(order)}\n\nBitte bewahren Sie diesen Link auf.")
     background.add_task(_notify, settings.owner_email, f"Neuer Auftrag #{order.id}",
-                        f"{svc['title']}\n{subject}\n{settings.base_url}/admin/orders/{order.id}")
+                        f"{svc['title']}\n{subject}\n"
+                        + ("Der Kunde kann sofort bezahlen, du musst nichts freigeben.\n" if instant
+                           else "Bitte den Preis freigeben.\n")
+                        + f"{settings.base_url}/admin/orders/{order.id}")
     return RedirectResponse(f"/auftrag/{order.token}", status_code=303)
 
 
@@ -354,7 +363,10 @@ def order_quote(order_id: int, request: Request, background: BackgroundTasks, cs
             raise HTTPException(400, "Preis ungültig.")
         if not 100 <= net_cents <= 1_000_000:
             raise HTTPException(400, "Preis außerhalb 1–10.000 €.")
-        order.net_cents, order.vat_cents, order.gross_cents = pricing.with_vat(net_cents, settings)
+    else:
+        net_cents = order.net_cents
+    # always recomputed: the VAT setting may have changed since the order came in
+    order.net_cents, order.vat_cents, order.gross_cents = pricing.with_vat(net_cents, settings)
     order.owner_note = note.strip()[:2000]
     order.status = "quoted"
     order.quoted_at = datetime.now(timezone.utc)

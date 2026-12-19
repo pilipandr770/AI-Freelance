@@ -13,7 +13,7 @@
   <p>Das Horoskop dient der Unterhaltung und Selbstreflexion. Es ist keine Vorhersage, keine ärztliche, finanzielle oder rechtliche Beratung und ersetzt diese nicht. Eine Garantie für bestimmte Ereignisse gibt es nicht.</p>
 
   <h2>3. Vertragsschluss, Preis, Zahlung</h2>
-  <p>Mit dem Klick auf „Zahlungspflichtig bestellen“ geben Sie ein verbindliches Angebot ab; der Vertrag kommt zustande, sobald die Zahlung bestätigt ist und wir mit der Erstellung beginnen. Der Preis beträgt {{ price }} inkl. {{ s.vat_pct|round|int }} % Umsatzsteuer. Die Zahlung erfolgt vorab über Stripe. Sie erhalten eine Rechnung von Stripe an Ihre E-Mail-Adresse.</p>
+  <p>Mit dem Klick auf „Zahlungspflichtig bestellen“ geben Sie ein verbindliches Angebot ab; der Vertrag kommt zustande, sobald die Zahlung bestätigt ist und wir mit der Erstellung beginnen. Der Preis beträgt {{ price }}{% if s.kleinunternehmer %}. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).{% else %} inkl. {{ s.vat_pct|round|int }} % Umsatzsteuer.{% endif %} Die Zahlung erfolgt vorab über Stripe. Sie erhalten eine Rechnung von Stripe an Ihre E-Mail-Adresse.</p>
   <p>Den Link zu Ihrem Horoskop erhalten Sie nach der Bestellung auf dem Bildschirm. Ist ein E-Mail-Versand eingerichtet, senden wir ihn zusätzlich per E-Mail. Wer den Link kennt, kann das Horoskop lesen: Bitte geben Sie ihn nicht weiter.</p>
 
   <h2>4. Widerrufsbelehrung</h2>

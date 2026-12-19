@@ -195,7 +195,7 @@ def test_full_order_flow(logged_in, stub_runner):
     r = submit(c, wettbewerber="konkurrenz.de\nandere.de\ndritte.de")
     assert r.status_code == 303
     order = last_order()
-    assert order.status == "new" and order.gross_cents > 0
+    assert order.status == "quoted" and order.gross_cents > 0  # fixed price: payable at once
     assert json.loads(order.inputs_json)["wettbewerber"] == ["https://konkurrenz.de", "https://andere.de"]
     status_page = r.headers["location"]
     assert "Preis" in c.get(status_page).text
