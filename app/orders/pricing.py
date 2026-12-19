@@ -52,7 +52,7 @@ def quote(service: dict, settings: Settings, model: str | None = None) -> Quote:
 
 
 def with_vat(net_cents: int, settings: Settings) -> tuple[int, int, int]:
-    vat = int(round(net_cents * settings.vat_pct / 100))
+    vat = int(round(net_cents * settings.vat_rate / 100))
     return net_cents, vat, net_cents + vat
 
 

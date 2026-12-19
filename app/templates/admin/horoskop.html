@@ -7,7 +7,7 @@
     <li>Öffentlicher Verkauf: {% if enabled %}<span class="ok">offen</span>{% else %}<span class="error">geschlossen</span> (HOROSKOP_ENABLED=true in .env; Sie selbst können <a href="/horoskop">das Formular</a> schon testen){% endif %}</li>
     <li>Astrolog-Dienst: {% if ready %}<span class="ok">verbunden (ASTROLOG_API_URL und ASTROLOG_API_TOKEN gesetzt)</span>{% else %}<span class="error">ASTROLOG_API_URL / ASTROLOG_API_TOKEN fehlen</span>{% endif %}</li>
     <li>Stripe: {% if stripe_ready %}<span class="ok">eingerichtet</span>{% else %}<span class="error">STRIPE_* fehlt</span>{% endif %}</li>
-    <li>Preis: {{ price }} inkl. USt. · Lieferung: {% if auto %}automatisch{% else %}erst nach Ihrer Prüfung{% endif %}</li>
+    <li>Preis: {{ price }} {{ s.price_note }} · Lieferung: {% if auto %}automatisch{% else %}erst nach Ihrer Prüfung{% endif %}</li>
   </ul>
 </section>
 <section class="card">

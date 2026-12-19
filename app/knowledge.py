@@ -19,7 +19,7 @@ def services_text(s: Settings) -> str:
     b = s.base_url
     lines = []
     if SERVICES:
-        lines.append("Meine Leistungen für Unternehmen (Festpreis inkl. 19 % MwSt.; " +
+        lines.append(f"Meine Leistungen für Unternehmen (Festpreis, {s.price_note.rstrip('.')}; " +
                      ("jetzt buchbar" if s.orders_enabled else "noch nicht öffentlich buchbar, bald") + "):")
         for key, svc in SERVICES.items():
             price = pricing.eur(pricing.quote(svc, s).gross_cents)

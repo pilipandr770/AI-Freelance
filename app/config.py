@@ -95,6 +95,28 @@ class Settings:
     review_hourly_eur: float = field(default_factory=lambda: float(_env("REVIEW_HOURLY_EUR", "60") or 60))
     margin_pct: float = field(default_factory=lambda: float(_env("MARGIN_PCT", "30") or 30))
     vat_pct: float = field(default_factory=lambda: float(_env("VAT_PCT", "19") or 19))
+    # Kleinunternehmer (§ 19 UStG): no VAT is charged or shown anywhere; prices and invoices carry the § 19 note
+    kleinunternehmer: bool = field(default_factory=lambda: _env("KLEINUNTERNEHMER", "false").lower() == "true")
+
+    @property
+    def vat_rate(self) -> float:
+        """The VAT percentage actually charged: 0 for a Kleinunternehmer."""
+        return 0.0 if self.kleinunternehmer else self.vat_pct
+
+    @property
+    def price_note(self) -> str:
+        """Short note after every price."""
+        if self.kleinunternehmer:
+            return "Endpreis, keine Umsatzsteuer (Kleinunternehmer, § 19 UStG)."
+        return f"inkl. {self.vat_pct:g} % USt."
+
+    @property
+    def vat_clause(self) -> str:
+        """Full sentence for terms and invoices."""
+        if self.kleinunternehmer:
+            return ("Alle Preise sind Endpreise in Euro. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet "
+                    "und ausgewiesen (Kleinunternehmerregelung).")
+        return f"Alle Preise sind Endpreise in Euro inklusive {self.vat_pct:g} % Umsatzsteuer."
     # SmartShop platform: Felix only talks to shops on <slug>.<SMARTSHOP_DOMAIN> (service "shop-einrichtung")
     # Gemini API (Nano Banana) for carousel backgrounds. Paid tier only: Google does not train on paid-tier data.
     gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))

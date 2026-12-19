@@ -58,7 +58,7 @@ def _by_token(db: Session, token: str) -> GesetzeOrder:
 
 
 def _split_price(gross: int) -> tuple[int, int, int]:
-    vat = int(round(gross - gross / (1 + settings.vat_pct / 100)))
+    vat = int(round(gross - gross / (1 + settings.vat_rate / 100)))
     return gross - vat, vat, gross
 
 

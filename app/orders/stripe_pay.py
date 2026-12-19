@@ -21,6 +21,15 @@ def configured(settings: Settings) -> bool:
     return bool(settings.stripe_secret_key and settings.stripe_webhook_secret)
 
 
+def invoice_footer(settings: Settings) -> str:
+    """Felix sets the footer per invoice, which replaces the default footer from the Stripe settings,
+    so the legally required § 19 note has to be here."""
+    text = "KI-generierte Leistung, vom Betreiber geprüft (Art. 50 KI-VO)."
+    if settings.kleinunternehmer:
+        text = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung). " + text
+    return text
+
+
 def create_checkout(settings: Settings, *, order_id: int, token: str, title: str, gross_cents: int,
                     email: str, client: httpx.Client | None = None, meta_key: str = "order_id",
                     path: str = "auftrag", product_name: str = "") -> dict:
@@ -39,10 +48,10 @@ def create_checkout(settings: Settings, *, order_id: int, token: str, title: str
         "line_items[0][price_data][unit_amount]": str(gross_cents),
         "line_items[0][price_data][product_data][name]": product_name or f"Felix KI: {title} (Auftrag #{order_id})",
         "invoice_creation[enabled]": "true",
-        "invoice_creation[invoice_data][footer]": "KI-generierte Leistung, vom Betreiber geprüft (Art. 50 KI-VO).",
+        "invoice_creation[invoice_data][footer]": invoice_footer(settings),
         "locale": "de",
     }
-    if settings.stripe_tax_rate_id:  # inclusive 19 % rate: the invoice shows the VAT line
+    if settings.stripe_tax_rate_id and not settings.kleinunternehmer:  # inclusive 19 % rate: the invoice shows the VAT line
         data["line_items[0][tax_rates][0]"] = settings.stripe_tax_rate_id
     http = client or httpx.Client(timeout=20)
     r = http.post(f"{API}/checkout/sessions", data=data, auth=(settings.stripe_secret_key, ""))
