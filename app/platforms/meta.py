@@ -196,7 +196,7 @@ class MetaProvider(Provider):
             return str(data.get("id", ""))
         raise PublishError(f"Antworten auf {platform}/{kind} nicht möglich.")
 
-    def recent_page_comments(self, page_id: str, token: str, *, max_posts: int = 10) -> list[dict]:
+    def recent_page_comments(self, page_id: str, token: str, *, max_posts: int = 25) -> list[dict]:
         """Top-level comments under the Page's recent posts: [{id, text, sender_id, sender_name, ts, post_id}].
         Fallback for the feed webhook, which Meta does not always deliver; the Page's own comments are skipped."""
         data = check(self.http.get(f"{self.graph}/{page_id}/feed", params={
