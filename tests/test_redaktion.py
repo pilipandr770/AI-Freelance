@@ -175,3 +175,29 @@ def test_threads_text_fits_and_keeps_the_label():
     out = fit("Das ist ein Satz über KI. " * 40 + "\n\n" + label)
     assert _size(out) <= MAX_TEXT and out.endswith(label)
     assert _size(fit("😀" * 400)) <= MAX_TEXT
+
+
+def test_series_runs_in_order_on_every_second_post():
+    pool = r.topics()
+    parts = [t.text for t in pool if t.series]
+    assert len(parts) == 23 and parts[0].startswith("Teil 0") and parts[22].startswith("Teil 22")
+    assert all("Original, Sprüche 31" in t.detail for t in pool if t.series and not t.text.startswith("Teil 0"))
+    seen = []
+    with SessionLocal() as db:
+        for i in range(48):
+            t = r.choose(db, 3, date(2027, 3, 3), pool)
+            seen.append(t)
+            c = Carousel(topic=t.text)
+            db.add(c)
+            db.flush()
+            db.add(EditorialPost(rubric=t.rubric, label=t.label, topic=t.text, tag=t.tag, carousel_id=c.id,
+                                 created_at=NOW + timedelta(minutes=i)))
+            db.commit()
+        assert [t.text for t in seen if t.series] == parts  # in order, each part once
+        assert not any(a.series and b.series for a, b in zip(seen, seen[1:]))
+        assert "Honigtopf" in r._notes(db, next(t for t in pool if t.text.startswith("Teil 18 ")), NOW)
+
+
+def test_one_time_topic_only_in_its_year():
+    php = next(t for t in r.topics() if "PHP 8.2" in t.text)
+    assert php.in_season(date(2026, 12, 22)) and not php.in_season(date(2027, 12, 22))

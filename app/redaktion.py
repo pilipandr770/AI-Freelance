@@ -10,7 +10,7 @@ import json
 import logging
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
@@ -50,35 +50,39 @@ class Topic:
     text: str
     tag: str = ""
     season: tuple[str, str] | None = None
+    series: bool = False  # told in the order of the file
+    detail: str = ""
 
     def in_season(self, day: date) -> bool:
         if not self.season:
             return True
         a, b = self.season
-        d = f"{day:%m-%d}"
+        d = f"{day:%Y-%m-%d}" if len(a) == 10 else f"{day:%m-%d}"
         return a <= d <= b if a <= b else (d >= a or d <= b)
 
 
 def parse_topics(text: str) -> list[Topic]:
     out: list[Topic] = []
-    head, rules = None, []
+    head, rules, series = None, [], False
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("## "):
             parts = [p.strip() for p in line[3:].split("|")]
-            if len(parts) != 3 or not parts[2].isdigit():
+            if len(parts) not in (3, 4) or (len(parts) == 4 and parts[3] != "serie") or not parts[2].isdigit():
                 raise ValueError(f"themen.md: Überschrift nicht lesbar: {line}")
-            head, rules = (parts[0], parts[1], int(parts[2])), []
+            head, rules, series = (parts[0], parts[1], int(parts[2])), [], len(parts) == 4
         elif line.startswith(">"):
             rules.append(line[1:].strip())
         elif line.startswith("- ") and head:
             body, tag, season = line[2:].strip(), "", None
             if m := re.match(r"\[([\w-]+)\]\s*", body):
                 tag, body = m.group(1), body[m.end():]
-            if m := re.match(r"\((\d\d-\d\d)\.\.(\d\d-\d\d)\)\s*", body):
+            if m := re.match(r"\(((?:\d{4}-)?\d\d-\d\d)\.\.((?:\d{4}-)?\d\d-\d\d)\)\s*", body):
                 season, body = (m.group(1), m.group(2)), body[m.end():]
             if body:
-                out.append(Topic(*head, " ".join(rules), body[:500], tag, season))
+                out.append(Topic(*head, " ".join(rules), body[:500], tag, season, series))
+        elif line.startswith("|") and out:
+            out[-1] = replace(out[-1], detail=f"{out[-1].detail} {line[1:].strip()}".strip())
     return out
 
 
@@ -94,7 +98,8 @@ def topics(s=None) -> list[Topic]:
 
 
 def choose(db: Session, slot: int, day: date, pool: list[Topic]) -> Topic | None:
-    """Seasonal topics first, then the least used; rubrics and services take turns. Same input, same choice."""
+    """Seasonal topics first, then an unfinished series on every second post of its slot, then the least used;
+    rubrics and services take turns. Same input, same choice."""
     never = datetime.min.replace(tzinfo=timezone.utc)
     count: dict[str, int] = {}
     last_rubric: dict[str, datetime] = {}
@@ -108,8 +113,17 @@ def choose(db: Session, slot: int, day: date, pool: list[Topic]) -> Topic | None
         if at > datetime.now(timezone.utc) - timedelta(days=300):
             recent.add(p.topic)
     fits = [t for t in pool if t.slot == slot and t.in_season(day) and not (t.season and t.text in recent)]
+    here = {t.rubric for t in pool if t.slot == slot}
+    latest = max((r for r in last_rubric if r in here), key=last_rubric.get, default="")
+
+    def in_turn(t: Topic) -> int:  # 0 = the series' next part is due, 1 = ordinary, 2 = the series pauses or is over
+        if not t.series:
+            return 1
+        return 0 if t.text not in count and latest != t.rubric else 2
+
+    order = {t.text: i for i, t in enumerate(pool)}
     return min(fits, default=None, key=lambda t: (
-        t.season is None, count.get(t.text, 0), last_rubric.get(t.rubric, never), last_tag.get(t.tag, never),
+        t.season is None, in_turn(t), order[t.text] if t.series else 0, count.get(t.text, 0), last_rubric.get(t.rubric, never), last_tag.get(t.tag, never),
         hashlib.sha256(t.text.encode()).hexdigest()))
 
 
@@ -187,14 +201,15 @@ def _notes(db: Session, t: Topic, at: datetime) -> str:
     earlier = db.scalars(select(Carousel.caption).join(EditorialPost, EditorialPost.carousel_id == Carousel.id)
                          .where(EditorialPost.topic == t.text, Carousel.caption != "")
                          .order_by(Carousel.id.desc()).limit(1)).first()
-    lines = [f"Rubrik: {t.label}. {t.rules}", f"Erscheint am {berlin(at):%d.%m.%Y}.",
+    lines = [f"Rubrik: {t.label}. {t.rules}", *([f"Stoff zu diesem Thema: {t.detail}"] if t.detail else []),
+             f"Erscheint am {berlin(at):%d.%m.%Y}.",
              "Caption höchstens 450 Zeichen (Threads erlaubt 500), am Ende höchstens 3 Hashtags."]
     if recent:
         lines.append("Zuletzt behandelt, nicht wiederholen: " + "; ".join(recent))
     if earlier:
         lines.append("Zu diesem Thema gab es schon einen Beitrag. Wähle einen neuen Blickwinkel. Früherer Text: "
                      + earlier[:600])
-    return "\n".join(lines)[:3000]
+    return "\n".join(lines)[:6000]
 
 
 def _run(db: Session, post: EditorialPost) -> bool:
