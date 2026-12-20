@@ -33,6 +33,7 @@ def desk(monkeypatch, threads_account, notes):  # noqa: F811
                 "slides": [{"headline": "a", "body": "", "file": "01-abcdefgh.jpg"}]}
 
     monkeypatch.setattr(r, "datetime", Clock)
+    monkeypatch.setattr(r.ki_news, "candidates", lambda db, now, http: [])  # no network
     app.state.carousel_builder = builder
     with SessionLocal() as db:
         db.add(Setting(key=r.SWITCH, value="1"))
