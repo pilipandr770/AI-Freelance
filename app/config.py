@@ -128,6 +128,9 @@ class Settings:
     meta_webhook_verify_token: str = field(default_factory=lambda: _env("META_WEBHOOK_VERIFY_TOKEN"))
     # Answer simple questions (services, prices, how to order) without the owner; everything else waits for review
     inbox_autoreply: bool = field(default_factory=lambda: _env("INBOX_AUTOREPLY", "false").lower() == "true")
+    # Editorial desk (app/redaktion.py): suggested times (Berlin) and how many unreviewed posts make Felix pause
+    redaktion_slots: str = field(default_factory=lambda: _env("REDAKTION_SLOTS", "09:00,13:00,18:00"))
+    redaktion_max_waiting: int = field(default_factory=lambda: int(_env("REDAKTION_MAX_WAITING", "6") or 6))
     video_max_mb: int = field(default_factory=lambda: int(_env("VIDEO_MAX_MB", "90") or 90))
     openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY", ""))
     openai_transcribe_model: str = field(default_factory=lambda: _env("OPENAI_TRANSCRIBE_MODEL", "whisper-1") or "whisper-1")

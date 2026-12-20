@@ -429,6 +429,11 @@ def sweep() -> None:
     except Exception:
         log.exception("scheduled publishing failed")
     try:
+        from .. import redaktion
+        redaktion.tick()
+    except Exception:
+        log.exception("editorial desk failed")
+    try:
         from .. import offers
         offers.housekeeping()  # own offers: restart stuck runs, erase old data
         from .. import konto
