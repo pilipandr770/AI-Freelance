@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import json
 import time
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -21,22 +23,38 @@ def configured(settings: Settings) -> bool:
     return bool(settings.stripe_secret_key and settings.stripe_webhook_secret)
 
 
-def invoice_footer(settings: Settings) -> str:
+def service_period(today: date, days: int | None = None) -> str:
+    """Customers pay first and Stripe closes the invoice at once, so the delivery day is still an estimate:
+    three working days, or `days` calendar days for services that run longer."""
+    end = today
+    if days:
+        end += timedelta(days=days)
+    else:
+        left = 3
+        while left:
+            end += timedelta(days=1)
+            left -= end.weekday() < 5
+    return f"Leistungsdatum: voraussichtlich {today:%d.%m.%Y} bis {end:%d.%m.%Y} (Bezahlung im Voraus)."
+
+
+def invoice_footer(settings: Settings, service_days: int | None = None) -> str:
     """Felix sets the footer per invoice, which replaces the default footer from the Stripe settings,
     so the legally required § 19 note has to be here. Stripe prints only the shop name as the sender, but an invoice
     needs the full name and address of the business owner (§§ 33, 34a UStDV)."""
     text = "KI-generierte Leistung, vom Betreiber geprüft (Art. 50 KI-VO)."
     if settings.kleinunternehmer:
         text = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung). " + text
-    sender = f"Leistungserbringer: {settings.owner_name}, {settings.owner_street}, {settings.owner_city}"
+    sender = f"Leistungserbringer: {settings.owner_name} (Projekt „Felix KI Freelancer“), {settings.owner_street}, {settings.owner_city}"
     if settings.owner_vat_id:
         sender += f", USt-IdNr. {settings.owner_vat_id}"
-    return f"{sender}.\n{text}"
+    period = service_period(datetime.now(ZoneInfo("Europe/Berlin")).date(), service_days)
+    return f"{sender}.\n{period}\n{text}"
 
 
 def create_checkout(settings: Settings, *, order_id: int, token: str, title: str, gross_cents: int,
                     email: str, client: httpx.Client | None = None, meta_key: str = "order_id",
-                    path: str = "auftrag", product_name: str = "") -> dict:
+                    path: str = "auftrag", product_name: str = "",
+                    service_days: int | None = None) -> dict:
     """meta_key/path/product_name let other order types (horoscope) reuse this: the webhook tells them apart
     by the metadata key."""
     data = {
@@ -52,7 +70,7 @@ def create_checkout(settings: Settings, *, order_id: int, token: str, title: str
         "line_items[0][price_data][unit_amount]": str(gross_cents),
         "line_items[0][price_data][product_data][name]": product_name or f"Felix KI: {title} (Auftrag #{order_id})",
         "invoice_creation[enabled]": "true",
-        "invoice_creation[invoice_data][footer]": invoice_footer(settings),
+        "invoice_creation[invoice_data][footer]": invoice_footer(settings, service_days),
         "locale": "de",
     }
     if meta_key == "order_id":  # business customers need their full address on the invoice

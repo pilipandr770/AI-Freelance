@@ -4,6 +4,7 @@ from ...config import Settings
 SERVICE = {
     'key': 'website-waechter',
     'instant_pay': True,  # same work every time: pay right after the form, no price check by the owner
+    'service_days': 182,  # runs for 6 months: period on the invoice
     'order': 50,
     'card': {   'icon': '👁️',
                 'title': 'Website-Wächter: 6 Monate',

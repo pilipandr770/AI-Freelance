@@ -220,7 +220,8 @@ def order_pay(token: str, request: Request, csrf: str = Form(""), db: Session = 
         session = stripe_pay.create_checkout(settings, order_id=order.id, token=order.token,
                                              title=SERVICES[order.service]["title"],
                                              gross_cents=order.gross_cents, email=order.customer_email,
-                                             client=getattr(app.state, "stripe_http", None))
+                                             client=getattr(app.state, "stripe_http", None),
+                                             service_days=SERVICES[order.service].get("service_days"))
     except stripe_pay.StripeError as exc:
         audit(db, "system", "stripe_error", f"#{order.id}: {exc}")
         raise HTTPException(502, "Zahlung konnte nicht gestartet werden. Bitte später erneut versuchen.")

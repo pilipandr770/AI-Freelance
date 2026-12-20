@@ -59,6 +59,7 @@ def test_invoice_footer_and_no_tax_rate():
     footer = sent["invoice_creation[invoice_data][footer]"]
     for part in (settings.owner_name, settings.owner_street, settings.owner_city, settings.owner_vat_id):
         assert part and part in footer
+    assert "Felix KI Freelancer" in footer and "Leistungsdatum: voraussichtlich" in footer
     assert sent["billing_address_collection"] == "required"  # business order
     assert "line_items[0][tax_rates][0]" not in sent
     with setting(kleinunternehmer=False):
@@ -76,3 +77,10 @@ def test_private_orders_do_not_ask_for_the_address():
     stripe_pay.create_checkout(settings, order_id=1, token="t", title="T", gross_cents=999, email="a@example.com",
                                client=Fake(), meta_key="horoskop_id", path="horoskop")
     assert "billing_address_collection" not in sent
+
+
+def test_service_period_on_the_invoice():
+    from datetime import date
+    assert "18.12.2026 bis 23.12.2026" in stripe_pay.service_period(date(2026, 12, 18))  # Friday: weekend skipped
+    assert "01.01.2027 bis 02.07.2027" in stripe_pay.service_period(date(2027, 1, 1), 182)
+    assert load(settings)["website-waechter"]["service_days"] == 182
