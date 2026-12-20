@@ -25,6 +25,7 @@
     <h3>{{ p.post.label }}: {{ p.post.topic }}</h3>
     <p class="muted">{% if p.late %}Termin vorbei: kommt auf den nächsten freien Platz.{% else %}Vorschlag: {{ p.at.strftime("%d.%m. %H:%M") }} Uhr{% endif %}
       · <a href="/admin/drafts/{{ p.draft.id }}">Entwurf #{{ p.draft.id }} (Konten ändern)</a></p>
+    {% if p.news %}<p>Quelle: <a href="{{ p.news.url }}" target="_blank" rel="noopener noreferrer">{{ p.news.source }}, {{ p.news.published_at.strftime("%d.%m.%Y") }}</a>. Bitte vor der Freigabe kurz vergleichen.</p>{% endif %}
     <div class="slides">{% for u in p.images %}<a href="{{ u }}" target="_blank" rel="noopener"><img src="{{ u }}" alt="Folie {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>
     <form method="post" action="/admin/redaktion/{{ p.post.id }}/approve">
       <input type="hidden" name="csrf" value="{{ csrf }}">

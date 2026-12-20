@@ -1,7 +1,7 @@
 """Felix' editorial desk: he prepares up to three carousels a day himself, the owner approves them.
 
 Topics come from persona/<name>/themen.md (the owner can edit the list), one section per kind of post and slot of the
-day. In the afternoon Felix builds the posts for the next day; each becomes a normal draft with a suggested time.
+day. On some mornings an AI news item takes the place of a topic (app/ki_news.py). In the afternoon Felix builds the posts for the next day; each becomes a normal draft with a suggested time.
 Nothing is published without the owner's approval. The desk is off until the owner switches it on, pauses while too
 many posts wait for review, and obeys the stop switch.
 """
@@ -20,11 +20,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import offers, persona
+from . import ki_news, offers, persona
 from .config import settings
 from .db import SessionLocal, get_db
 from .main import app, current_owner, render, require_csrf
-from .models import Carousel, Draft, DraftSchedule, EditorialPost, Owner, Setting
+from .models import Carousel, Draft, DraftSchedule, EditorialPost, NewsItem, Owner, Setting
 from .schedule import BERLIN, _tell_owner, _utc, berlin, schedule_of
 from .services import audit, automation_stopped
 
@@ -209,7 +209,7 @@ def _notes(db: Session, t: Topic, at: datetime) -> str:
     if earlier:
         lines.append("Zu diesem Thema gab es schon einen Beitrag. Wähle einen neuen Blickwinkel. Früherer Text: "
                      + earlier[:600])
-    return "\n".join(lines)[:6000]
+    return "\n".join(lines)[:20_000]
 
 
 def _run(db: Session, post: EditorialPost) -> bool:
@@ -243,7 +243,12 @@ def build_due() -> int:
                 if not slots or len(waiting(db)) >= settings.redaktion_max_waiting:
                     break
                 number, at = slots[0]
-                t = choose(db, number, at.astimezone(BERLIN).date(), topics())
+                day = at.astimezone(BERLIN).date()
+                t = choose(db, number, day, topics())
+                news = None if t and t.season else ki_news.find(db, number, now)
+                if news:
+                    t = Topic(ki_news.RUBRIC, ki_news.LABEL, number, ki_news.sources()[1], news.title,
+                              detail=ki_news.detail(news))
                 if t is None:
                     log.warning("no topic for slot %s", number)
                     break
@@ -254,6 +259,9 @@ def build_due() -> int:
                                      carousel_id=c.id)
                 db.add(post)
                 try:
+                    db.flush()
+                    if news:
+                        db.add(NewsItem(url=news.url, source=news.source, published_at=news.published, post_id=post.id))
                     db.commit()
                 except IntegrityError:  # slot taken by someone else in the meantime
                     db.rollback()
@@ -312,7 +320,8 @@ def redaktion_page(request: Request, owner: Owner = Depends(current_owner), db: 
         r = rubrics.setdefault(t.rubric, {"label": t.label, "slot": t.slot, "all": 0, "left": 0})
         r["all"] += 1
         r["left"] += t.text not in used
-    posts = [{"post": p, "draft": d, "images": urls(c), "at": berlin(p.publish_at) if p.publish_at else None,
+    news = {n.post_id: n for n in db.scalars(select(NewsItem)).all()}
+    posts = [{"post": p, "news": news.get(p.id), "draft": d, "images": urls(c), "at": berlin(p.publish_at) if p.publish_at else None,
               "late": not p.publish_at or _utc(p.publish_at) <= datetime.now(timezone.utc)}
              for p, c, d in waiting(db)]
     problems = db.execute(select(EditorialPost, Carousel).join(Carousel, Carousel.id == EditorialPost.carousel_id)

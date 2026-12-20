@@ -238,6 +238,18 @@ class EditorialPost(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class NewsItem(Base):
+    """A news page the editorial desk has used (app/ki_news.py), so that it is not taken twice."""
+
+    __tablename__ = "news_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String(500), unique=True)
+    source: Mapped[str] = mapped_column(String(64))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    post_id: Mapped[int] = mapped_column(ForeignKey("editorial_posts.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Avatar(Base):
     """Profile picture candidates painted by Nano Banana from Felix's logo. The owner picks one; Felix sets it on the
     website, the Facebook page and X (Instagram, Threads and LinkedIn have no API for this: download for manual upload)."""
