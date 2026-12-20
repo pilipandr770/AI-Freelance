@@ -15,6 +15,7 @@ from ..main import _fresh_token, app, current_owner, default_targets, provider_f
 from ..models import Avatar, Carousel, Connection, Draft, DraftVideo, Owner, Setting
 from ..platforms.base import OAuthError, PublishError
 from ..services import audit, automation_stopped
+from .. import redaktion
 from . import avatar as amod
 from . import carousel as cmod
 from . import video as vmod
@@ -301,3 +302,33 @@ def video_for_draft(db: Session, draft_id: int) -> DraftVideo | None:
 
 
 app.include_router(router)
+
+
+# ---------------------------------------------------------------- Redaktion (daily topics, owner approves everything)
+
+def _redaktion_notify(text: str) -> None:
+    try:
+        from ..inbox.routes import _notify
+        _notify(text)
+    except Exception:
+        log.exception("could not notify the owner")
+
+
+@router.post("/admin/redaktion/run")
+def redaktion_run(request: Request, background: BackgroundTasks, csrf: str = Form(""),
+                  owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    """Build today's carousels now (same rules and daily limit as the automatic run)."""
+    require_csrf(request, csrf)
+    if automation_stopped(db):
+        raise HTTPException(423, "Stopp-Schalter aktiv.")
+    audit(db, owner.email, "redaktion_run", "manuell")
+    background.add_task(redaktion.run_day, SessionLocal, run_carousel, _redaktion_notify, settings, force=True)
+    return RedirectResponse("/", status_code=303)
+
+
+def _start_redaktion() -> None:
+    if settings.redaktion_enabled:
+        redaktion.Scheduler(SessionLocal, run_carousel, _redaktion_notify, settings).start()
+
+
+app.router.on_startup.append(_start_redaktion)

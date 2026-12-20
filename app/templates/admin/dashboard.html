@@ -53,6 +53,17 @@
 </section>
 
 <section class="card">
+  <h2>Redaktion: Felix schlägt Themen selbst vor</h2>
+  <p class="muted">Felix wählt Themen aus seiner Themenliste (Angebote, Frieda, KI erklärt, Entwickler, Tipps) und bereitet
+    Karussell-Entwürfe vor. Jeder Entwurf wartet auf deine Freigabe.
+    Automatik: {% if s.redaktion_enabled %}<strong>an</strong> ({{ s.redaktion_per_day }} pro Tag ab {{ s.redaktion_hour }} Uhr){% else %}<strong>aus</strong> (REDAKTION_ENABLED=true){% endif %}.</p>
+  <form method="post" action="/admin/redaktion/run">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Tagesplan jetzt erstellen</button>
+  </form>
+</section>
+
+<section class="card">
   <h2>Karussell erstellen (Nano Banana)</h2>
   <p class="muted">Felix schreibt die Folien, Nano Banana malt die Hintergründe, den Text setzt Felix selbst.
     Ergebnis ist ein Entwurf, der erst nach deiner Freigabe veröffentlicht wird. Jede Folie trägt „KI-generiert“.

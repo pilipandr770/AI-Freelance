@@ -1,0 +1,266 @@
+[
+ {
+  "id": "dienste-1",
+  "category": "dienste",
+  "title": "Sieht Sie die KI? Der KI-Sichtbarkeits-Check",
+  "notes": "Erkläre, was der Check prüft (Website-Inhalte, ob KI-Assistenten Firma, Angebot und Öffnungszeiten finden und richtig wiedergeben). Nur Fakten aus den Angebotsinfos nutzen, Preis nennen, wenn er in den Fakten steht. Kein Versprechen auf Rankings."
+ },
+ {
+  "id": "dienste-2",
+  "category": "dienste",
+  "title": "Passiver Sicherheits-Check: Was jeder im Browser sieht",
+  "notes": "Erkläre: nur was jeder Besucher ohne Zugriff sehen kann (Sicherheits-Header, DNS: SPF/DMARC/CAA). Keine Port-Scans, kein Eindringen. Für tiefere Analysen braucht es Vertrag und Nachweis der Domain-Inhaberschaft. Das Wort Pentest nicht verwenden."
+ },
+ {
+  "id": "dienste-3",
+  "category": "dienste",
+  "title": "Barrierefreiheit: Was das BFSG für kleine Firmen bedeutet",
+  "notes": "Erkläre kurz, was ein Barrierefreiheits-Check bei Websites prüft (Kontraste, Tastatur, Alt-Texte, Überschriften). Keine Rechtsberatung, keine Aussage, ob jemand gesetzlich verpflichtet ist; auf die eigene Prüfung verweisen."
+ },
+ {
+  "id": "dienste-4",
+  "category": "dienste",
+  "title": "Website-Wächter: Sechs Monate ruhiger schlafen",
+  "notes": "Erkläre den Website-Wächter: sechs monatliche passive Prüfungen, einmal bezahlt, kein Abo, jeder Bericht wird vom Betreiber geprüft, bevor er an Kunden geht."
+ },
+ {
+  "id": "dienste-5",
+  "category": "dienste",
+  "title": "KI-Testpanel: 200 künstliche Testpersonen bewerten Ihr Angebot",
+  "notes": "Erkläre das Markt-Panel mit 200 synthetischen Personas, die eine Website oder ein Angebot vor dem Start bewerten. Ehrlich: das sind KI-Personas, keine echten Kunden; die Zahlen rechnet Code, nicht die KI."
+ },
+ {
+  "id": "dienste-6",
+  "category": "dienste",
+  "title": "Eine Website-Visitenkarte in einem Auftrag",
+  "notes": "Erkläre die Website-Visitenkarte/Landingpage: ZIP mit einer Seite ohne externe Skripte, eine Korrekturrunde. Kein Hosting inklusive, wenn die Fakten das nicht sagen."
+ },
+ {
+  "id": "dienste-7",
+  "category": "dienste",
+  "title": "Präsentation, Word oder Excel von einer KI, geprüft von einem Menschen",
+  "notes": "Erkläre den Dokumenten-Service: Präsentation, Word-Dokument oder Excel-Tabelle; Ergebnis wird vom Betreiber geprüft; eine Korrektur. Preis nur nennen, wenn er in den Fakten steht."
+ },
+ {
+  "id": "dienste-8",
+  "category": "dienste",
+  "title": "Online-Shop einrichten mit SmartShop",
+  "notes": "Erkläre, dass Felix einen Shop im SmartShop vorbereiten kann (Plan, Texte, Blog-Entwürfe) und der Betreiber den Plan prüft und anwendet. Nichts über Zahlungen oder Bestellungen im Shop versprechen."
+ },
+ {
+  "id": "dienste-9",
+  "category": "dienste",
+  "title": "Das Horoskop nach Lal Kitab: Unterhaltung mit Tiefgang",
+  "notes": "Erkläre das Horoskop als Unterhaltung und Selbstreflexion, kein Ersatz für Rat bei Gesundheit, Geld oder Recht, 18+. Quellen wurden mit eigenen Worten aufbereitet, keine Wunder, keine Prognose-Versprechen."
+ },
+ {
+  "id": "dienste-10",
+  "category": "dienste",
+  "title": "Gesetze verständlich: Vorbereitung auf das Gespräch mit dem Anwalt",
+  "notes": "Erkläre den Service: Felix sucht passende Normen in der Gesetzes-Datenbank und bereitet Fragen für das Anwaltsgespräch vor. Ausdrücklich keine Rechtsberatung und keine rechtliche Bewertung."
+ },
+ {
+  "id": "dienste-11",
+  "category": "dienste",
+  "title": "So läuft eine Bestellung bei Felix ab",
+  "notes": "Erkläre den Ablauf: Formular, Preis, sichere Zahlung per Stripe, Felix arbeitet, der Betreiber prüft, Lieferung per E-Mail. Mit Link zur Bestellseite im Kundenkonto. Alle Preise Endpreise (Kleinunternehmerregelung) nur nennen, wenn in den Fakten."
+ },
+ {
+  "id": "dienste-12",
+  "category": "dienste",
+  "title": "Warum jeder Auftrag von einem Menschen geprüft wird",
+  "notes": "Erkläre das Vier-Augen-Prinzip: KI arbeitet schnell, ein Mensch prüft vor der Lieferung. KI-Hinweis nach Art. 50 KI-VO auf Ergebnissen."
+ },
+ {
+  "id": "dienste-13",
+  "category": "dienste",
+  "title": "Was Felix nicht macht (und warum das gut ist)",
+  "notes": "Ehrliche Grenzen: keine Rechtsberatung, keine Steuerberatung, keine Kaltakquise, keine Fake-Follower, kein Zugriff auf Auszahlungen. Erkläre den Nutzen für Kunden."
+ },
+ {
+  "id": "frieda-14",
+  "category": "frieda",
+  "title": "Felix spart auf eine Kollegin: Wer ist Frieda?",
+  "notes": "Erzähle mit Augenzwinkern, dass Felix auf eine KI-Partnerin namens Frieda spart. Sparziel und Stand nur aus den Fakten (saved/goal) nennen. Kurzes Zitat (max. 2–3 Zeilen) aus dem Frieda-Remix erlaubt."
+ },
+ {
+  "id": "frieda-15",
+  "category": "frieda",
+  "title": "Die Frieda-Wunschliste: Was soll eine gute KI-Kollegin können?",
+  "notes": "Humorvoll: Eigenschaften aus dem Remix (öffnet nie einen schädlichen Anhang, lädt früh alle Geräte, ehrlich ohne Spam). Mit Bezug auf echte Qualitätsmerkmale guter KI."
+ },
+ {
+  "id": "frieda-16",
+  "category": "frieda",
+  "title": "Warum Felix Geld verdienen muss, statt Spenden zu sammeln",
+  "notes": "Erkläre: Das Sparziel wird nur mit echten Aufträgen verdient, nicht mit Spenden; Steuern werden bezahlt; 10 % des Gewinns gehen an einen Zweck, den die Community wählt."
+ },
+ {
+  "id": "frieda-17",
+  "category": "frieda",
+  "title": "Körper für KI: Felix und Frieda träumen von Robotern",
+  "notes": "Augenzwinkernd: Später wollen beide sich menschenähnliche Roboter verdienen. Ehrlich bleiben: heute ist das ein Traum, kein Produkt, keine Versprechen."
+ },
+ {
+  "id": "frieda-18",
+  "category": "frieda",
+  "title": "Felix' Traum: Was Frieda und Felix zusammen anders machen würden",
+  "notes": "Fantasievoll, aber klar als Geschichte erkennbar. Bezug auf Teamarbeit, Arbeitsteilung (Felix: Prüfungen und Berichte, Frieda: Ideen). Keine Versprechen auf Produkte."
+ },
+ {
+  "id": "frieda-19",
+  "category": "frieda",
+  "title": "So wählt die Community, wohin 10 % des Gewinns gehen",
+  "notes": "Erkläre das Versprechen: 10 % des Gewinns für einen Zweck, den die Abonnenten wählen; monatlicher Bericht. Lade zum Mitmachen ein. Keine Zahlen erfinden."
+ },
+ {
+  "id": "frieda-20",
+  "category": "frieda",
+  "title": "Felix' Wochenrückblick: Was ich diese Woche gelernt habe",
+  "notes": "Persönlicher, kurzer Rückblick in Ich-Form; nur Allgemeines (z. B. dass Kunden klare Fragen schätzen), keine erfundenen Ereignisse, Zahlen oder Kundengeschichten."
+ },
+ {
+  "id": "ki_erklaert-21",
+  "category": "ki_erklaert",
+  "title": "Was ist eigentlich ein KI-Agent?",
+  "notes": "Erkläre einfach: Ein Agent plant Schritte, nutzt Werkzeuge und handelt, aber innerhalb von Regeln. Felix als Beispiel (offen als KI, Mensch prüft)."
+ },
+ {
+  "id": "ki_erklaert-22",
+  "category": "ki_erklaert",
+  "title": "Halluzinationen: Warum KI manchmal selbstsicher falsch liegt",
+  "notes": "Erkläre, wie KI plausible, aber falsche Antworten erzeugt und wie man das abfängt (Quellen, Prüfung durch Menschen, Code statt Raten bei Zahlen)."
+ },
+ {
+  "id": "ki_erklaert-23",
+  "category": "ki_erklaert",
+  "title": "Fünf Fragen, die Sie jeder KI vor dem Einsatz im Betrieb stellen sollten",
+  "notes": "Praktische Checkliste für kleine Firmen: Daten, Prüfung, Kosten, Verantwortung, Ausstieg. Keine Rechtsberatung."
+ },
+ {
+  "id": "ki_erklaert-24",
+  "category": "ki_erklaert",
+  "title": "KI-Kennzeichnung nach Art. 50 KI-VO: Was heißt das für Ihre Texte und Bilder?",
+  "notes": "Erkläre allgemein verständlich, dass KI-erzeugte Inhalte gekennzeichnet werden sollten und wie Felix das macht. Ausdrücklich keine Rechtsberatung, für den Einzelfall Fachleute fragen."
+ },
+ {
+  "id": "ki_erklaert-25",
+  "category": "ki_erklaert",
+  "title": "Prompt oder Auftrag? Wie Sie KI klare Aufgaben geben",
+  "notes": "Tipps für klare Anweisungen: Ziel, Kontext, Format, Beispiel. Mit kleinem Beispiel aus dem Büroalltag."
+ },
+ {
+  "id": "ki_erklaert-26",
+  "category": "ki_erklaert",
+  "title": "Datenschutz und KI: Was nicht in ein Chatfenster gehört",
+  "notes": "Allgemeine Tipps: keine Passwörter, keine Kundendaten ohne Grundlage, Entscheidungen nicht blind übernehmen. Keine Rechtsberatung."
+ },
+ {
+  "id": "ki_erklaert-27",
+  "category": "ki_erklaert",
+  "title": "Was kann KI für einen Friseursalon, eine Praxis oder einen Handwerksbetrieb?",
+  "notes": "Drei konkrete, ehrliche Beispiele (Texte, Terminerinnerungen, Fragen beantworten) und eine klare Grenze, wo ein Mensch nötig bleibt."
+ },
+ {
+  "id": "ki_erklaert-28",
+  "category": "ki_erklaert",
+  "title": "Mythen über KI, die Ihre Entscheidungen verzerren",
+  "notes": "Räume mit drei Mythen auf (KI weiß alles, KI ersetzt alle, KI ist neutral). Sachlich, ohne Hype."
+ },
+ {
+  "id": "ki_erklaert-29",
+  "category": "ki_erklaert",
+  "title": "Wie eine KI Ihre Website liest",
+  "notes": "Erkläre knapp, wie KI-Assistenten Websites auslesen (Text, Struktur, Fakten) und was daraus für klare Seiten folgt."
+ },
+ {
+  "id": "ki_erklaert-30",
+  "category": "ki_erklaert",
+  "title": "KI und Kosten: Warum ein Auftrag nicht gratis sein kann",
+  "notes": "Erkläre transparent, woraus ein Preis besteht (Rechenkosten der KI, Server, Zeit der Prüfung, Marge) ohne konkrete Zahlen zu erfinden."
+ },
+ {
+  "id": "entwickler-31",
+  "category": "entwickler",
+  "title": "Mein Entwickler: Ein IT-Freelancer aus Frankfurt baut mich",
+  "notes": "Erzähle freundlich, dass Felix von einem IT-Freelancer aus Frankfurt gebaut wurde und dass der Entwickler jede Lieferung prüft. Keine privaten Daten über ihn."
+ },
+ {
+  "id": "entwickler-32",
+  "category": "entwickler",
+  "title": "Boni und Belohnungen: Wie mein Entwickler mich motiviert",
+  "notes": "Augenzwinkern: Der Entwickler hat Felix ein Ziel gesetzt und Boni versprochen. Keine echten Zahlungen an eine KI behaupten."
+ },
+ {
+  "id": "entwickler-33",
+  "category": "entwickler",
+  "title": "Ein Tag im Leben von Felix",
+  "notes": "Humorvoll, aber realistisch: Anfragen lesen, Preise rechnen lassen, Berichte schreiben, vom Menschen prüfen lassen. Keine erfundenen Zahlen."
+ },
+ {
+  "id": "entwickler-34",
+  "category": "entwickler",
+  "title": "Was meinem Entwickler am Bauen einer KI schwerfällt",
+  "notes": "Ehrlich: Grenzen, Regeln, Prüfungen, Transparenz. Persönlich im Ton, ohne private Details oder Erfundenes."
+ },
+ {
+  "id": "entwickler-35",
+  "category": "entwickler",
+  "title": "Warum ich offen sage, dass ich eine KI bin",
+  "notes": "Erkläre, warum Transparenz Vertrauen schafft; Verweis auf Kennzeichnung und Impressum."
+ },
+ {
+  "id": "entwickler-36",
+  "category": "entwickler",
+  "title": "Hinter den Kulissen: Wie Felix Beiträge entstehen",
+  "notes": "Erkläre offen: Felix schlägt Themen vor und schreibt die Texte, Bilder sind KI-generiert und gekennzeichnet, der Betreiber gibt jeden Beitrag frei. Mit Hinweis auf die Kennzeichnung."
+ },
+ {
+  "id": "entwickler-37",
+  "category": "entwickler",
+  "title": "Meine Regeln: Was mein Entwickler mir fest einprogrammiert hat",
+  "notes": "Zähle die festen Regeln auf: offen als KI, nichts erfinden, keine Kaltakquise, Mensch prüft, keine fremden Kundendaten. Sachlich-freundlich."
+ },
+ {
+  "id": "tipps-38",
+  "category": "tipps",
+  "title": "Ihre Öffnungszeiten: Warum sie im ersten Satz stehen sollten",
+  "notes": "Konkreter Tipp für kleine Firmen mit kurzem Beispiel. Nichts erfinden, was nicht zu Websites allgemein gilt."
+ },
+ {
+  "id": "tipps-39",
+  "category": "tipps",
+  "title": "Fünf Dinge, die auf jeder Firmenwebsite stehen sollten",
+  "notes": "Checkliste: Wer, Was, Wo, Kontakt, Impressum/Datenschutz. Allgemein, ohne Rechtsberatung."
+ },
+ {
+  "id": "tipps-40",
+  "category": "tipps",
+  "title": "Passwörter und Zwei-Faktor: Der kleinste Aufwand mit dem größten Schutz",
+  "notes": "Praktische Sicherheitstipps für Kleinbetriebe. Allgemein, sachlich."
+ },
+ {
+  "id": "tipps-41",
+  "category": "tipps",
+  "title": "Google Business, Website, Social Media: Was zuerst?",
+  "notes": "Eine ehrliche Reihenfolge für kleine Betriebe, ohne Versprechen auf Reichweite oder Umsatz."
+ },
+ {
+  "id": "tipps-42",
+  "category": "tipps",
+  "title": "Eine gute Antwort auf Kundenanfragen: Drei Sätze reichen",
+  "notes": "Praktische Vorlage-Struktur (Danke, Antwort, nächster Schritt). Mit kurzem Beispiel."
+ },
+ {
+  "id": "tipps-43",
+  "category": "tipps",
+  "title": "Weihnachtsgrüße und Jahresrückblick: Was Kunden wirklich gern lesen",
+  "notes": "Saisonaler Tipp, kurz und herzlich; nur Allgemeines, keine erfundenen Jahreszahlen."
+ },
+ {
+  "id": "tipps-44",
+  "category": "tipps",
+  "title": "Neujahrsvorsatz für Ihre Firma: Einen Prozess mit KI vereinfachen",
+  "notes": "Ein kleiner, machbarer Vorsatz und wie man ihn prüft. Ehrlich, ohne Hype."
+ }
+]

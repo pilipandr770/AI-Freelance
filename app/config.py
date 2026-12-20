@@ -124,6 +124,14 @@ class Settings:
     gemini_api_revision: str = field(default_factory=lambda: _env("GEMINI_API_REVISION", "2026-05-20"))
     # Estimated price per generated 1K image in USD (for the cost note; check Google's pricing page)
     gemini_image_usd: float = field(default_factory=lambda: float(_env("GEMINI_IMAGE_USD", "0.07") or 0.07))
+    # "Redaktion": Felix thinks of topics from persona/<name>/themen.json and prepares carousel drafts every day.
+    # Nothing is published without the owner's approval. Off by default (it spends Claude + Gemini money).
+    redaktion_enabled: bool = field(default_factory=lambda: _env("REDAKTION_ENABLED", "false").lower() == "true")
+    redaktion_per_day: int = field(default_factory=lambda: int(_env("REDAKTION_PER_DAY", "3") or 3))
+    redaktion_images: int = field(default_factory=lambda: int(_env("REDAKTION_IMAGES", "2") or 2))
+    redaktion_slides: int = field(default_factory=lambda: int(_env("REDAKTION_SLIDES", "6") or 6))
+    redaktion_hour: int = field(default_factory=lambda: int(_env("REDAKTION_HOUR", "6") or 6))  # Berlin time
+    redaktion_max_open: int = field(default_factory=lambda: int(_env("REDAKTION_MAX_OPEN", "12") or 12))  # unapproved drafts
     # Inbox (Meta webhook): Felix answers DMs and comments on his own page / IG account, never writes first.
     meta_webhook_verify_token: str = field(default_factory=lambda: _env("META_WEBHOOK_VERIFY_TOKEN"))
     # Answer simple questions (services, prices, how to order) without the owner; everything else waits for review
