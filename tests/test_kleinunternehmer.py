@@ -57,6 +57,7 @@ def test_invoice_footer_and_no_tax_rate():
     assert "§ 19 UStG" in sent["invoice_creation[invoice_data][footer]"]
     assert "Art. 50 KI-VO" in sent["invoice_creation[invoice_data][footer]"]
     footer = sent["invoice_creation[invoice_data][footer]"]
+    assert "Leistungsdatum" in footer and "Felix KI Freelancer" in footer
     for part in (settings.owner_name, settings.owner_street, settings.owner_city, settings.owner_vat_id):
         assert part and part in footer
     assert sent["billing_address_collection"] == "required"  # business order

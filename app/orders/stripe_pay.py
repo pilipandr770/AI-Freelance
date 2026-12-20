@@ -28,10 +28,10 @@ def invoice_footer(settings: Settings) -> str:
     text = "KI-generierte Leistung, vom Betreiber geprüft (Art. 50 KI-VO)."
     if settings.kleinunternehmer:
         text = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung). " + text
-    sender = f"Leistungserbringer: {settings.owner_name}, {settings.owner_street}, {settings.owner_city}"
+    sender = f"Leistungserbringer: {settings.owner_name} (Projekt „Felix KI Freelancer“), {settings.owner_street}, {settings.owner_city}"
     if settings.owner_vat_id:
         sender += f", USt-IdNr. {settings.owner_vat_id}"
-    return f"{sender}.\n{text}"
+    return f"{sender}.\nLeistungsdatum: entspricht dem Rechnungsdatum.\n{text}"
 
 
 def create_checkout(settings: Settings, *, order_id: int, token: str, title: str, gross_cents: int,
