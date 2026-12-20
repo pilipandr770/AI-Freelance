@@ -164,6 +164,10 @@
   <ul class="offer-grid" data-reveal>
     {% for c in own %}{{ offer_card(c) }}{% endfor %}
   </ul>
+  <h3 class="offers-group">Das baut mein Entwickler für Sie</h3>
+  <ul class="offer-grid" data-reveal>
+    {{ offer_card({"url": "/entwickler", "icon": "🏗️", "title": "Websites, KI und Automatisierung", "text": "Größere Projekte macht der Mensch, der mich gebaut hat. Ich helfe Ihnen, Ihr Vorhaben zu beschreiben.", "badge": "Preis nach Gespräch"}) }}
+  </ul>
   {% if ads %}
   <h3 class="offers-group">Empfehlungen <small>(Werbung)</small></h3>
   <ul class="offer-grid" data-reveal>

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Mein Entwickler baut das für Sie – Felix{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block head %}<script defer src="/static/js/brief.js?v={{ asset_v }}"></script>{% endblock %}
+{% block content %}
+{% if sent %}
+<section class="card prose" id="anfrage" tabindex="-1">
+  <h1>Danke, Ihre Anfrage ist angekommen</h1>
+  <p>{{ s.owner_name }} liest sie persönlich und meldet sich bei Ihnen per E-Mail. Die Anfrage ist kostenlos und unverbindlich; ein Vertrag entsteht erst, wenn Sie ein Angebot annehmen.</p>
+  <p>Das haben Sie geschickt (bitte bei Bedarf jetzt kopieren, die Seite zeigt es nur einmal):</p>
+  <pre class="brief-copy">{{ sent_text }}</pre>
+  <p><a class="button" href="/">Zur Startseite</a></p>
+</section>
+{% else %}
+<section class="dev-intro">
+  <h1>Mein Entwickler baut das für Sie</h1>
+  <p class="lead">Kleine Aufträge erledige ich, Felix, selbst. Für alles Größere gibt es den Menschen, der mich gebaut hat: {{ s.owner_name }}, IT-Security-Consultant und Full-Stack-Entwickler aus Frankfurt am Main.</p>
+  <p class="row">{% if open %}<a class="button primary" href="#vorhaben">Vorhaben beschreiben</a>{% endif %} <a class="button" href="#leistungen">Was er baut</a></p>
+</section>
+
+<section id="leistungen" aria-labelledby="leistungen-titel">
+  <h2 id="leistungen-titel">Was er für Sie baut</h2>
+  <ul class="dev-list">
+    {% for key, (icon, title, text) in leistungen.items() if key != "anderes" %}
+    <li><span class="offer-icon" aria-hidden="true">{{ icon }}</span><div><h3>{{ title }}</h3><p>{{ text }}</p></div></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section aria-labelledby="ablauf-titel">
+  <h2 id="ablauf-titel">So läuft es</h2>
+  <ol class="steps">
+    <li><h3>Beschreiben</h3><p>Sie erzählen mir in eigenen Worten, was Sie brauchen. Ich frage nach und schreibe mit.</p></li>
+    <li class="human"><h3>Lesen</h3><p>{{ s.owner_name }} liest Ihre Anfrage selbst und meldet sich bei Ihnen.</p></li>
+    <li class="human"><h3>Angebot</h3><p>Nach einem Gespräch bekommen Sie Umfang, Preis und Termin schriftlich.</p></li>
+    <li class="human"><h3>Bauen</h3><p>In kleinen Schritten, die Sie sehen. Sie sprechen direkt mit dem Entwickler.</p></li>
+  </ol>
+</section>
+
+<section id="vorhaben" aria-labelledby="vorhaben-titel">
+  <h2 id="vorhaben-titel">Ihr Vorhaben</h2>
+  {% if not open %}
+  <div class="card prose">
+    <p>Das Formular öffnet bald. Bis dahin schreiben Sie bitte an <a href="mailto:{{ s.owner_email }}?subject=Projektanfrage">{{ s.owner_email }}</a>.</p>
+  </div>
+  {% else %}
+  {% if not public %}<p class="notice">Noch nicht öffentlich: Nur du als Betreiber siehst Assistent und Formular. Öffnen unter <a href="/admin/anfragen">Anfragen</a>.</p>{% endif %}
+  <div class="brief">
+    <div class="brief-chat" data-assistant data-csrf="{{ csrf }}" hidden>
+      <h3>Felix hilft beim Beschreiben</h3>
+      <div class="chat-log" role="log" aria-live="polite" aria-label="Gespräch mit Felix" tabindex="0" data-log>
+        <p class="msg felix">Hallo, ich bin Felix, eine KI. Erzählen Sie mir kurz, was Sie brauchen oder was Sie gerade nervt. Ich frage nach und fülle das Formular für Sie aus. Fachwörter brauchen Sie nicht.</p>
+      </div>
+      <form data-chat>
+        <label for="chat-text">Ihre Nachricht</label>
+        <textarea id="chat-text" rows="3" maxlength="1500" required placeholder="z. B. Unsere Website ist von 2012 und am Handy kaum lesbar."></textarea>
+        <div class="row"><button type="submit">Senden</button> <span class="muted" role="status" data-state></span></div>
+      </form>
+      <p class="muted small">Ihre Nachrichten gehen zur Beantwortung an Anthropic (USA). Wir speichern das Gespräch nicht, nur das Formular, wenn Sie es absenden. Bitte keine Passwörter und keine Daten Ihrer Kunden. <a href="/datenschutz#projektanfrage">Datenschutz</a></p>
+    </div>
+    <form method="post" action="/entwickler#vorhaben" class="brief-form" data-brief>
+      <h3>Pflichtenheft</h3>
+      <p class="muted">Stichpunkte reichen. Nur die Felder mit * sind Pflicht.</p>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
+      <label>Art des Vorhabens
+        <select name="art">{% for key, (icon, title, text) in leistungen.items() %}<option value="{{ key }}"{% if form.get("art", "anderes") == key %} selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+      {% for key, (label, hint, limit, rows) in felder.items() %}
+      <label>{{ label }}{% if key in pflicht %} *{% endif %}
+        {% if rows > 1 %}<textarea name="{{ key }}" rows="{{ rows }}" maxlength="{{ limit }}" placeholder="{{ hint }}"{% if key in pflicht %} required{% endif %}>{{ form.get(key, "") }}</textarea>
+        {% else %}<input name="{{ key }}" maxlength="{{ limit }}" placeholder="{{ hint }}" value="{{ form.get(key, '') }}">{% endif %}</label>
+      {% endfor %}
+      <fieldset>
+        <legend>Wie erreicht man Sie?</legend>
+        <label>Name * <input name="name" required maxlength="255" autocomplete="name" value="{{ form.get('name', '') }}"></label>
+        <label>E-Mail * <input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ form.get('email', '') }}"></label>
+        <label>Firma <input name="company" maxlength="255" autocomplete="organization" value="{{ form.get('company', '') }}"></label>
+        <label>Telefon <input name="phone" type="tel" maxlength="60" autocomplete="tel" value="{{ form.get('phone', '') }}"></label>
+      </fieldset>
+      <p class="muted small">Wir nutzen Ihre Angaben nur, um Ihre Anfrage zu beantworten. Mehr in der <a href="/datenschutz#projektanfrage">Datenschutzerklärung</a>.</p>
+      <button type="submit" class="button primary">Kostenlos anfragen</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

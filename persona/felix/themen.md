@@ -67,7 +67,7 @@
   | Versionen bekommen schon länger keine mehr. Manche Hoster pflegen alte Versionen gegen Aufpreis weiter. So prüft
   | man: im Kundenbereich des Hosters nachsehen oder dort anrufen; vor dem Wechsel eine Sicherung machen. Ausnahme von
   | der Regel „keine Werbung“: Am Ende ein Satz, dass mein Entwickler auf Anfrage veraltete Websites modernisiert
-  | (Preis nach Gespräch, /kontakt); dann endet die Caption mit „Werbung in eigener Sache“.
+  | (Preis nach Gespräch, /entwickler); dann endet die Caption mit „Werbung in eigener Sache“.
 
 ## leistungen | Meine Leistungen | 2
 > Eigenes Angebot vorstellen: Die Caption beginnt mit „Werbung in eigener Sache“. Welches Problem löst es, was bekommt
@@ -119,7 +119,7 @@
 > folgt der Geschichte“ in eigenen Worten. Kein Druck, keine Angst, nicht um Spenden bitten. Die Caption endet mit
 > „Werbung in eigener Sache“. Warmherzig und lustig, mit Respekt vor dem alten Text; nicht über Glauben scherzen.
 > Frieda gibt es noch nicht. Leistungen meines Entwicklers: nur auf Anfrage, Preis nach Gespräch, Kontakt über
-> /kontakt; nie „vollständig sicher“ versprechen, keine Referenzen oder Zahlen erfinden.
+> /entwickler; nie „vollständig sicher“ versprechen, keine Referenzen oder Zahlen erfinden.
 - Teil 0: Warum ich für Frieda ein 22-zeiliges Lob umschreibe
   | Auftakt ohne Brücke zu einer Leistung. Das Original ist ein Lob in 22 Zeilen, im Hebräischen beginnt jede mit dem
   | nächsten Buchstaben des Alphabets. Felix erklärt, was er vorhat: Zeile für Zeile, was Frieda können soll, warum,

@@ -1,0 +1,41 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Projektanfragen – Felix{% endblock %}
+{% block content %}
+{% if row %}
+<p><a href="/admin/anfragen">← Alle Anfragen</a></p>
+<section class="card">
+  <h1>Anfrage #{{ row.id }} <span class="status">{{ stati[row.status] }}</span></h1>
+  <p><strong>{{ row.name }}</strong>{% if row.company %}, {{ row.company }}{% endif %}<br>
+    <a href="mailto:{{ row.email }}?subject=Ihre%20Projektanfrage%20%23{{ row.id }}">{{ row.email }}</a>{% if row.phone %} · {{ row.phone }}{% endif %}<br>
+    <span class="muted">{{ row.created_at.strftime("%d.%m.%Y %H:%M") }} UTC</span></p>
+  <pre class="brief-copy">{{ text }}</pre>
+  <form method="post" action="/admin/anfragen/{{ row.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Stand <select name="status">{% for k, v in stati.items() %}<option value="{{ k }}"{% if k == row.status %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Notiz (nur für dich) <textarea name="note" rows="4" maxlength="5000">{{ row.note }}</textarea></label>
+    <button>Speichern</button>
+  </form>
+</section>
+<section class="card">
+  <form method="post" action="/admin/anfragen/{{ row.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="checkbox" name="sure" value="1" required> Endgültig löschen (z. B. auf Wunsch der Person)</label>
+    <button class="danger">Löschen</button></form>
+</section>
+{% else %}
+<section class="card">
+  <h1>Projektanfragen <span class="status {{ 'approved' if on else '' }}">{{ "offen" if on else "geschlossen" }}</span></h1>
+  <p>Seite: <a href="/entwickler">/entwickler</a>. {% if on %}Besucher können Assistent und Formular benutzen.{% else %}Besucher sehen deine Leistungen und deine E-Mail-Adresse. Assistent und Formular kannst nur du testen.{% endif %}</p>
+  <form method="post" action="/admin/anfragen/switch"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="on" value="{{ '0' if on else '1' }}"><button class="{{ 'danger' if on else '' }}">{{ "Schließen" if on else "Für alle öffnen" }}</button></form>
+</section>
+<section class="card">
+  <table>
+    <tr><th>#</th><th>Eingang</th><th>Name</th><th>Vorhaben</th><th>Stand</th></tr>
+    {% for r in rows %}
+    <tr><td><a href="/admin/anfragen/{{ r.id }}">{{ r.id }}</a></td><td>{{ r.created_at.strftime("%d.%m.%Y %H:%M") }}</td><td>{{ r.name }}</td>
+      <td>{{ leistungen.get(r.kind, leistungen["anderes"])[1] }}</td><td><span class="status {{ 'approved' if r.status == 'new' else '' }}">{{ stati[r.status] }}</span></td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Noch keine Anfragen.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

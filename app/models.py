@@ -250,6 +250,22 @@ class NewsItem(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ProjectRequest(Base):
+    """A project brief for the operator himself, sent from /entwickler (app/entwickler.py)."""
+
+    __tablename__ = "project_requests"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    brief_json: Mapped[str] = mapped_column(Text, default="{}")
+    name: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(255), default="")
+    phone: Mapped[str] = mapped_column(String(60), default="")
+    status: Mapped[str] = mapped_column(String(16), default="new")  # see entwickler.STATUS
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Avatar(Base):
     """Profile picture candidates painted by Nano Banana from Felix's logo. The owner picks one; Felix sets it on the
     website, the Facebook page and X (Instagram, Threads and LinkedIn have no API for this: download for manual upload)."""

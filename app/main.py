@@ -157,7 +157,7 @@ def deletion_page(request: Request, code: str = "", db: Session = Depends(get_db
     return render(request, "public/datenloeschung.html", code=code, req=req)
 
 
-SITEMAP_PATHS = ["/", "/auftrag", "/impressum", "/datenschutz", "/agb", "/nutzungsbedingungen", "/kontakt",
+SITEMAP_PATHS = ["/", "/auftrag", "/entwickler", "/impressum", "/datenschutz", "/agb", "/nutzungsbedingungen", "/kontakt",
                  "/barrierefreiheit"]
 
 
@@ -206,6 +206,8 @@ def llms_txt():
         "",
         f"- [Startseite]({b}/): wie {p.name} arbeitet, was die KI kann und was nicht",
         f"- [Alle Leistungen]({b}/auftrag): Übersicht mit Preisen",
+        f"- [Leistungen des Entwicklers]({b}/entwickler): Websites, KI-Funktionen, Automatisierung und Sicherheit "
+        "auf Anfrage, mit KI-Hilfe beim Beschreiben des Vorhabens",
         f"- [Kontakt]({b}/kontakt)",
         "",
         "## Rechtliches",
@@ -697,3 +699,4 @@ from .inbox import routes as _inbox_routes  # noqa: E402,F401
 from . import schedule as _schedule  # noqa: E402,F401
 from . import konto as _konto  # noqa: E402,F401
 from . import redaktion as _redaktion  # noqa: E402,F401
+from . import entwickler as _entwickler  # noqa: E402,F401
