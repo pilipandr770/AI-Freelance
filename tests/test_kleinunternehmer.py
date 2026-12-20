@@ -56,6 +56,23 @@ def test_invoice_footer_and_no_tax_rate():
                                    email="a@example.com", client=Fake())
     assert "§ 19 UStG" in sent["invoice_creation[invoice_data][footer]"]
     assert "Art. 50 KI-VO" in sent["invoice_creation[invoice_data][footer]"]
+    footer = sent["invoice_creation[invoice_data][footer]"]
+    for part in (settings.owner_name, settings.owner_street, settings.owner_city, settings.owner_vat_id):
+        assert part and part in footer
+    assert sent["billing_address_collection"] == "required"  # business order
     assert "line_items[0][tax_rates][0]" not in sent
     with setting(kleinunternehmer=False):
         assert "§ 19" not in stripe_pay.invoice_footer(settings)
+
+
+def test_private_orders_do_not_ask_for_the_address():
+    sent = {}
+
+    class Fake:
+        def post(self, url, data, auth):
+            sent.update(data)
+            return type("R", (), {"status_code": 200, "json": lambda self: {"id": "cs_x", "url": "https://x"}})()
+
+    stripe_pay.create_checkout(settings, order_id=1, token="t", title="T", gross_cents=999, email="a@example.com",
+                               client=Fake(), meta_key="horoskop_id", path="horoskop")
+    assert "billing_address_collection" not in sent

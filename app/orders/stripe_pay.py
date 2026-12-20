@@ -23,11 +23,15 @@ def configured(settings: Settings) -> bool:
 
 def invoice_footer(settings: Settings) -> str:
     """Felix sets the footer per invoice, which replaces the default footer from the Stripe settings,
-    so the legally required § 19 note has to be here."""
+    so the legally required § 19 note has to be here. Stripe prints only the shop name as the sender, but an invoice
+    needs the full name and address of the business owner (§§ 33, 34a UStDV)."""
     text = "KI-generierte Leistung, vom Betreiber geprüft (Art. 50 KI-VO)."
     if settings.kleinunternehmer:
         text = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung). " + text
-    return text
+    sender = f"Leistungserbringer: {settings.owner_name}, {settings.owner_street}, {settings.owner_city}"
+    if settings.owner_vat_id:
+        sender += f", USt-IdNr. {settings.owner_vat_id}"
+    return f"{sender}.\n{text}"
 
 
 def create_checkout(settings: Settings, *, order_id: int, token: str, title: str, gross_cents: int,
@@ -51,6 +55,8 @@ def create_checkout(settings: Settings, *, order_id: int, token: str, title: str
         "invoice_creation[invoice_data][footer]": invoice_footer(settings),
         "locale": "de",
     }
+    if meta_key == "order_id":  # business customers need their full address on the invoice
+        data["billing_address_collection"] = "required"
     if settings.stripe_tax_rate_id and not settings.kleinunternehmer:  # inclusive 19 % rate: the invoice shows the VAT line
         data["line_items[0][tax_rates][0]"] = settings.stripe_tax_rate_id
     http = client or httpx.Client(timeout=20)
