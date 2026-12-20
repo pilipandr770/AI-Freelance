@@ -221,6 +221,23 @@ class Carousel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class EditorialPost(Base):
+    """One post of the editorial desk (app/redaktion.py): which topic, for which slot, built as which carousel.
+    publish_at is unique (one post per slot) and empty when the owner asked for another topic."""
+
+    __tablename__ = "editorial_posts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, unique=True)
+    rubric: Mapped[str] = mapped_column(String(64))
+    label: Mapped[str] = mapped_column(String(128), default="")
+    topic: Mapped[str] = mapped_column(String(500))
+    tag: Mapped[str] = mapped_column(String(64), default="")
+    carousel_id: Mapped[int] = mapped_column(ForeignKey("carousels.id"))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Avatar(Base):
     """Profile picture candidates painted by Nano Banana from Felix's logo. The owner picks one; Felix sets it on the
     website, the Facebook page and X (Instagram, Threads and LinkedIn have no API for this: download for manual upload)."""

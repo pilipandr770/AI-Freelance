@@ -696,3 +696,4 @@ from .media import routes as _media_routes  # noqa: E402,F401
 from .inbox import routes as _inbox_routes  # noqa: E402,F401
 from . import schedule as _schedule  # noqa: E402,F401
 from . import konto as _konto  # noqa: E402,F401
+from . import redaktion as _redaktion  # noqa: E402,F401
