@@ -362,3 +362,32 @@ body.cine {
 .law-report dt { font-weight:700; margin-top:.5rem; }
 .law-report dd { margin:0 0 .3rem 0; }
 @media print { .ai-banner, .dev-banner, header.top, footer, .skip-link { display:none !important; } .law-section details { display:block; } .law-section details > * { display:block; } }
+
+/* ===== Developer services and project brief (/entwickler) ===== */
+.dev-intro h1 { font-size:var(--step-4); margin:1.2rem 0 1rem; max-width:16ch; }
+.dev-intro .lead { font-size:1.2rem; }
+.dev-intro { margin-bottom:3rem; }
+main.page.wide { max-width:var(--wrap); }
+.dev-list { list-style:none; padding:0; margin:0 0 2.5rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:0 2.4rem; }
+.dev-list li { display:flex; gap:1rem; padding:1.2rem 0; border-top:1px solid var(--line); }
+.dev-list p { margin:0; color:var(--ink-soft); }
+#vorhaben { margin-top:3rem; scroll-margin-top:1rem; }
+.brief { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr); gap:1.4rem; align-items:start; }
+.brief-chat, .brief-form { background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:1.3rem 1.4rem; }
+.brief-chat { position:sticky; top:1rem; }
+.brief-chat[hidden] { display:none; }
+.brief-chat[hidden] + .brief-form { grid-column:1 / -1; }
+.chat-log { display:flex; flex-direction:column; gap:.6rem; height:min(40vh, 24rem); overflow-y:auto; padding:.8rem; background:var(--fog); border-radius:12px; }
+.msg { margin:0; padding:.6rem .85rem; border-radius:14px; max-width:88%; white-space:pre-wrap; overflow-wrap:anywhere; }
+.msg.felix { align-self:flex-start; background:var(--paper); border:1px solid var(--line); border-bottom-left-radius:4px; }
+.msg.you { align-self:flex-end; background:var(--cobalt); color:var(--paper); border-bottom-right-radius:4px; }
+.brief-chat > button { margin-top:.8rem; }
+.brief .small { font-size:.88rem; }
+select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(--line); border-radius:10px; font:inherit; font-weight:400; background:var(--paper); color:var(--ink); }
+.brief input, .brief textarea { font-weight:400; }
+.brief ::placeholder { color:var(--ink-soft); opacity:1; }
+.filled { animation:filled 2.4s ease-out; }
+@keyframes filled { from { background:#fff0c2; border-color:var(--signal); } }
+.brief-copy { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; background:var(--fog); padding:1rem 1.2rem; border-radius:12px; }
+@media (max-width: 860px) { .brief { grid-template-columns:minmax(0, 1fr); } .brief-chat { position:static; } .chat-log { height:18rem; } }
+@media (prefers-reduced-motion: reduce) { .filled { animation:none; border-color:var(--signal); } }

@@ -35,8 +35,11 @@ def services_text(s: Settings) -> str:
             lines.append(f"- {o['bot_title']} – {pricing.eur(offers.price_cents(o, s))} ({status}). {o['how']} "
                          f"Link: {b}{o['path']}")
     if not lines:
-        return "Zurzeit biete ich keine buchbaren Leistungen an."
-    lines.append(f"Alle Angebote: {b}/#angebote")
+        lines.append("Zurzeit biete ich keine buchbaren Leistungen an.")
+    else:
+        lines.append(f"Alle Angebote: {b}/#angebote")
+    from .entwickler import knowledge_text
+    lines += ["", knowledge_text(b)]
     return "\n".join(lines)
 
 
