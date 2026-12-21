@@ -18,6 +18,7 @@ from .db import Base, engine, get_db
 from .meta_callbacks import parse_signed_request
 from .models import AuditLog, Connection, DeletionRequest, Draft, Owner, Publication
 from .platforms import PROVIDERS, OAuthError, PublishError
+from .platforms.base import limit_hashtags
 from .services import audit, automation_stopped, set_automation_stopped
 
 BASE_DIR = Path(__file__).parent
@@ -658,10 +659,11 @@ def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
         provider = provider_for(provider_key)
         try:
             token = _fresh_token(db, conn, provider)
+            own = limit_hashtags(text, conn.platform)
             if video_url:
-                post_id = provider.publish_video(conn.platform, conn.external_id, token, text, video_url)
+                post_id = provider.publish_video(conn.platform, conn.external_id, token, own, video_url)
             else:
-                post_id = provider.publish_media(conn.platform, conn.external_id, token, text, images)
+                post_id = provider.publish_media(conn.platform, conn.external_id, token, own, images)
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
                                external_post_id=str(post_id)))
             audit(db, actor, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")

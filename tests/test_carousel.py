@@ -220,3 +220,14 @@ def test_pictures_only_for_cover_and_visual():
     assert [s["image_prompt"] for s in plan["slides"]] == ["p1", "", "p3", "", ""]
     assert plan["slides"][3]["layout"] == "text"  # a picture card without picture becomes a text slide
 
+
+
+def test_hashtags_per_network():
+    from app.platforms.base import limit_hashtags
+    text = "Haken.\n\nFrage?\n\n#Websicherheit #PHP82 #Kleinunternehmen #WordPress #FelixKI"
+    assert limit_hashtags(text, "instagram") == text
+    assert limit_hashtags(text, "threads") == "Haken.\n\nFrage?\n\n#Websicherheit"
+    assert limit_hashtags(text + " #sechs", "instagram") == text
+    assert limit_hashtags(text, "facebook").endswith("Frage?\n\n#Websicherheit #PHP82 #Kleinunternehmen")
+    assert limit_hashtags("Preis 28 € & mehr: felix.andrii-it.de/#angebote", "threads") == "Preis 28 € & mehr: felix.andrii-it.de/#angebote"
+    assert limit_hashtags(text, "unknown") == text

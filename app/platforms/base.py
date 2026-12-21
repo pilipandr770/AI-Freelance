@@ -1,7 +1,30 @@
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
 import httpx
+
+# How many hashtags each network uses: Instagram allows 5 since December 2025, Threads turns only one into a
+# topic tag (the rest would stay as clutter), on Facebook, X and LinkedIn a few at most help.
+HASHTAG_LIMIT = {"instagram": 5, "threads": 1, "facebook": 3, "x": 2, "linkedin": 3}
+_TAG = re.compile(r"(?<![\w&/])#[^\s#.,;:!?()\[\]\"'„“]+")
+
+
+def limit_hashtags(text: str, platform: str) -> str:
+    """Keep the first N hashtags (the writer puts the most important first) and drop the rest."""
+    limit = HASHTAG_LIMIT.get(platform)
+    if limit is None:
+        return text
+    seen = 0
+
+    def keep(m):
+        nonlocal seen
+        seen += 1
+        return m.group(0) if seen <= limit else ""
+    out = _TAG.sub(keep, text)
+    if seen <= limit:
+        return text
+    return re.sub(r"[ \t]+\n", "\n", re.sub(r"[ \t]{2,}", " ", out)).rstrip()
 
 
 class OAuthError(Exception):

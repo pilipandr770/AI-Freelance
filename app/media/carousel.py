@@ -35,8 +35,17 @@ So baust du ein Karussell, das man bis zum Ende wischt:
   "text": nur wenn nichts anderes passt.
 - Letzte Folie (layout "cta"): ein klarer, freundlicher nächster Schritt (z. B. speichern, weiterleiten an jemanden, den
   es betrifft, oder ein Link-Hinweis) und eine Frage an die Leser. Die Website setzt der Code selbst darunter.
-- Caption: erste Zeile = Haken (unter 125 Zeichen, so viel ist vor "mehr" sichtbar), dann 2–3 kurze Absätze mit Mehrwert,
-  am Ende eine einfache Frage für die Kommentare. Höchstens 3 Hashtags am Ende.
+- Caption, aufgebaut wie bei Profis:
+  1. Haken in der ersten Zeile (unter 125 Zeichen, so viel ist vor "mehr" sichtbar): eine Zahl, ein Schmerz, ein Nutzen
+     oder ein Widerspruch. Keine Begrüßung, kein "In diesem Beitrag".
+  2. Halten: ein Satz, der zum Wischen bringt (z. B. "Punkt 4 übersehen fast alle.").
+  3. Inhalt: 1–2 kurze Absätze, die die Folien ergänzen und nicht nur wiederholen.
+  4. Handlung: ein klarer nächster Schritt (speichern, weiterleiten, Link) und eine einfache Frage für die Kommentare.
+  Kurze Absätze mit Leerzeile, höchstens 1–2 Emojis, nur wenn sie etwas zeigen.
+- Hashtags: 3 bis 5 in der letzten Zeile, auf Deutsch, der wichtigste zuerst (Threads nimmt nur den ersten,
+  Facebook die ersten drei). Gemischt: 1 Thema, das viele suchen (z. B. #Websicherheit), 1–2 genaue (z. B. #PHP82,
+  #WordPressSicherheit), 1 Zielgruppe (z. B. #Kleinunternehmen, #Handwerk, #Selbstständig), zuletzt #FelixKI.
+  Keine leeren Allerwelts-Tags (#love, #business, #instagood, #ki allein), keine Tags im Fließtext.
 - Bilder ("image_prompt", Englisch) nur für "cover" und "visual" und höchstens so viele, wie vorgegeben (Folie 1 immer):
   ein Filmstandbild mit dir, Felix (der Android aus dem Referenzbild), in einer Szene genau zu diesem Thema, wie
   aus einem Kinofilm. Beschreibe: Einstellung (Totale, Halbtotale, Nahaufnahme, über die Schulter; Cover und Bildfolie
@@ -46,7 +55,7 @@ So baust du ein Karussell, das man bis zum Ende wischt:
   Matrix-Code, Hologramm-Tastaturen. Keine Schrift. Den Look gibt der Code vor.
 
 Antworte NUR mit JSON in genau dieser Form:
-{"caption": "Text unter dem Post (max. 1200 Zeichen)", "kicker": "Tipp",
+{"caption": "Text unter dem Post (max. 1200 Zeichen, Hashtags in der letzten Zeile)", "kicker": "Tipp",
  "slides": [{"layout": "cover|big|step|list|compare|quote|visual|text|cta", "headline": "...", "body": "... oder leer",
              "big": "nur bei big/step", "items": ["nur bei list"], "left": {"title": "", "items": []},
              "right": {"title": "", "items": []}, "image_prompt": "nur bei cover/visual, sonst leer"}]}"""

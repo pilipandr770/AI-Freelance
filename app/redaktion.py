@@ -203,7 +203,7 @@ def _notes(db: Session, t: Topic, at: datetime) -> str:
                          .order_by(Carousel.id.desc()).limit(1)).first()
     lines = [f"Rubrik: {t.label}. {t.rules}", *([f"Stoff zu diesem Thema: {t.detail}"] if t.detail else []),
              f"Erscheint am {berlin(at):%d.%m.%Y}.",
-             "Caption höchstens 450 Zeichen (Threads erlaubt 500), am Ende höchstens 3 Hashtags."]
+             "Caption höchstens 450 Zeichen ohne Hashtags (Threads erlaubt 500), am Ende 3 bis 5 Hashtags."]
     if recent:
         lines.append("Zuletzt behandelt, nicht wiederholen: " + "; ".join(recent))
     if earlier:
