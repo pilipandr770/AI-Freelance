@@ -69,21 +69,42 @@ def test_gemini_errors_never_leak_key():
         gemini.generate_image("x", settings)
 
 
-def test_build_limits_images_and_survives_failed_picture():
+def test_build_paints_cover_and_motif_sheet_and_survives_failed_picture():
     painted = []
+    plan = {"caption": "x", "slides": [
+        {"layout": "cover", "headline": "Haken", "image_prompt": "a lighthouse"},
+        {"layout": "point", "headline": "Eins", "motif": "clock"},
+        {"layout": "chat", "headline": "Beispiel", "items": ["Frage?", "Antwort."]},
+        {"layout": "point", "headline": "Zwei", "motif": "sign"},
+        {"layout": "cta", "headline": "Speichern"}]}
+
+    def write(system, prompt, s, **kw):
+        return json.dumps(plan), {"api_cost_eur": 0.01}
 
     def paint(prompt):
         painted.append(prompt)
-        if prompt == "clock":
-            raise gemini.ImageError("blockiert")
-        return png()
+        return png(640, 800)
 
-    out = cmod.build(7, "KI-Sichtbarkeit", "", 4, 2, settings, write=fake_write, paint=paint)
-    assert painted == ["a lighthouse", "clock"]  # only image_count backgrounds, the third prompt is dropped
-    assert [s["ai_image"] for s in out["slides"]] == [True, False, False, False]
-    assert out["cost"]["images"] == 1 and "blockiert" in out["cost"]["image_errors"][0]
+    out = cmod.build(7, "Thema", "", 5, 2, settings, write=write, paint=paint)
+    assert len(painted) == 2 and "a lighthouse" in painted[0]
+    assert "top left: clock" in painted[1] and "top right: sign" in painted[1]
+    assert [s["ai_image"] for s in out["slides"]] == [True, True, False, True, False]
     for s in out["slides"]:
         assert cmod.NAME_RE.match(s["file"]) and (cmod.media_dir(7) / s["file"]).is_file()
+
+    def blocked(prompt):
+        raise gemini.ImageError("blockiert")
+
+    out = cmod.build(8, "Thema", "", 5, 2, settings, write=write, paint=blocked)
+    assert out["cost"]["images"] == 0 and "blockiert" in out["cost"]["image_errors"][0]
+    assert all((cmod.media_dir(8) / s["file"]).is_file() for s in out["slides"])
+
+
+@pytest.mark.parametrize("layout", slides.LAYOUTS)
+def test_every_layout_renders_long_german_text(layout):
+    long = "Donaudampfschifffahrtsgesellschaftskapitän prüft Öffnungszeiten 🚀 " * 8
+    data = slides.render(long, long, index=2, total=8, layout=layout, items=[long] * 4, address="felix.andrii-it.de")
+    assert Image.open(io.BytesIO(data)).size == (1080, 1350)
 
 
 def test_plan_rejects_garbage():

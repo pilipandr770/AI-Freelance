@@ -63,7 +63,7 @@
     <label>Notizen (Fakten, Tonfall, was rein soll) <textarea name="notes" rows="3" maxlength="3000"></textarea></label>
     <div class="row">
       <label>Folien <input name="slide_count" type="number" min="2" max="10" value="6"></label>
-      <label>davon mit KI-Bild <input name="image_count" type="number" min="0" max="4" value="{{ 2 if s.gemini_api_key else 0 }}"></label>
+      <label>KI-Bilder (1 = Titelbild, 2 = dazu Motive) <input name="image_count" type="number" min="0" max="2" value="{{ 2 if s.gemini_api_key else 0 }}"></label>
     </div>
     <button type="submit">Karussell erstellen</button>
   </form>
