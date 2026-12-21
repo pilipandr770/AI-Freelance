@@ -52,6 +52,18 @@ CURRENT_RULES = (
     "photo of a real human. No text, no letters, no logos, no watermarks."
 )
 FIGURES = ("robot", "android", "current")
+SITE_AVATAR = "site_avatar"  # settings key: the picture the owner chose for the website
+
+
+def site_avatar_bytes(s=None) -> bytes | None:
+    """Felix's chosen picture, used as the reference so he looks the same in every post. None if none is set."""
+    from ..db import SessionLocal
+    from ..models import Setting
+    with SessionLocal() as db:
+        row = db.get(Setting, SITE_AVATAR)
+    name = row.value if row else ""
+    path = avatar_dir(s) / name if NAME_RE.match(name or "") else None
+    return path.read_bytes() if path is not None and path.is_file() else None
 
 
 def avatar_dir(s=None) -> Path:

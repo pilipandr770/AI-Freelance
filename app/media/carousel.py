@@ -1,5 +1,5 @@
 """Carousel pipeline for Felix's own posts: Claude plans the slides with a layout each + caption (JSON), Nano Banana
-paints the cover and one picture card, Pillow sets the text (app/media/slides.py). The result is a normal Draft that the owner must approve before publishing."""
+paints the cover and one picture card as film stills with Felix (his site picture is the reference), Pillow sets the text (app/media/slides.py). The result is a normal Draft that the owner must approve before publishing."""
 import json
 import re
 import secrets
@@ -38,10 +38,12 @@ So baust du ein Karussell, das man bis zum Ende wischt:
 - Caption: erste Zeile = Haken (unter 125 Zeichen, so viel ist vor "mehr" sichtbar), dann 2–3 kurze Absätze mit Mehrwert,
   am Ende eine einfache Frage für die Kommentare. Höchstens 3 Hashtags am Ende.
 - Bilder ("image_prompt", Englisch) nur für "cover" und "visual" und höchstens so viele, wie vorgegeben (Folie 1 immer):
-  eine konkrete, ungewöhnliche Bildidee genau zu diesem Thema (eine Metapher oder ein Gegenstand aus dem Alltag der
-  Leser), eine klare Hauptsache, interessante Perspektive. Verboten, weil abgenutzt: Tassen, Teetassen, Topfpflanzen,
-  zugeklappte Laptops auf Schreibtischen, Serverschränke, Glühbirnen, Roboterhände, Schlösser mit Kette, Matrix-Code.
-  Keine Menschen, keine Schrift. Den Stil gibt der Code vor, beschreibe nur Motiv, Perspektive und Licht.
+  ein Filmstandbild mit dir, Felix (der Android aus dem Referenzbild), in einer Szene genau zu diesem Thema, wie
+  aus einem Kinofilm. Beschreibe: Einstellung (Totale, Halbtotale, Nahaufnahme, über die Schulter; Cover und Bildfolie
+  verschieden), Ort, was Felix tut (eine klare Handlung, die das Thema erzählt, z. B. hält einen vergessenen Schlüssel
+  ins Licht, steht vor einem verriegelten Ladenrolltor), Licht und Stimmung. Felix ist die einzige Figur, keine
+  Menschen. Verboten, weil abgenutzt: Tassen, Topfpflanzen, zugeklappte Laptops, Serverschränke, Glühbirnen,
+  Matrix-Code, Hologramm-Tastaturen. Keine Schrift. Den Look gibt der Code vor.
 
 Antworte NUR mit JSON in genau dieser Form:
 {"caption": "Text unter dem Post (max. 1200 Zeichen)", "kicker": "Tipp",
@@ -49,15 +51,21 @@ Antworte NUR mit JSON in genau dieser Form:
              "big": "nur bei big/step", "items": ["nur bei list"], "left": {"title": "", "items": []},
              "right": {"title": "", "items": []}, "image_prompt": "nur bei cover/visual, sonst leer"}]}"""
 
-# Gemini paints, Pillow writes: one visual style for every carousel, so the feed looks like one brand.
+# Gemini paints, Pillow writes: every picture is a film still with Felix, so the feed looks like one series.
 ART_DIRECTION = (
-    "Style: high-end editorial still life, photographed like a magazine cover: one clear hero object, "
-    "simple set, soft studio light with a gentle shadow, shallow depth of field, slightly elevated angle. "
-    "Colour world: deep navy and cobalt blue surfaces with one warm amber or signal-yellow accent. "
+    "Look: cinematic film still from a high-end science-fiction drama, shot on 35 mm with an anamorphic lens: "
+    "motivated dramatic light, deep shadows, haze, shallow depth of field, subtle film grain, colour grade in deep "
+    "navy and teal with warm amber highlights. "
+    "The character is Felix, the android from the reference image: keep him exactly recognizable (same face, hair, "
+    "the metal plate over one half of the face with the glowing blue eye, dark armoured jacket). He is the only "
+    "figure; no other people. "
     "Absolutely no text, letters, numbers, captions, logos, watermarks or signatures in the image. "
-    "No real or recognizable people, no hands, no celebrities, no brand names or trademarks."
+    "No celebrities, no brand names or trademarks."
 )
-COVER_SPACE = " Keep the lower 45 % of the frame calm and dark (plain surface) for overlaid text; hero object in the upper half."
+NO_REFERENCE = ("Look: cinematic film still, 35 mm, motivated dramatic light, haze, shallow depth of field, film grain, "
+                "deep navy and teal grade with amber highlights. No people. Absolutely no text, letters, numbers, "
+                "logos or watermarks. No brand names.")
+COVER_SPACE = " Keep the lower 45 % of the frame calm and dark for overlaid text; the action in the upper half."
 
 
 class CarouselError(RuntimeError):
@@ -144,7 +152,11 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
     slide_count = max(2, min(int(slide_count), MAX_SLIDES))
     image_count = max(0, min(int(image_count), MAX_IMAGES, slide_count))
     result, cost = plan(topic, notes, slide_count, image_count, s, write=write)
-    paint = paint or (lambda p: gemini.generate_image(p, s, rules=ART_DIRECTION))
+    if paint is None:  # Felix's chosen picture as the reference, so he is the same in every post
+        from .avatar import site_avatar_bytes
+        ref = site_avatar_bytes(s)
+        paint = lambda p: gemini.generate_image(p, s, rules=ART_DIRECTION if ref else NO_REFERENCE,  # noqa: E731
+                                                reference=ref, reference_mime="image/jpeg")
     target = media_dir(carousel_id, s)
     target.mkdir(parents=True, exist_ok=True)
     images, image_errors = 0, []
