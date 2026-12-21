@@ -18,7 +18,7 @@ from tests.test_orders import setting
 
 PLAN = {"caption": "Sieht Sie die KI? Drei schnelle Checks. #KI",
         "slides": [{"headline": "Sieht Sie die KI?", "body": "Drei Checks für Ihre Website.", "image_prompt": "a lighthouse"},
-                   {"headline": "1. Öffnungszeiten klar?", "body": "Größte Hürde: fehlende Fakten.", "image_prompt": "clock"},
+                   {"layout": "visual", "headline": "1. Öffnungszeiten klar?", "body": "Größte Hürde: fehlende Fakten.", "image_prompt": "clock"},
                    {"headline": "2. Angebot im ersten Satz", "body": "", "image_prompt": "a sign"},
                    {"headline": "Mehr auf felix.andrii-it.de", "body": "", "image_prompt": ""}]}
 
@@ -79,8 +79,9 @@ def test_build_limits_images_and_survives_failed_picture():
         return png()
 
     out = cmod.build(7, "KI-Sichtbarkeit", "", 4, 2, settings, write=fake_write, paint=paint)
-    assert painted == ["a lighthouse", "clock"]  # only image_count backgrounds, the third prompt is dropped
+    assert painted[0].startswith("a lighthouse") and painted[1] == "clock"  # cover + one picture card
     assert [s["ai_image"] for s in out["slides"]] == [True, False, False, False]
+    assert [s["layout"] for s in out["slides"]] == ["cover", "visual", "text", "cta"]
     assert out["cost"]["images"] == 1 and "blockiert" in out["cost"]["image_errors"][0]
     for s in out["slides"]:
         assert cmod.NAME_RE.match(s["file"]) and (cmod.media_dir(7) / s["file"]).is_file()
@@ -189,3 +190,44 @@ def test_threads_carousel():
     p = ThreadsProvider(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
     p.sleep = lambda s: None
     assert p.publish_media("threads", "u1", "tok", "Hallo", ["https://a/1.png", "https://a/2.png"]) == "th1"
+
+
+def test_every_layout_renders():
+    plan = cmod._parse_plan(json.dumps({"kicker": "Tipp", "slides": [
+        {"layout": "cover", "headline": "Haken", "image_prompt": "a door"},
+        {"layout": "big", "big": "31.12.", "headline": "Datum", "body": "Was es heißt."},
+        {"layout": "step", "big": "1", "headline": "Schritt", "body": "Tun."},
+        {"layout": "list", "headline": "Liste", "items": ["eins", "- nicht das"]},
+        {"layout": "compare", "headline": "Vergleich", "left": {"title": "A", "items": ["a"]}, "right": {"title": "B", "items": ["b"]}},
+        {"layout": "quote", "headline": "Ein Satz.", "body": "Quelle"},
+        {"layout": "visual", "headline": "Bild", "body": "Text " * 60, "image_prompt": "a key"},
+        {"layout": "compare", "headline": "kaputt"},
+        {"layout": "list", "headline": "Ende"}]}), 10, 2)
+    layouts = [s["layout"] for s in plan["slides"]]
+    assert layouts == ["cover", "big", "step", "list", "compare", "quote", "visual", "text", "cta"]
+    assert plan["kicker"] == "Tipp" and plan["slides"][6]["image_prompt"] == "a key"
+    for i, sl in enumerate(plan["slides"], 1):
+        bg = png() if sl["image_prompt"] else None
+        img = Image.open(io.BytesIO(slides.render_slide(sl, index=i, total=9, background=bg, kicker="Tipp", url="x.de")))
+        assert img.size == (1080, 1350) and img.format == "JPEG"
+
+
+def test_pictures_only_for_cover_and_visual():
+    plan = cmod._parse_plan(json.dumps({"slides": [
+        {"layout": "cover", "headline": "a", "image_prompt": "p1"}, {"layout": "list", "headline": "b", "items": ["x"], "image_prompt": "p2"},
+        {"layout": "visual", "headline": "c", "image_prompt": "p3"}, {"layout": "visual", "headline": "d", "image_prompt": "p4"},
+        {"layout": "cta", "headline": "e"}]}), 6, 2)
+    assert [s["image_prompt"] for s in plan["slides"]] == ["p1", "", "p3", "", ""]
+    assert plan["slides"][3]["layout"] == "text"  # a picture card without picture becomes a text slide
+
+
+
+def test_hashtags_per_network():
+    from app.platforms.base import limit_hashtags
+    text = "Haken.\n\nFrage?\n\n#Websicherheit #PHP82 #Kleinunternehmen #WordPress #FelixKI"
+    assert limit_hashtags(text, "instagram") == text
+    assert limit_hashtags(text, "threads") == "Haken.\n\nFrage?\n\n#Websicherheit"
+    assert limit_hashtags(text + " #sechs", "instagram") == text
+    assert limit_hashtags(text, "facebook").endswith("Frage?\n\n#Websicherheit #PHP82 #Kleinunternehmen")
+    assert limit_hashtags("Preis 28 € & mehr: felix.andrii-it.de/#angebote", "threads") == "Preis 28 € & mehr: felix.andrii-it.de/#angebote"
+    assert limit_hashtags(text, "unknown") == text

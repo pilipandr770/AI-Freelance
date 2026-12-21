@@ -119,7 +119,7 @@ def media_file(carousel_id: int, name: str):
 
 # ---------------------------------------------------------------- avatar
 
-SITE_AVATAR = "site_avatar"
+SITE_AVATAR = amod.SITE_AVATAR
 
 
 def _painter():
