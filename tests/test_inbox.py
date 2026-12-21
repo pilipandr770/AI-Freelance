@@ -12,6 +12,7 @@ from app.db import SessionLocal
 from app.inbox import replier
 from app.inbox import webhook as wh
 from app.main import app
+from app import knowledge
 from app.inbox import voice
 from app.models import InboxAudio, AuditLog, Connection, InboxItem, Setting
 from app.services import set_automation_stopped
@@ -820,3 +821,13 @@ def test_facebook_comment_from_webhook_is_not_polled_again(client, accounts):
     _mock(lambda req: httpx.Response(200, json={"data": [{"id": "post1", "comments": {"data": [
         {"id": "c1", "from": {"id": "u1", "name": "Erika"}, "message": "Gut gemacht!", "created_time": now}]}}]}))
     assert inbox_routes.poll_facebook_comments() == []
+
+
+def test_facts_show_the_way_on_the_website(client):
+    """The bot explains where things are; every address it names must exist."""
+    import re as _re
+    f = replier.facts(settings)
+    assert "Wo was läuft" in f and "/konto" in f and "20 Minuten" in f and "Ihr Angebot für Auftrag" in f
+    assert "gearbeitet wird auf der Website" in replier.SYSTEM
+    for path in sorted(set(_re.findall(r"\{b\}(/[a-z]*)", knowledge.site_guide("{b}")))):
+        assert client.get(path or "/").status_code == 200, path
