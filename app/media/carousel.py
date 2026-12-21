@@ -47,35 +47,36 @@ Antworte NUR mit JSON in genau dieser Form:
              "headline": "max. 55 Zeichen (merke: max. 80)", "body": "max. 160 Zeichen, darf leer sein",
              "items": [],
              "image_prompt": "nur Folie 1: englische Beschreibung der Titelszene, sonst \\"\\"",
-             "motif": "nur point: englisch, EIN greifbarer Gegenstand oder eine kleine Szene als Sinnbild, sonst \\"\\""}]}
-Die Titelszene erzählt den Haken als Bild: die kleine Roboterfigur Felix tut etwas Konkretes mit Gegenständen
-aus dem Thema (nicht nur herumstehen), eine klare Idee, ein Blickpunkt. Keine Menschen, keine Schrift im Bild,
+             "motif": "nur point: englisch, eine kurze Filmszene: was Felix mit EINEM Gegenstand tut, sonst \\"\\""}]}
+Die Bilder sind Filmszenen mit Felix in der Hauptrolle. Die Titelszene erzählt den Haken: Felix tut etwas
+Konkretes mit Gegenständen aus dem Thema (nicht nur herumstehen), eine klare Idee, ein Blickpunkt, Licht und
+Kameraperspektive passend zur Stimmung. Beschreibe Felix' Aussehen nicht, es kommt aus dem Referenzbild. Keine Menschen, keine Schrift im Bild,
 keine Bildschirme mit Text. {base} steht auf der Schlussfolie automatisch, schreibe die Adresse nicht selbst."""
 
-# One art world per carousel, so a post looks composed and the feed does not look the same every day.
+# One cinematic look per carousel, so a post looks composed and the feed does not look the same every day.
 ART_STYLES = (
-    "Soft matte 3D clay illustration, rounded shapes, gentle studio light, subtle shadows.",
-    "Layered paper-cut collage, crisp edges, real paper texture, soft drop shadows.",
-    "Isometric 3D illustration, clean geometry, miniature world seen from above at an angle.",
-    "Bold risograph poster illustration, flat shapes, visible print grain, strong contrast.",
+    "Cinematic film still, anamorphic lens, teal and amber light, deep shadows, shallow depth of field.",
+    "Cinematic night scene, cobalt neon rim light, rain reflections, atmospheric haze, shallow depth of field.",
+    "Cinematic golden hour, warm low sun through a window, volumetric light, soft film grain.",
+    "Cinematic dramatic studio light, one strong key light on a deep navy set, high contrast, subtle haze.",
 )
-PALETTE = "Colour palette: cobalt blue, deep navy, signal yellow, a little mint green and off-white."
-MASCOT = ("Felix is a small friendly robot exactly like the reference image: rounded dark navy head, two round "
-          "yellow eyes, one antenna with a mint green ball; small simple body. Clearly a robot, never a human.")
+PALETTE = "Accent colours: cobalt blue, deep navy and signal yellow."
+MASCOT = ("The main character is Felix, exactly the character in the reference image: same face, same materials, "
+          "same colours, so he is recognizable at once. He is clearly an artificial being, never a human. Show him "
+          "in the scene acting with the objects, not as a portrait against an empty background.")
 COVER_RULES = (
     "Absolutely no text, letters, numbers, logos, watermarks or signatures. No humans, no real brands. "
-    "Vertical poster composition: the subject is large and sits in the upper and middle part; the lower 40 percent "
-    "is calm and dark so that white headline text can be placed there. " + PALETTE
+    "Vertical film poster composition: Felix and the action are large and sit in the upper and middle part; the "
+    "lower 40 percent is calm and dark so that white headline text can be placed there. " + PALETTE
 )
 SHEET_RULES = (
     "Absolutely no text, letters, numbers, logos, watermarks or signatures. No humans, no real brands. "
-    "The image is a strict grid of 2 columns and 2 rows: four separate pictures of equal size, each with its own "
-    "plain solid background, each subject centred with a generous margin, nothing crossing the middle lines. "
-    "No frames, no captions. " + PALETTE
+    "The image is a strict grid of 2 columns and 2 rows: four separate cinematic shots of equal size, each a scene "
+    "of its own with the same Felix, his head and the key object well inside the frame, nothing crossing the middle "
+    "lines. No borders, no captions. " + PALETTE
 )
 SHEET_ORDER = ("top left", "top right", "bottom left", "bottom right")
 SHEET_PRICE_FACTOR = 1.5  # the grid is painted in 2K, the cover in 1K
-LOGO = Path(__file__).resolve().parent.parent / "static" / "felix-logo.png"
 
 
 class CarouselError(RuntimeError):
@@ -148,9 +149,11 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
     slide_count = max(2, min(int(slide_count), MAX_SLIDES))
     image_count = max(0, min(int(image_count), MAX_IMAGES, slide_count))
     result, cost = plan(topic, notes, slide_count, image_count, s, write=write)
+    face, mime = (None, "image/png") if paint else (_felix(s) or (None, "image/png"))
     paint_cover = paint or (lambda p: gemini.generate_image(
-        p, s, rules=COVER_RULES, reference=LOGO.read_bytes() if LOGO.exists() else None))
-    paint_sheet = paint or (lambda p: gemini.generate_image(p, s, rules=SHEET_RULES, image_size="2K"))
+        p, s, rules=COVER_RULES, reference=face, reference_mime=mime))
+    paint_sheet = paint or (lambda p: gemini.generate_image(
+        p, s, rules=SHEET_RULES, reference=face, reference_mime=mime, aspect_ratio="3:2", image_size="2K"))
     style = ART_STYLES[int(carousel_id) % len(ART_STYLES)]
     target = media_dir(carousel_id, s)
     target.mkdir(parents=True, exist_ok=True)
@@ -170,7 +173,7 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
     if image_count >= 2 and wanted:
         listed = "\n".join(f"{SHEET_ORDER[n]}: {pages[i]['motif']}" for n, i in enumerate(wanted))
         try:
-            raw = paint_sheet(f"{style}\n{listed}")
+            raw = paint_sheet(f"{style} {MASCOT}\n{listed}")
             for n, tile in zip(range(len(wanted)), _tiles(raw)):
                 pictures[wanted[n]] = tile
             images, image_usd = images + 1, image_usd + s.gemini_image_usd * SHEET_PRICE_FACTOR
@@ -193,6 +196,13 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
             "total_cost_eur": round(cost.get("api_cost_eur", 0) + image_usd * s.usd_eur, 4),
             "image_errors": image_errors}
     return {"caption": result["caption"], "slides": pages, "cost": cost}
+
+
+def _felix(s) -> tuple[bytes, str] | None:
+    from ..db import SessionLocal
+    from . import avatar
+    with SessionLocal() as db:
+        return avatar.reference(db, s)
 
 
 def _tiles(raw: bytes) -> list[bytes]:

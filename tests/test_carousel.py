@@ -210,3 +210,15 @@ def test_threads_carousel():
     p = ThreadsProvider(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
     p.sleep = lambda s: None
     assert p.publish_media("threads", "u1", "tok", "Hallo", ["https://a/1.png", "https://a/2.png"]) == "th1"
+
+
+def test_pictures_use_the_portrait_the_owner_picked(client):
+    from app.media import avatar
+    from app.models import Setting
+    with SessionLocal() as db:
+        assert avatar.reference(db, settings)[1] == "image/png"  # nothing picked yet: the logo
+        avatar.avatar_dir(settings).mkdir(parents=True, exist_ok=True)
+        (avatar.avatar_dir(settings) / "portrait12345.jpg").write_bytes(b"portrait")
+        db.merge(Setting(key=avatar.SITE_AVATAR, value="portrait12345.jpg"))
+        db.commit()
+        assert avatar.reference(db, settings) == (b"portrait", "image/jpeg")

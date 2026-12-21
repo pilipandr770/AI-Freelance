@@ -12,6 +12,7 @@ from . import gemini
 
 SIZE = 1080
 MAX_VARIANTS = 4
+SITE_AVATAR = "site_avatar"  # setting: the portrait the owner picked for Felix
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{8,40}\.jpg$")
 LOGO = Path(__file__).resolve().parent.parent / "static" / "felix-logo.png"
 # Variants differ by style so the owner has a real choice
@@ -96,3 +97,14 @@ def paint_variant(index: int, occasion: str, s=None, *, paint=None, figure: str 
     name = f"{secrets.token_urlsafe(12)}.jpg"
     (target / name).write_bytes(data)
     return name
+
+
+def reference(db, s=None) -> tuple[bytes, str] | None:
+    """The portrait the owner picked for Felix (image, mime type): how Felix looks in his pictures."""
+    from ..models import Setting
+    row = db.get(Setting, SITE_AVATAR)
+    if row and NAME_RE.match(row.value or ""):
+        path = avatar_dir(s) / row.value
+        if path.is_file():
+            return path.read_bytes(), "image/jpeg"
+    return (LOGO.read_bytes(), "image/png") if LOGO.exists() else None
