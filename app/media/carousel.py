@@ -38,8 +38,16 @@ Layouts:
 - "list": items = 3 bis 4 sehr kurze Punkte (je max. 60 Zeichen).
 - "merke": headline ist der eine Satz, den man sich merkt.
 
-Caption (max. 1200 Zeichen, Vorgaben der Notizen haben Vorrang): erste Zeile ist ein eigener Haken, dann der
-Nutzen, am Ende eine echte Frage, die man leicht beantworten kann.
+Caption (Länge laut Notizen, sonst max. 1200 Zeichen; Vorgaben der Notizen haben Vorrang), in dieser Reihenfolge,
+mit Leerzeilen dazwischen:
+1. Haken: eine eigene erste Zeile mit höchstens 80 Zeichen (nur sie ist vor "mehr" sichtbar), anders formuliert als
+   die Überschrift der Titelfolie.
+2. Nutzen: ein bis drei kurze Sätze, was man beim Durchwischen mitnimmt. Nicht alles verraten.
+3. Genau EIN Aufruf, passend zum Thema: bei Wissen und Tipps eine Frage, die man mit wenigen Worten beantwortet,
+   oder "Speichern für später"; bei Leistungen der nächste Schritt mit der Seite (Links sind bei Instagram nicht
+   klickbar: "Link auch im Profil"); bei Geschichten eine Frage zur Geschichte.
+4. Genau 3 Hashtags: zuerst das konkrete Thema (Threads zeigt nur diesen einen), dann die Zielgruppe (zum Beispiel
+   #Handwerk oder #Kleinunternehmen), dann #FelixKI. Keine Allerwelts-Tags, keine Umlaute und Leerzeichen im Tag.
 
 Antworte NUR mit JSON in genau dieser Form:
 {"caption": "Text unter dem Post",
