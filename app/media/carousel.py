@@ -36,6 +36,7 @@ Layouts:
 - "chat": items = [was die Leserin die KI fragt, was die KI antwortet], beide kurz und lebensnah.
 - "compare": items = [schlechtes Beispiel, besseres Beispiel].
 - "list": items = 3 bis 4 sehr kurze Punkte (je max. 60 Zeichen).
+- "big": items = [eine Zahl, ein Datum oder ein Wort, höchstens 10 Zeichen], nur belegte Werte.
 - "merke": headline ist der eine Satz, den man sich merkt.
 
 Caption (Länge laut Notizen, sonst max. 1200 Zeichen; Vorgaben der Notizen haben Vorrang), in dieser Reihenfolge,
@@ -50,9 +51,9 @@ mit Leerzeilen dazwischen:
    #Handwerk oder #Kleinunternehmen), dann #FelixKI. Keine Allerwelts-Tags, keine Umlaute und Leerzeichen im Tag.
 
 Antworte NUR mit JSON in genau dieser Form:
-{"caption": "Text unter dem Post",
- "slides": [{"layout": "cover|point|chat|compare|list|merke|cta",
-             "headline": "max. 55 Zeichen (merke: max. 80)", "body": "max. 160 Zeichen, darf leer sein",
+{"caption": "Text unter dem Post", "kicker": "1-2 Wörter zur Rubrik: Tipp, KI-News, Checkliste, Werbung",
+ "slides": [{"layout": "cover|point|chat|compare|list|big|merke|cta",
+             "headline": "max. 55 Zeichen (merke: max. 80)", "body": "höchstens 2 kurze Sätze (max. 130 Zeichen), darf leer sein",
              "items": [],
              "image_prompt": "nur Folie 1: englische Beschreibung der Titelszene, sonst \\"\\"",
              "motif": "nur point: englisch, eine kurze Filmszene: was Felix mit EINEM Gegenstand tut, sonst \\"\\""}]}
@@ -133,7 +134,8 @@ def _parse_plan(text: str, slide_count: int, image_count: int) -> dict:
             slide["image_prompt"] = ""
     if image_count < 1:
         out[0]["image_prompt"] = ""
-    return {"caption": str(plan.get("caption") or "").strip()[:2200], "slides": out}
+    return {"caption": str(plan.get("caption") or "").strip()[:2200],
+            "kicker": str(plan.get("kicker") or "").strip()[:18], "slides": out}
 
 
 def plan(topic: str, notes: str, slide_count: int, image_count: int, s=None, *, write=None) -> tuple[dict, dict]:
@@ -194,7 +196,7 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
         step += slide["layout"] == "point"
         jpg = slides.render(slide["headline"], slide["body"], index=i + 1, total=total, layout=slide["layout"],
                             items=slide["items"], number=step if slide["layout"] == "point" else 0,
-                            background=pictures.get(i), address=address)
+                            background=pictures.get(i), address=address, kicker=result["kicker"])
         name = f"{i + 1:02d}-{secrets.token_urlsafe(9)}.jpg"
         (target / name).write_bytes(jpg)
         slide["file"] = name

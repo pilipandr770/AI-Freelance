@@ -9,6 +9,7 @@ instead of one template repeated:
     chat     question and answer as speech bubbles (a prompt example)
     compare  "Lieber nicht" against "Besser so"
     list     short checklist
+    big      one number, date or word very large, with what it means
     merke    one sentence to remember, on signal yellow
     cta      calm closing with Felix and the address
 """
@@ -37,7 +38,7 @@ WHITE = (255, 255, 255)
 MUTED_DARK = (196, 206, 232)   # body text on navy
 MUTED_LIGHT = (62, 76, 108)    # body text on paper
 AI_LABEL = "KI-generiert"
-LAYOUTS = ("cover", "point", "chat", "compare", "list", "merke", "cta")
+LAYOUTS = ("cover", "point", "chat", "compare", "list", "big", "merke", "cta")
 Image.MAX_IMAGE_PIXELS = 40_000_000
 # pictographs and symbols the fonts cannot draw (they would show as empty boxes)
 _UNDRAWABLE = re.compile("[\U00010000-\U0010ffff\u2190-\u2bff\ufe0f\u200d]")
@@ -96,7 +97,8 @@ class Block:
                 while narrow > width * 0.7 and len(lines[-1]) < 8:
                     narrow -= 30
                     lines = wrap(draw, text, font, narrow)
-            if len(lines) * step <= height or size <= minimum:
+            whole = all(draw.textlength(w, font=font) <= width for w in (text or "").split())  # rather smaller than cut
+            if (len(lines) * step <= height and whole) or size <= minimum:
                 break
             size -= 2
         keep = max(1, height // step)
@@ -308,6 +310,22 @@ def _list(headline, body, _art, items, _number):
     return img, WHITE
 
 
+def _big(headline, body, _art, items, _number):
+    img = Image.new("RGB", (W, H), NAVY)
+    d = ImageDraw.Draw(img)
+    width = W - 2 * PAD
+    value = items[0] if items else ""
+    size = 360
+    while size > 90 and d.textlength(value, font=_font(FONT_HEAD, size, 800)) > width:
+        size -= 10
+    d.text((PAD - 4, TOP + 420), value, font=_font(FONT_HEAD, size, 800), fill=SIGNAL, anchor="ls")
+    d.rectangle((PAD, TOP + 480, PAD + 110, TOP + 492), fill=COBALT)
+    head = Block(d, headline, FONT_HEAD, 72, 46, width, 260, weight=750, leading=1.08)
+    y = head.draw(d, PAD, TOP + 530, WHITE) + 24
+    Block(d, body, FONT_BODY, 44, 30, width, BOTTOM - y).draw(d, PAD, y, MUTED_DARK)
+    return img, WHITE
+
+
 def _merke(headline, body, _art, _items, _number):
     img = Image.new("RGB", (W, H), SIGNAL)
     d = ImageDraw.Draw(img)
@@ -340,24 +358,30 @@ def _cta(headline, body, art, _items, _number, address: str = ""):
     return img, WHITE
 
 
-_RENDER = {"cover": _cover, "point": _point, "chat": _chat, "compare": _compare, "list": _list, "merke": _merke,
+_RENDER = {"cover": _cover, "point": _point, "chat": _chat, "compare": _compare, "list": _list, "big": _big, "merke": _merke,
            "cta": _cta}
 
 
 def render(headline: str, body: str = "", *, index: int = 1, total: int = 1, background: bytes | None = None,
            layout: str = "", items: list[str] | None = None, number: int = 0, address: str = "",
-           handle: str = "Felix · KI-Agent", ai_label: bool = True) -> bytes:
+           handle: str = "Felix · KI-Agent", ai_label: bool = True, kicker: str = "") -> bytes:
     """`background` is the AI picture: full page on the cover, a panel on a `point` slide."""
     if layout not in _RENDER:
         layout = "cover" if index == 1 else "point"
     items = [clean(str(i)) for i in (items or []) if clean(str(i))]
-    if (layout in ("chat", "compare") and len(items) < 2) or (layout == "list" and not items):
+    if (layout in ("chat", "compare") and len(items) < 2) or (layout in ("list", "big") and not items):
         layout = "point"
     art = _picture(background) if background else None
     args = (clean(headline), clean(body), art, items, number or (index - 1 if layout == "point" else 0))
     img, fg = _cta(*args, address=address) if layout == "cta" else _RENDER[layout](*args)
     d = ImageDraw.Draw(img)
     _header(d, fg, handle)
+    if kicker and layout == "cover":  # what kind of post this is, top right
+        label = clean(kicker)[:18]
+        f = _font(FONT_BOLD, 30)
+        tw = d.textlength(label, font=f)
+        d.rounded_rectangle((W - PAD - tw - 44, PAD - 8, W - PAD, PAD + 48), radius=28, fill=SIGNAL)
+        d.text((W - PAD - 22, PAD + 20), label, font=f, fill=INK, anchor="rm")
     _footer(d, index, total, fg, ai_label)
     out = io.BytesIO()
     img.save(out, "JPEG", quality=92, optimize=True, progressive=True)  # Instagram's API accepts only JPEG
