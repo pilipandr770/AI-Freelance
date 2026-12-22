@@ -192,3 +192,66 @@ def test_submit_rejects_bad_input(logged_in, field, value):
     with setting(smartshop_domain="shop.example"):
         r = logged_in.post("/auftrag", data={**FORM, field: value, "csrf": csrf(logged_in, PATH)})
     assert r.status_code == 200 and last_order() is None
+
+
+def _jtl_like():
+    """Invented shop in the style of JTL-Shop: gzip sitemap, plain slugs, schema.org microdata, no JSON-LD."""
+    import gzip
+    product = ('<html><body><div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Teller Pink</h1>'
+               '<meta itemprop="sku" content="A1"><img itemprop="image" src="/media/t.png">'
+               '<div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="20.00">'
+               '<meta itemprop="priceCurrency" content="EUR"></div><div itemprop="description"><p>Mit LED</p></div></div>'
+               '<div itemscope itemtype="https://schema.org/Organization"><span itemprop="name">Shop GmbH</span></div></body></html>')
+    sm = gzip.compress(b"<urlset><loc>https://alt.example/</loc><loc>https://alt.example/Kategorie</loc>"
+                       b"<loc>https://alt.example/Teller-Pink</loc><loc>https://alt.example/Impressum</loc></urlset>")
+
+    def handler(request):
+        p = request.url.path
+        if p == "/robots.txt":
+            return httpx.Response(200, text="Sitemap: https://alt.example/sitemap_index.xml")
+        if p == "/sitemap_index.xml":
+            return httpx.Response(200, text="<sitemapindex><loc>https://alt.example/export/sitemap_0.xml.gz</loc></sitemapindex>")
+        if p == "/export/sitemap_0.xml.gz":
+            return httpx.Response(200, content=sm, headers={"content-type": "application/octet-stream"})
+        if p == "/Teller-Pink":
+            return httpx.Response(200, text=product)
+        if p == "/media/t.png":
+            return httpx.Response(200, content=png())
+        return httpx.Response(200 if p in ("/", "/Kategorie", "/Impressum") else 404, text="<html><p>Seite</p></html>")
+    return sitecheck.Fetcher(httpx.Client(transport=httpx.MockTransport(handler)), resolver=lambda h: None)
+
+
+def test_collect_reads_microdata_shops_with_gzip_sitemap_and_plain_slugs():
+    src = shop_import.collect("https://alt.example/", _jtl_like())
+    assert src["platform"] == "Produktseiten" and len(src["products"]) == 1
+    p = src["products"][0]
+    assert (p["name"], p["price"], p["currency"], p["sku"], p["long"]) == ("Teller Pink", 20.0, "EUR", "A1", "Mit LED")
+    assert p["images"] == ["https://alt.example/media/t.png"]
+
+
+def test_gzip_bomb_in_sitemap_is_not_expanded():
+    import gzip
+    bomb = gzip.compress(b"<loc>https://alt.example/x</loc>" + b"A" * 60_000_000)
+
+    def handler(request):
+        if request.url.path == "/sitemap.xml.gz":
+            return httpx.Response(200, content=bomb)
+        return httpx.Response(404)
+    f = sitecheck.Fetcher(httpx.Client(transport=httpx.MockTransport(handler)), resolver=lambda h: None)
+    r = shop_import._get_xml(f, "https://alt.example/sitemap.xml.gz")
+    assert len(r["text"]) <= 20_000_000
+
+
+def test_umzug_consent_allows_agencies():
+    from app.orders.catalog import SERVICES
+    assert "Inhaber hat mir den Umzug ausdrücklich" in SERVICES["shop-umzug"]["extra_consents"]["inhaber"]
+
+
+def test_exclude_keywords():
+    src = {"products": [{"name": "Kohle 1kg", "category": "Kohle"}, {"name": "Tabak 200g Mint", "category": "Tabak"},
+                        {"name": "Teller", "category": "Zubehör"}]}
+    assert shop_import.exclude_products(src, "tabak, ") == 1
+    assert [p["name"] for p in src["products"]] == ["Kohle 1kg", "Teller"]
+    assert shop_import.exclude_products(src, "") == 0
+    with pytest.raises(shop_import.ShopImportError):
+        shop_import.exclude_products(src, "kohle,teller")

@@ -82,7 +82,7 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "firma": 200, "inhaber": 200, "vertreten": 200, "anschrift": 400, "kontakt_telefon": 60,
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
-                "bestehende_website": 500, "shop_url": 200, "alt_shop_url": 500, "api_token": 120, "sortiment": 8000,
+                "bestehende_website": 500, "shop_url": 200, "alt_shop_url": 500, "ausschliessen": 300, "api_token": 120, "sortiment": 8000,
                 "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20,
                 "weitere_seiten": 1000, "dokumenttyp": 20, "titel": 200, "zweck": 500, "inhalt": 15000,
                 "umfang": 200}

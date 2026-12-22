@@ -13,4 +13,5 @@
   <legend>Angaben zum Unternehmen</legend>
   <label>Firmenname * <input name="firma" required maxlength="200" value="{{ form.firma or '' }}"></label>
   <label>Branche (optional) <input name="branche" maxlength="200" placeholder="z. B. Kunsthandwerk, Kaffeerösterei" value="{{ form.branche or '' }}"></label>
+  <label>Nicht übernehmen (optional) <input name="ausschliessen" maxlength="300" placeholder="Stichwörter im Produktnamen oder in der Kategorie, mit Komma getrennt" value="{{ form.ausschliessen or '' }}"></label>
 </fieldset>

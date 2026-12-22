@@ -17,6 +17,7 @@ Safety:
 """
 import json
 import re
+import zlib
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
@@ -29,7 +30,7 @@ from .sitecheck import Fetcher, UnsafeURL, page_facts
 
 MAX_PRODUCTS = 60
 MAX_IMAGES = 40  # file names have two digits (uploads.read)
-MAX_PAGES = 40  # product pages read in the generic fallback
+MAX_PAGES = 60  # pages read in the generic fallback
 LIMITS = {"categories": 12, "products": MAX_PRODUCTS, "homepage_blocks": 8, "blog_posts": 0, "blog_plan": 14}
 PRODUCT_URL_RE = re.compile(r"/(?:product|products|produkt|produkte|shop|artikel|p|item)/[^/?#]+/?$", re.I)
 CONTENT_PAGE_RE = re.compile(r"(?:ueber-uns|über-uns|about|versand|shipping|lieferung|kontakt|contact)", re.I)
@@ -172,6 +173,20 @@ def collect_shopify(f: Fetcher, origin: str) -> list[dict] | None:
 
 # ---------------------------------------------------------------- source 3: product pages (JSON-LD) found via sitemap
 
+def _get_xml(f: Fetcher, url: str) -> dict:
+    """A sitemap as text. Also reads .xml.gz (JTL-Shop and others); decompressed size is capped (zip bombs)."""
+    if not urlparse(url).path.endswith(".gz"):
+        return f.get(url)
+    r = f.get_bytes(url, 2_000_000)
+    text = ""
+    if r["status"] == 200 and not r["truncated"]:
+        try:
+            text = zlib.decompressobj(31).decompress(r["body"], 20_000_000).decode("utf-8", errors="replace")
+        except zlib.error:
+            text = ""
+    return {"status": r["status"] if text else 404, "text": text}
+
+
 def _sitemap_urls(f: Fetcher, origin: str, robots_text: str | None) -> list[str]:
     start = re.findall(r"(?im)^sitemap:\s*(\S+)", robots_text or "") or [origin + "/sitemap.xml"]
     urls: list[str] = []
@@ -181,7 +196,7 @@ def _sitemap_urls(f: Fetcher, origin: str, robots_text: str | None) -> list[str]
         sm = queue.pop(0)
         fetched += 1
         try:
-            r = f.get(sm)
+            r = _get_xml(f, sm)
         except (httpx.HTTPError, UnsafeURL):
             continue
         if r["status"] != 200:
@@ -217,18 +232,100 @@ def _jsonld_products(html: str) -> list[dict]:
     return found
 
 
+_VOID = {"meta", "link", "img", "br", "hr", "input", "source", "area", "base", "col", "wbr", "embed", "param", "track"}
+
+
+class _Microdata(HTMLParser):
+    """First schema.org/Product in the page, read from microdata (itemscope/itemprop), e.g. JTL-Shop, Gambio, xt:Commerce."""
+    WANT = {"name", "price", "pricecurrency", "sku", "image", "description"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.depth = 0
+        self.start: int | None = None
+        self.done = False
+        self.props: dict[str, list[str]] = {}
+        self._text_for: tuple[str, int] | None = None
+        self._buf = ""
+
+    def _store(self, prop: str, val: str):
+        val = " ".join(val.split())
+        if val:
+            self.props.setdefault(prop, []).append(val)
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if self.done:
+            return
+        is_void = tag in _VOID
+        if self.start is None:
+            if "itemscope" in a and re.search(r"schema\.org/Product\b", a.get("itemtype", "")):
+                self.start = self.depth
+            if not is_void:
+                self.depth += 1
+            return
+        prop = a.get("itemprop", "").lower()
+        if prop in self.WANT:
+            if tag in ("meta", "link") and a.get("content"):
+                self._store(prop, a["content"])
+            elif tag == "img" and a.get("src"):
+                self._store(prop, a["src"])
+            elif tag in ("a",) and a.get("href") and prop == "image":
+                self._store(prop, a["href"])
+            elif not is_void:
+                self._text_for, self._buf = (prop, self.depth), ""
+        if not is_void:
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if self.done or tag in _VOID:
+            return
+        self.depth -= 1
+        if self._text_for and self._text_for[1] == self.depth:
+            self._store(self._text_for[0], self._buf)
+            self._text_for = None
+        if self.start is not None and self.depth == self.start:
+            self.done = True
+
+    def handle_data(self, data):
+        if self._text_for and not self.done:
+            self._buf += data
+
+
+def _microdata_product(html: str) -> dict | None:
+    p = _Microdata()
+    try:
+        p.feed(html)
+    except Exception:  # broken HTML: keep what was parsed
+        pass
+    if not p.props.get("name"):
+        return None
+    first = lambda k: (p.props.get(k) or [""])[0]
+    return {"name": first("name"), "price": first("price"), "priceCurrency": first("pricecurrency"),
+            "sku": first("sku"), "image": p.props.get("image", []), "description": first("description")}
+
+
 def collect_pages(f: Fetcher, origin: str, robots_text: str | None) -> list[dict] | None:
-    cands = [u for u in dict.fromkeys(_sitemap_urls(f, origin, robots_text))
-             if urlparse(u).netloc == urlparse(origin).netloc and PRODUCT_URL_RE.search(urlparse(u).path)]
+    host = urlparse(origin).netloc
+    urls = [u for u in dict.fromkeys(_sitemap_urls(f, origin, robots_text)) if urlparse(u).netloc == host]
+    # Typical product paths first; shops with plain slugs (JTL-Shop: /Produktname) are tried page by page.
+    # Only pages that carry real Product data (JSON-LD or microdata) become products.
+    ordered = [u for u in urls if PRODUCT_URL_RE.search(urlparse(u).path)]
+    ordered += [u for u in urls if u not in ordered and urlparse(u).path not in ("", "/")]
     out = []
-    for url in cands[:MAX_PAGES]:
+    for url in ordered[:MAX_PAGES]:
         try:
             r = f.get(url)
         except (httpx.HTTPError, UnsafeURL):
             continue
         if r["status"] != 200:
             continue
-        for node in _jsonld_products(r["text"])[:1]:
+        nodes = _jsonld_products(r["text"])[:1]
+        if not nodes:
+            md = _microdata_product(r["text"])
+            nodes = [{"name": md["name"], "sku": md["sku"], "description": md["description"], "image": md["image"],
+                      "offers": {"price": md["price"], "priceCurrency": md["priceCurrency"]}}] if md else []
+        for node in nodes:
             offer = node.get("offers") or {}
             if isinstance(offer, list):
                 offer = offer[0] if offer else {}
@@ -243,10 +340,16 @@ def collect_pages(f: Fetcher, origin: str, robots_text: str | None) -> list[dict
                 "sku": str(node.get("sku") or "")[:64], "short": "",
                 "long": clean_text(node.get("description"), 6000),
                 "category": clean_text(node.get("category"), 100) if isinstance(node.get("category"), str) else "",
-                "url": url, "images": [urljoin(url, i) for i in imgs if _https_image(i) or (isinstance(i, str) and i.startswith("/"))][:3],
+                "url": url, "images": list(dict.fromkeys(urljoin(url, i) for i in imgs if isinstance(i, str) and i))[:3],
                 "in_stock": None,
             })
-    return [p for p in out if p["name"]] or None
+    unique, seen = [], set()
+    for p in out:  # a listing page can repeat a product that has its own page
+        key = (p["name"].lower(), p["sku"])
+        if p["name"] and key not in seen:
+            seen.add(key)
+            unique.append(p)
+    return unique or None
 
 
 # ---------------------------------------------------------------- collect everything
@@ -369,6 +472,19 @@ def build_prompt(inputs: dict, state: dict, source: dict) -> list:
              "Schreibe jetzt den Plan."}]
 
 
+def exclude_products(source: dict, words: str) -> int:
+    """Drops products whose name or category contains one of the client's keywords (comma or line separated)."""
+    keys = [w.strip().lower() for w in re.split(r"[,\n;]", words or "") if w.strip()][:20]
+    if not keys:
+        return 0
+    keep = [p for p in source["products"] if not any(k in f"{p['name']} {p['category']}".lower() for k in keys)]
+    dropped = len(source["products"]) - len(keep)
+    source["products"] = keep
+    if not keep:
+        raise ShopImportError("Nach dem Ausschließen bleibt kein Produkt übrig.")
+    return dropped
+
+
 def force_source_facts(draft: dict, source: dict) -> list[str]:
     """Prices, old prices, SKUs and images come from the source, never from the model. Products the model forgot
     are added with the source texts. Returns notes for the owner."""
@@ -429,6 +545,7 @@ def run(inputs: dict, settings: Settings, token: str, client=None, shop: shop_se
     state = shop_setup.snapshot(shop)
     f = fetcher or Fetcher()
     source = collect(inputs["alt_shop_url"], f)
+    skipped = exclude_products(source, inputs.get("ausschliessen", ""))
     source["products"] = source["products"][:MAX_PRODUCTS]
     bilder = fetch_images(int(inputs["_order_id"]), source["products"], f)
     raw, usage = write_report(SYSTEM, build_prompt(inputs, state, source), settings, client=client,
@@ -441,7 +558,8 @@ def run(inputs: dict, settings: Settings, token: str, client=None, shop: shop_se
     if state.get("blog_plans") is None:
         draft.pop("blog_plan", None)
     draft.pop("blog_posts", None)
-    notes = force_source_facts(draft, source)
+    notes = (["Auf Wunsch nicht übernommen (Stichwörter: " + inputs["ausschliessen"].strip() + f"): {skipped} Produkte."]
+             if skipped else []) + force_source_facts(draft, source)
     presets = state["store"].get("presets") or {}
     plan = shop_setup.validate_plan(draft, len(bilder), presets, limits=LIMITS)
     plan["hinweise"] = (owner_notes(source, len(plan["products"]), len(bilder), notes)
