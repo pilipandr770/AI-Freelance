@@ -80,10 +80,8 @@ Produkte, saisonale Anlässe, Hintergründe zur Herkunft. Keine Themen, die Fakt
 
 ## Support und Kontakt
 
-Kontaktdaten für Käufer: `contact_email`, `contact_phone`, `working_hours`, `contact_address`, `shipping_info`. Dieselben Fakten gehören in `chatbot_custom_instructions`, damit der KI-Verkäufer sie nennt. Nur Angaben des Kunden verwenden.
+Selbstabholung (`pickup_enabled`, `pickup_address`, `pickup_instructions`), `min_order_amount` und `products_per_page` setzt Felix ebenfalls aus den Angaben des Kunden. Kontaktdaten für Käufer: `contact_email`, `contact_phone`, `working_hours`, `contact_address`, `shipping_info`. Dieselben Fakten gehören in `chatbot_custom_instructions`, damit der KI-Verkäufer sie nennt. Nur Angaben des Kunden verwenden.
 
 ## Was Felix nicht kann (der Inhaber macht es selbst)
 
-Zahlungen (Stripe Connect unter Admin → Einstellungen → Zahlungen), Versandarten, eigene Domain, Rechtstexte
-(Impressum-Daten, AGB, Datenschutz), B2B-Einstellungen, Bestellungen, Kunden, Lager, Buchhaltung, Analyse-Codes,
-Veröffentlichen von Artikeln und automatisches Veröffentlichen. Ein-/Ausschalten von KI-Chat und Blog-Automatik geht nur mit dem Token-Recht `automation:write`.
+Zahlungen (Stripe Connect unter Admin → Einstellungen → Zahlungen), Versand über DHL/UPS (Zugangsdaten und Absenderadresse), Dropshipping-Anbieter und deren Schlüssel, eigene Domain, Rechtstexte (Impressum-Firmendaten, AGB, Datenschutz), B2B-Einstellungen und deren Freigabe, Bestellungen, Kunden, Lagerbewegungen und Nachbestellungen, Buchhaltung, Analyse-Codes, Veröffentlichen von Artikeln und automatisches Veröffentlichen. Ein-/Ausschalten von KI-Chat und Blog-Automatik geht nur mit dem Token-Recht `automation:write`.

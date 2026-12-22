@@ -37,10 +37,10 @@ SETTINGS_TEXT = {
     "site_name": 120, "site_tagline": 255, "hero_subtitle": 255, "about_title": 120, "about_text": 5000,
     "blog_title": 200, "blog_excerpt": 1000, "contact_phone": 100, "contact_address": 500, "working_hours": 255,
     "meta_title": 100, "meta_description": 200, "meta_keywords": 255, "shipping_info": 3000, "contact_email": 255,
-    "accent_color": 7, "theme_preset": 30, "font_preset": 30, "homepage_layout": 30, "font_size_preset": 20,
+    "pickup_address": 500, "pickup_instructions": 3000, "accent_color": 7, "theme_preset": 30, "font_preset": 30, "homepage_layout": 30, "font_size_preset": 20,
 }
 SETTINGS_IMAGES = {"logo_url", "hero_image_url", "about_image_url", "favicon_url"}
-SETTINGS_EXTRA = {"default_currency"}
+SETTINGS_EXTRA = {"default_currency", "pickup_enabled", "min_order_amount", "products_per_page"}
 SETTINGS_URLS = {"social_instagram", "social_facebook", "social_youtube", "social_tiktok", "social_telegram",
                  "social_whatsapp", "google_maps_url"}
 CATEGORY_KEYS = {"ref", "name", "name_en", "description", "image", "sort_order"}
@@ -218,6 +218,14 @@ def validate_plan(plan, n_images: int, presets: dict | None = None, today: date 
             clean_s[k] = _image(v, f"settings.{k}", n_images)
         elif k in SETTINGS_URLS:
             clean_s[k] = _image(v, f"settings.{k}", 0)
+        elif k == "pickup_enabled":
+            if v is not None and not isinstance(v, bool):
+                raise PlanError("settings.pickup_enabled: true oder false")
+            clean_s[k] = v
+        elif k == "min_order_amount":
+            clean_s[k] = _num(v, "settings.min_order_amount", 0, 100_000)
+        elif k == "products_per_page":
+            clean_s[k] = None if v is None else int(_num(v, "settings.products_per_page", 4, 60))
         elif k == "default_currency":
             if v is not None and not (isinstance(v, str) and CURRENCY_RE.match(v)):
                 raise PlanError("settings.default_currency: ISO-Code wie EUR")
@@ -415,6 +423,9 @@ Regeln:
   is_active); nichts doppelt anlegen.
 - Support-Angaben: contact_email, contact_phone, working_hours, contact_address und shipping_info nur aus den Angaben
   des Kunden; dieselben Fakten gehören in chatbot_custom_instructions, damit der KI-Verkäufer sie nennt.
+- Abholung und Mindestbestellwert: settings.pickup_enabled, pickup_address, pickup_instructions, min_order_amount
+  und products_per_page nur nach den Angaben des Kunden. Versandarten mit DHL/UPS (Zugangsdaten), Lager-Bewegungen,
+  Dropshipping, B2B, Zahlungen und Rechtstexte richtest du NICHT ein: das macht der Inhaber selbst.
 - KI-Schalter ("automation") nur setzen, wenn der Kunde das wünscht UND <shop_zustand> in token_scopes
   "automation:write" zeigt: chatbot_enabled, blogger_enabled, blogger_auto_generate (Artikel aus dem Redaktionsplan
   entstehen selbst, als Entwurf), generate_images, auto_translate, publish_time. Automatisches Veröffentlichen gibt es

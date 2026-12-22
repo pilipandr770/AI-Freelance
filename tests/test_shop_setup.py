@@ -118,6 +118,10 @@ def test_validate_plan_ok_and_rules():
         {"products": [{"name": "X", "price": 1, "is_active": "yes"}]},
         {"products": [{"name": "X", "price": 1, "currency": "euro"}]},
         {"settings": {"default_currency": "euro"}},
+        {"settings": {"pickup_enabled": "ja"}},
+        {"settings": {"products_per_page": 500}},
+        {"settings": {"b2b_auto_approve": True}},
+        {"settings": {"privacy_policy_text": "x"}},
         {"automation": {"auto_publish": True}},          # publishing articles stays with the shop owner
         {"automation": {"chatbot_enabled": "yes"}},
         {"automation": {"publish_time": "25:00"}},
@@ -141,7 +145,8 @@ def test_validate_plan_ok_and_rules():
 
 def test_validate_plan_updates_and_automation():
     plan = shop_setup.validate_plan({
-        "settings": {"default_currency": "EUR"},
+        "settings": {"default_currency": "EUR", "pickup_enabled": True, "min_order_amount": 15,
+                     "products_per_page": 12, "pickup_address": "Hauptstr. 1"},
         "products": [{"id": 7, "is_active": True, "currency": "EUR", "image": "bild:1"}],
         "automation": {"chatbot_enabled": True, "blogger_auto_generate": True, "publish_time": "09:30",
                        "auto_translate_languages": "en,de"}}, n_images=1)
