@@ -27,10 +27,11 @@ SERVICE = {
     'review_minutes': 60,
     'form': 'public/_shop_umzug_fields.html',
     'secret_field': 'api_token',
-    'fields': ['alt_shop_url', 'shop_url', 'api_token', 'firma', 'branche', 'hinweise'],
+    'fields': ['alt_shop_url', 'shop_url', 'api_token', 'firma', 'branche', 'ausschliessen', 'hinweise'],
     'required': ['alt_shop_url', 'shop_url', 'api_token', 'firma'],
-    'extra_consents': {   'inhaber': 'Der alte Shop gehört mir oder ich bin berechtigt, ihn umzuziehen. Ich habe die '
-                                     'Rechte an seinen Texten und Produktfotos. {name} liest nur öffentlich '
+    'extra_consents': {   'inhaber': 'Der alte Shop gehört mir, oder sein Inhaber hat mir den Umzug ausdrücklich '
+                                     'erlaubt (z. B. als Agentur oder Dienstleister). Ich habe die Rechte an seinen '
+                                     'Texten und Produktfotos oder die Erlaubnis dazu. {name} liest nur öffentlich '
                                      'sichtbare Produkt- und Textseiten, keine Bestellungen und keine Kundendaten.',
                           'zugriff': 'Ich erlaube {name}, meinen neuen Shop über den API-Token einzurichten, nachdem '
                                      'ein Mensch den Plan geprüft hat. Ich widerrufe den Token nach der Lieferung.'}}
