@@ -42,6 +42,12 @@ def normalize_url(raw: str) -> str:
     host = u.hostname.lower().rstrip(".")
     if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
         raise UnsafeURL("Interne Adressen sind nicht erlaubt.")
+    try:  # an IP address typed directly is checked right away (names are checked when fetched)
+        literal = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        literal = None
+    if literal is not None and not literal.is_global:
+        raise UnsafeURL("Interne Adressen sind nicht erlaubt.")
     return u._replace(fragment="").geturl()
 
 
@@ -83,6 +89,25 @@ class Fetcher:
                 text = body[:MAX_BYTES].decode(r.encoding or "utf-8", errors="replace")
                 return {"status": r.status_code, "url": url, "headers": {k.lower(): v for k, v in r.headers.items()},
                         "text": text, "seconds": round(time.monotonic() - start, 2), "chain": chain, "cookies": cookies}
+        raise UnsafeURL("Zu viele Weiterleitungen.")
+
+
+    def get_bytes(self, url: str, max_bytes: int = 8_000_000) -> dict:
+        """Like get(), but returns the raw body (for images). Stops reading at max_bytes and flags `truncated`."""
+        for _ in range(MAX_REDIRECTS + 1):
+            url = normalize_url(url)
+            self.resolve(urlparse(url).hostname)
+            with self.client.stream("GET", url, follow_redirects=False) as r:
+                if r.is_redirect and r.headers.get("location"):
+                    url = urljoin(url, r.headers["location"])
+                    continue
+                body = b""
+                for chunk in r.iter_bytes():
+                    body += chunk
+                    if len(body) > max_bytes:
+                        break
+                return {"status": r.status_code, "url": url, "content_type": r.headers.get("content-type", ""),
+                        "body": body[:max_bytes], "truncated": len(body) > max_bytes}
         raise UnsafeURL("Zu viele Weiterleitungen.")
 
 

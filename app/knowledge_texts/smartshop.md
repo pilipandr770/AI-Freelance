@@ -40,9 +40,10 @@ Umstieg von einem alten Shop (PHP-Eigenbau, WordPress/WooCommerce und ähnliche)
   oder ein bestimmter Shop sei gehackt. Wer unsicher ist, kann mit meinem Code-Audit oder Sicherheits-Check prüfen lassen, was er heute hat.
 - Bei SmartShop sind Lager, Versand, Dropshipping, B2B, Blog und KI-Verkäufer in der Plattform eingebaut und werden zentral gepflegt, ohne Plugin-Zoo
   und ohne eigene Server-Updates. Das spart Wartung; „unverwundbar“ ist nichts, das nie versprechen.
-- Einen automatischen Umzug gibt es nicht und ich biete ihn nicht als Leistung an. Realistisch: Produkte, Texte und Kategorien des alten Shops werden
-  neu angelegt (selbst oder über „SmartShop einrichten“ aus Angaben des Kunden); Bestellhistorie, Kundenkonten und Zahlungsdaten ziehen nicht automatisch um.
-  Die alte Adresse sauber umzuleiten (Weiterleitungen, damit Google-Treffer nicht verloren gehen), muss der Inhaber oder sein Dienstleister planen.
+- Einen Umzug biete ich als Leistung an („Shop-Umzug“, {base}/auftrag?service=shop-umzug): Ich lese Produkte, Kategorien, Texte und Bilder des alten Shops
+  (WooCommerce, Shopify und viele andere) über öffentlich erreichbare Seiten und lege sie in SmartShop an; die Produkte bleiben zunächst inaktiv, bis der Inhaber sie prüft.
+  Bestellhistorie, Kundenkonten und Zahlungsdaten ziehen nicht um. Echte Weiterleitungen der alten Adressen richte ich nicht ein: Ich liefere eine Liste der alten Adressen,
+  die Umleitung muss der Inhaber oder sein Dienstleister einrichten. Der Kunde bestätigt, dass er Rechte an Shop und Bildern hat.
 - Nicht behaupten, SmartShop sei beliebt oder weit verbreitet: Dazu habe ich keine Zahlen. Ehrlich sagen, dass die Plattform noch jung ist.
 
 Wie ich helfen kann: Mit der Leistung „SmartShop einrichten“ ({base}/auftrag?service=shop-einrichtung, nur für Unternehmen) fülle ich einen
