@@ -259,6 +259,7 @@ class _Microdata(HTMLParser):
         self.props: dict[str, list[str]] = {}
         self._text_for: tuple[str, int] | None = None
         self._buf = ""
+        self._foreign: int | None = None  # depth of a nested item (breadcrumb, brand, review) that is not ours
 
     def _store(self, prop: str, val: str):
         val = " ".join(val.split())
@@ -277,6 +278,13 @@ class _Microdata(HTMLParser):
                 self.depth += 1
             return
         prop = a.get("itemprop", "").lower()
+        if self._foreign is not None:
+            prop = ""
+        elif "itemscope" in a and not re.search(r"schema\.org/\w*Offer\b", a.get("itemtype", "")):
+            # Shopware puts its breadcrumb inside the product; only offers belong to it
+            if not is_void:
+                self._foreign = self.depth
+            prop = ""
         if prop in self.WANT:
             if tag in ("meta", "link") and a.get("content"):
                 self._store(prop, a["content"])
@@ -293,6 +301,8 @@ class _Microdata(HTMLParser):
         if self.done or tag in _VOID:
             return
         self.depth -= 1
+        if self._foreign == self.depth:
+            self._foreign = None
         if self._text_for and self._text_for[1] == self.depth:
             self._store(self._text_for[0], self._buf)
             self._text_for = None
@@ -367,29 +377,66 @@ def _page_product(node: dict, url: str) -> dict:
     }
 
 
-def collect_pages(f: Fetcher, origin: str, robots_text: str | None) -> list[dict] | None:
-    host = urlparse(origin).netloc
-    urls = [u for u in dict.fromkeys(_sitemap_urls(f, origin, robots_text)) if urlparse(u).netloc == host]
-    # Typical product paths first; shops with plain slugs (JTL-Shop: /Produktname) are tried page by page.
-    # Only pages that carry real Product data (JSON-LD or microdata) become products.
-    ordered = [u for u in urls if PRODUCT_URL_RE.search(urlparse(u).path)]
-    ordered += [u for u in urls if u not in ordered and urlparse(u).path not in ("", "/")]
+# Never opened by the link search: the order form promises no login, basket or checkout.
+PRIVATE_PATH_RE = re.compile(r"(?:login|log-in|anmeld|account|konto|cart|basket|warenkorb|checkout|kasse|order|bestell|"
+                             r"wishlist|merkzettel|passw|regist|logout|admin|\.(?:jpe?g|png|webp|gif|svg|pdf|zip|css|js)$)", re.I)
+
+
+def _links(html: str, base: str, host: str) -> list[str]:
     out = []
-    for url in ordered[:MAX_PAGES]:
+    for h in HREF_RE.findall(html):
+        u = urlparse(urljoin(base, h.strip()))
+        if (u.scheme in ("http", "https") and u.netloc == host and not u.query and u.path not in ("", "/")
+                and not PRIVATE_PATH_RE.search(u.path)):
+            out.append(f"{u.scheme}://{u.netloc}{u.path}")
+    return list(dict.fromkeys(out))
+
+
+def _products_on(url: str, html: str) -> list[dict]:
+    nodes = _jsonld_products(html)[:1]
+    if not nodes:
+        md = _microdata_product(html)
+        if md and not _is_product_page(md["name"], html):
+            md = None  # a category or listing page whose first tile is a product
+        nodes = [{"name": md["name"], "sku": md["sku"], "description": md["description"], "image": md["image"],
+                  "offers": {"price": md["price"], "priceCurrency": md["priceCurrency"]}}] if md else []
+    return [_page_product(node, url) for node in nodes]
+
+
+def _read_pages(f: Fetcher, queue: list[str], host: str, follow: bool) -> list[dict]:
+    """Opens up to MAX_PAGES addresses. With follow=True the links found on them are queued too."""
+    out, seen, i = [], set(queue), 0
+    while i < len(queue) and i < MAX_PAGES:
+        url = queue[i]
+        i += 1
         try:
             r = f.get(url)
         except (httpx.HTTPError, UnsafeURL):
             continue
         if r["status"] != 200:
             continue
-        nodes = _jsonld_products(r["text"])[:1]
-        if not nodes:
-            md = _microdata_product(r["text"])
-            if md and not _is_product_page(md["name"], r["text"]):
-                md = None  # a category or listing page whose first tile is a product
-            nodes = [{"name": md["name"], "sku": md["sku"], "description": md["description"], "image": md["image"],
-                      "offers": {"price": md["price"], "priceCurrency": md["priceCurrency"]}}] if md else []
-        out += [_page_product(node, url) for node in nodes]
+        out += _products_on(url, r["text"])
+        if follow:
+            new = [u for u in _links(r["text"], url, host) if u not in seen]
+            seen.update(new)
+            queue += new
+            # product-like addresses first among what is still waiting
+            queue[i:] = sorted(queue[i:], key=lambda u: not PRODUCT_URL_RE.search(urlparse(u).path)
+                               and not u.endswith(".html"))
+    return out
+
+
+def collect_pages(f: Fetcher, origin: str, robots_text: str | None, home: dict | None = None) -> list[dict] | None:
+    host = urlparse(origin).netloc
+    urls = [u for u in dict.fromkeys(_sitemap_urls(f, origin, robots_text)) if urlparse(u).netloc == host]
+    # Typical product paths first; shops with plain slugs (JTL-Shop: /Produktname) are tried page by page,
+    # addresses ending in "/" (categories in Shopware) last. Only pages with real Product data become products.
+    ordered = [u for u in urls if PRODUCT_URL_RE.search(urlparse(u).path)]
+    ordered += sorted((u for u in urls if u not in ordered and urlparse(u).path not in ("", "/")),
+                      key=lambda u: u.endswith("/"))
+    out = _read_pages(f, ordered, host, follow=False)
+    if not out and home:  # no usable sitemap (common with PrestaShop): walk the links from the start page
+        out = _read_pages(f, _links(home["text"], home["url"], host), host, follow=True)
     unique, seen = [], set()
     for p in out:  # a listing page can repeat a product that has its own page
         key = (p["name"].lower(), p["sku"])
@@ -416,7 +463,7 @@ def collect(url: str, fetcher: Fetcher | None = None) -> dict:
 
     platform, products = "", None
     for name, fn in (("WooCommerce", lambda: collect_woo(f, origin)), ("Shopify", lambda: collect_shopify(f, origin)),
-                     ("Produktseiten", lambda: collect_pages(f, origin, robots_text))):
+                     ("Produktseiten", lambda: collect_pages(f, origin, robots_text, home))):
         products = fn()
         if products:
             platform = name

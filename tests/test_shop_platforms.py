@@ -1,11 +1,12 @@
 """Shop-Umzug: platform dialects and the CSV export path. All shop data here is invented."""
 import json
 
+import httpx
 import pytest
 
 from app.knowledge import services_text
 from app.config import settings
-from app.orders import shop_csv, shop_import, uploads
+from app.orders import shop_csv, shop_import, sitecheck, uploads
 
 from tests.test_orders import csrf, last_order, setting
 from tests.test_shop_import import FORM, PATH
@@ -118,3 +119,37 @@ def test_order_with_export_and_without_address(logged_in):
 def test_felix_knows_the_platforms():
     text = services_text(settings)
     assert "Wix" in text and "Gambio" in text and "CSV" in text
+
+
+def test_breadcrumb_inside_the_product_does_not_name_it():
+    """Shape seen on a Shopware 6 demo storefront: breadcrumb list inside the Product item."""
+    html = ('<div itemscope itemtype="https://schema.org/Product">'
+            '<ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope '
+            'itemtype="https://schema.org/ListItem"><span itemprop="name">Home</span></li></ol>'
+            '<div itemprop="brand" itemscope itemtype="https://schema.org/Brand"><meta itemprop="name" content="Marke"></div>'
+            '<h1 itemprop="name">Wollpullover</h1><div itemprop="offers" itemscope itemtype="https://schema.org/Offer">'
+            '<meta itemprop="price" content="89"><meta itemprop="priceCurrency" content="EUR"></div>'
+            '<span itemprop="sku">MOD-1</span></div>')
+    md = shop_import._microdata_product(html)
+    assert (md["name"], md["price"], md["sku"]) == ("Wollpullover", "89", "MOD-1")
+
+
+def test_shop_without_sitemap_is_walked_by_links_without_private_pages():
+    seen = []
+
+    def handler(request):
+        p = request.url.path
+        seen.append(p)
+        if p == "/":
+            return httpx.Response(200, text='<a href="/3-tassen">Tassen</a><a href="/warenkorb">Korb</a>'
+                                            '<a href="/login">Login</a><a href="https://other.example/x.html">x</a>')
+        if p == "/3-tassen":
+            return httpx.Response(200, text='<a href="/19-tasse.html">Tasse</a><a href="/3-tassen?order=price">sort</a>')
+        if p == "/19-tasse.html":
+            return httpx.Response(200, text=ld({"@type": "Product", "name": "Tasse", "offers": {"price": "16.68"}}))
+        return httpx.Response(404)
+
+    f = sitecheck.Fetcher(httpx.Client(transport=httpx.MockTransport(handler)), resolver=lambda h: None)
+    src = shop_import.collect("https://alt.example/", f)
+    assert [(p["name"], p["price"]) for p in src["products"]] == [("Tasse", 16.68)]
+    assert not {"/warenkorb", "/login", "/x.html"} & set(seen)
