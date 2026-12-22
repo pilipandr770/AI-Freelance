@@ -18,6 +18,7 @@ Safety:
 import json
 import re
 import zlib
+from datetime import date
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
@@ -469,6 +470,7 @@ def build_prompt(inputs: dict, state: dict, source: dict) -> list:
              f"<preset_details>{json.dumps(store.get('preset_details', {}), ensure_ascii=False)}</preset_details>\n"
              f"<link_types>{json.dumps(store.get('homepage_link_types', []))}</link_types>\n\n"
              f"<shop_zustand>\n{json.dumps(shop_setup.short_shop_state(state), ensure_ascii=False)[:40000]}\n</shop_zustand>\n\n"
+             f"Heute ist {date.today().isoformat()}. Redaktionsplan: Termine ab morgen, höchstens 90 Tage im Voraus.\n"
              "Schreibe jetzt den Plan."}]
 
 
@@ -483,6 +485,23 @@ def exclude_products(source: dict, words: str) -> int:
     if not keep:
         raise ShopImportError("Nach dem Ausschließen bleibt kein Produkt übrig.")
     return dropped
+
+
+def drop_invalid_blog_plan(draft: dict) -> int:
+    """The editorial plan is a bonus: an entry the validator would refuse (e.g. a date too far ahead) must not
+    fail the whole move. Returns how many entries were dropped."""
+    entries = draft.get("blog_plan")
+    if not isinstance(entries, list):
+        return 0
+    keep = []
+    for e in entries:
+        try:
+            shop_setup.validate_plan({"blog_plan": [e]}, 0)
+            keep.append(e)
+        except shop_setup.PlanError:
+            pass
+    draft["blog_plan"] = keep
+    return len(entries) - len(keep)
 
 
 def force_source_facts(draft: dict, source: dict) -> list[str]:
@@ -561,6 +580,9 @@ def run(inputs: dict, settings: Settings, token: str, client=None, shop: shop_se
     notes = (["Auf Wunsch nicht übernommen (Stichwörter: " + inputs["ausschliessen"].strip() + f"): {skipped} Produkte."]
              if skipped else []) + force_source_facts(draft, source)
     presets = state["store"].get("presets") or {}
+    dropped = drop_invalid_blog_plan(draft)
+    if dropped:
+        notes.append(f"{dropped} Themen des Redaktionsplans hatten ein ungültiges Datum und wurden weggelassen.")
     plan = shop_setup.validate_plan(draft, len(bilder), presets, limits=LIMITS)
     plan["hinweise"] = (owner_notes(source, len(plan["products"]), len(bilder), notes)
                         + ("\n\n" + plan["hinweise"] if plan.get("hinweise") else ""))[:5000]

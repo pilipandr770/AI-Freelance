@@ -255,3 +255,13 @@ def test_exclude_keywords():
     assert shop_import.exclude_products(src, "") == 0
     with pytest.raises(shop_import.ShopImportError):
         shop_import.exclude_products(src, "kohle,teller")
+
+
+def test_bad_editorial_dates_do_not_fail_the_move():
+    from datetime import date, timedelta
+    ok = {"plan_date": (date.today() + timedelta(days=5)).isoformat(), "topic": "Kohle richtig anzünden"}
+    far = {"plan_date": (date.today() + timedelta(days=400)).isoformat(), "topic": "Zu spät"}
+    draft = {"blog_plan": [ok, far, {"plan_date": "morgen", "topic": "Kein Datum"}]}
+    assert shop_import.drop_invalid_blog_plan(draft) == 2
+    assert draft["blog_plan"] == [ok]
+    assert shop_import.drop_invalid_blog_plan({}) == 0
