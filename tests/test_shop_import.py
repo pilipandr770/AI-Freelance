@@ -197,7 +197,7 @@ def test_submit_rejects_bad_input(logged_in, field, value):
 def _jtl_like():
     """Invented shop in the style of JTL-Shop: gzip sitemap, plain slugs, schema.org microdata, no JSON-LD."""
     import gzip
-    product = ('<html><body><div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Teller Pink</h1>'
+    product = ('<html><head><title>Teller Pink | Shop</title></head><body><div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Teller Pink</h1>'
                '<meta itemprop="sku" content="A1"><img itemprop="image" src="/media/t.png">'
                '<div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="20.00">'
                '<meta itemprop="priceCurrency" content="EUR"></div><div itemprop="description"><p>Mit LED</p></div></div>'
@@ -215,6 +215,8 @@ def _jtl_like():
             return httpx.Response(200, content=sm, headers={"content-type": "application/octet-stream"})
         if p == "/Teller-Pink":
             return httpx.Response(200, text=product)
+        if p == "/Kategorie":  # listing page: its first tile is a product, but the page is about the category
+            return httpx.Response(200, text=product.replace("<title>Teller Pink | Shop</title>", "<title>Kategorie | Shop</title>").replace("<h1 itemprop=\"name\">Teller Pink</h1>", "<h1>Kategorie</h1><span itemprop=\"name\">Anderer Teller</span>"))
         if p == "/media/t.png":
             return httpx.Response(200, content=png())
         return httpx.Response(200 if p in ("/", "/Kategorie", "/Impressum") else 404, text="<html><p>Seite</p></html>")
