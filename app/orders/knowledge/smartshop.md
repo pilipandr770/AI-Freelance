@@ -54,7 +54,7 @@ diese immer über ihre `id` auf Deutsch umschreiben und zum Shop passend machen.
 
 Kategorien: Name, Beschreibung, Bild, Reihenfolge. Produkte: Name, Preis, alter Preis (`old_price`, nur echte
 Preissenkung), SKU, Lagerbestand, Gewicht, Kurz- und Langbeschreibung, Bild, Galerie, SEO-Titel und -Beschreibung.
-Neue Produkte legt die API deaktiviert an; der Inhaber prüft und schaltet sie frei. Löschen geht über die API nicht.
+Jedes Produkt hat seine eigene Währung (`currency`), die beim Anlegen aus `default_currency` der Einstellungen kommt: zuerst die Währung der Einstellungen setzen, dann Produkte anlegen. Neue Produkte legt die API deaktiviert an; Felix schaltet sie nur frei (`is_active`), wenn der Kunde es im geprüften Plan will. Bestehende Produkte lassen sich über ihre `id` ändern (Preis, Bild, Texte, Freischaltung). Löschen geht über die API nicht.
 
 ## KI-Verkäufer (Chat auf der Seite)
 
@@ -74,12 +74,14 @@ Der Shop kann Blogartikel selbst schreiben lassen. Über die API einstellbar: `b
 `blogger_seo_instructions`, `blogger_article_structure`, `blogger_min_words`, `blogger_max_words`.
 Der Redaktionsplan (`blog_plans`) sind Themen mit Datum, Stichworten, Zielgruppe und Zusatzhinweisen. Die Artikel
 dazu erzeugt der Shop erst, wenn der Inhaber auf „Generieren“ klickt oder selbst die automatische Erzeugung einschaltet.
-Automatik, automatisches Veröffentlichen, Bildgenerierung und Übersetzung schaltet nur der Inhaber.
+Die Schalter (`chatbot_enabled`, `blogger_enabled`, `blogger_auto_generate`, `generate_images`, `auto_translate`, `auto_translate_languages`, `publish_time`) setzt Felix nur, wenn der Token das Recht `automation:write` hat (der Inhaber vergibt es bewusst, es verursacht Kosten) und der Kunde es im Plan wünscht. Mit `blogger_auto_generate` entstehen Artikel aus dem Redaktionsplan von selbst, aber nur als Entwurf: Automatisches Veröffentlichen (`auto_publish`) und die Modell-Parameter bleiben beim Inhaber.
 So bekommt der Kunde nach Felix einen Blog, der weiterläuft: gute Themen sind Ratgeber, Anwendung und Pflege der
 Produkte, saisonale Anlässe, Hintergründe zur Herkunft. Keine Themen, die Fakten erfordern, die der Kunde nicht geliefert hat.
 
+## Support und Kontakt
+
+Selbstabholung (`pickup_enabled`, `pickup_address`, `pickup_instructions`), `min_order_amount` und `products_per_page` setzt Felix ebenfalls aus den Angaben des Kunden. Kontaktdaten für Käufer: `contact_email`, `contact_phone`, `working_hours`, `contact_address`, `shipping_info`. Dieselben Fakten gehören in `chatbot_custom_instructions`, damit der KI-Verkäufer sie nennt. Nur Angaben des Kunden verwenden.
+
 ## Was Felix nicht kann (der Inhaber macht es selbst)
 
-Zahlungen (Stripe Connect unter Admin → Einstellungen → Zahlungen), Versandarten, eigene Domain, Rechtstexte
-(Impressum-Daten, AGB, Datenschutz), B2B-Einstellungen, Bestellungen, Kunden, Lager, Buchhaltung, Analyse-Codes,
-Ein-/Ausschalten von KI-Chat und Blog-Automatik, Veröffentlichen von Produkten und Artikeln.
+Zahlungen (Stripe Connect unter Admin → Einstellungen → Zahlungen), Versand über DHL/UPS (Zugangsdaten und Absenderadresse), Dropshipping-Anbieter und deren Schlüssel, eigene Domain, Rechtstexte (Impressum-Firmendaten, AGB, Datenschutz), B2B-Einstellungen und deren Freigabe, Bestellungen, Kunden, Lagerbewegungen und Nachbestellungen, Buchhaltung, Analyse-Codes, Veröffentlichen von Artikeln und automatisches Veröffentlichen. Ein-/Ausschalten von KI-Chat und Blog-Automatik geht nur mit dem Token-Recht `automation:write`.
