@@ -9,7 +9,9 @@ Safety:
 - only shops on the SmartShop platform domain (SMARTSHOP_DOMAIN) are contacted, https only, no redirects;
 - the plan is validated by code against an allowlist before saving and before applying;
 - the SmartShop API itself cannot touch orders/customers/payments, cannot delete, creates products inactive
-  and blog posts as drafts only.
+  and blog posts as drafts only; products are only switched on and the AI seller/blogger switches only touched
+  when the owner left it in the reviewed plan (and, for the switches, gave the token the opt-in scope
+  automation:write). Publishing blog articles automatically stays with the shop owner.
 """
 import json
 import re
@@ -38,10 +40,11 @@ SETTINGS_TEXT = {
     "accent_color": 7, "theme_preset": 30, "font_preset": 30, "homepage_layout": 30, "font_size_preset": 20,
 }
 SETTINGS_IMAGES = {"logo_url", "hero_image_url", "about_image_url", "favicon_url"}
+SETTINGS_EXTRA = {"default_currency"}
 SETTINGS_URLS = {"social_instagram", "social_facebook", "social_youtube", "social_tiktok", "social_telegram",
                  "social_whatsapp", "google_maps_url"}
 CATEGORY_KEYS = {"ref", "name", "name_en", "description", "image", "sort_order"}
-PRODUCT_KEYS = {"name", "name_en", "price", "old_price", "category_ref", "category_id", "short_description",
+PRODUCT_KEYS = {"id", "currency", "is_active", "name", "name_en", "price", "old_price", "category_ref", "category_id", "short_description",
                 "long_description", "stock", "image", "sku", "meta_title", "meta_description"}
 BLOCK_KEYS = {"id", "title", "subtitle", "link_type", "link_value", "category_ref", "image", "sort_order",
               "is_active"}
@@ -57,8 +60,13 @@ AI_CHOICES = {"chatbot_tone": ("friendly", "professional", "casual"),
 AI_INTS = {"blogger_min_words": (200, 3000), "blogger_max_words": (300, 5000)}
 PLAN_ENTRY_KEYS = {"plan_date", "topic", "keywords", "target_audience", "additional_instructions"}
 PLAN_DAYS_AHEAD = 180
-TOP_KEYS = {"settings", "categories", "products", "homepage_blocks", "blog_posts", "ai_settings", "blog_plan",
-            "hinweise"}
+AUTOMATION_BOOLS = {"chatbot_enabled", "blogger_enabled", "blogger_auto_generate", "generate_images",
+                    "auto_translate"}
+AUTOMATION_LANGS = ("en", "de", "uk")
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
+TOP_KEYS = {"settings", "categories", "products", "homepage_blocks", "blog_posts", "ai_settings", "automation",
+            "blog_plan", "hinweise"}
 
 
 class PlanError(ValueError):
@@ -128,6 +136,7 @@ def snapshot(client: ShopClient) -> dict:
     if missing:
         raise ShopError("Dem Token fehlen Rechte: " + ", ".join(sorted(missing)))
     return {
+        "scopes": sorted(scopes),
         "store": store,
         "settings": client.get("/settings"),
         "categories": client.get("/categories").get("items", []),
@@ -202,13 +211,17 @@ def validate_plan(plan, n_images: int, presets: dict | None = None, today: date 
     """Returns a cleaned copy or raises PlanError. Same rules for Felix's draft and the owner's edits."""
     plan = _keys(plan, TOP_KEYS, "Plan")
     out: dict = {}
-    s = _keys(plan.get("settings") or {}, set(SETTINGS_TEXT) | SETTINGS_IMAGES | SETTINGS_URLS, "settings")
+    s = _keys(plan.get("settings") or {}, set(SETTINGS_TEXT) | SETTINGS_IMAGES | SETTINGS_URLS | SETTINGS_EXTRA, "settings")
     clean_s = {}
     for k, v in s.items():
         if k in SETTINGS_IMAGES:
             clean_s[k] = _image(v, f"settings.{k}", n_images)
         elif k in SETTINGS_URLS:
             clean_s[k] = _image(v, f"settings.{k}", 0)
+        elif k == "default_currency":
+            if v is not None and not (isinstance(v, str) and CURRENCY_RE.match(v)):
+                raise PlanError("settings.default_currency: ISO-Code wie EUR")
+            clean_s[k] = v
         else:
             clean_s[k] = _text(v, f"settings.{k}", SETTINGS_TEXT[k])
         if presets and k in presets and clean_s[k] is not None and clean_s[k] not in presets[k]:
@@ -246,16 +259,23 @@ def validate_plan(plan, n_images: int, presets: dict | None = None, today: date 
         cref = p.get("category_ref")
         if cref is not None and cref not in refs:
             raise PlanError(f"{n}.category_ref unbekannt")
+        pid = int(_num(p.get("id"), f"{n}.id", 1, 2**31 - 1) or 0) or None
+        cur = p.get("currency")
+        if cur is not None and not (isinstance(cur, str) and CURRENCY_RE.match(cur)):
+            raise PlanError(f"{n}.currency: ISO-Code wie EUR")
+        if p.get("is_active") is not None and not isinstance(p["is_active"], bool):
+            raise PlanError(f"{n}.is_active: true oder false")
         out["products"].append({
-            "name": _text(p.get("name"), f"{n}.name", 200, required=True),
+            "id": pid, "currency": cur, "is_active": p.get("is_active"),
+            "name": _text(p.get("name"), f"{n}.name", 200, required=not pid),
             "name_en": _text(p.get("name_en"), f"{n}.name_en", 200),
-            "price": _num(p.get("price"), f"{n}.price", 0, 1_000_000, allow_none=False),
+            "price": _num(p.get("price"), f"{n}.price", 0, 1_000_000, allow_none=bool(pid)),
             "old_price": _num(p.get("old_price"), f"{n}.old_price", 0, 1_000_000),
             "category_ref": cref,
             "category_id": int(_num(p.get("category_id"), f"{n}.category_id", 1, 2**31 - 1) or 0) or None,
             "short_description": _text(p.get("short_description"), f"{n}.short_description", 255),
             "long_description": _text(p.get("long_description"), f"{n}.long_description", 10000),
-            "stock": int(_num(p.get("stock"), f"{n}.stock", 0, 1_000_000) or 0),
+            "stock": None if p.get("stock") is None else int(_num(p["stock"], f"{n}.stock", 0, 1_000_000)),
             "image": _image(p.get("image"), f"{n}.image", n_images),
             "sku": _text(p.get("sku"), f"{n}.sku", 64),
             "meta_title": _text(p.get("meta_title"), f"{n}.meta_title", 100),
@@ -299,6 +319,7 @@ def validate_plan(plan, n_images: int, presets: dict | None = None, today: date 
             "image": _image(p.get("image"), f"{n}.image", n_images),
         })
     out["ai_settings"] = _ai_settings(plan.get("ai_settings") or {})
+    out["automation"] = _automation(plan.get("automation") or {})
     today = today or date.today()
     for i, e in enumerate(plan.get("blog_plan") or []):
         n = f"blog_plan[{i}]"
@@ -330,6 +351,27 @@ def _ai_settings(a) -> dict:
     if out.get("blogger_min_words", 0) > out.get("blogger_max_words", 10**6):
         raise PlanError("ai_settings: blogger_min_words größer als blogger_max_words")
     return {k: v for k, v in out.items() if v is not None}
+
+
+def _automation(a) -> dict:
+    """Switches of the AI seller/blogger. Never auto_publish: publishing stays with the shop owner."""
+    a = _keys(a, AUTOMATION_BOOLS | {"publish_time", "auto_translate_languages"}, "automation")
+    out = {}
+    for k, v in a.items():
+        if k in AUTOMATION_BOOLS:
+            if not isinstance(v, bool):
+                raise PlanError(f"automation.{k}: true oder false")
+            out[k] = v
+        elif k == "publish_time":
+            if not (isinstance(v, str) and TIME_RE.match(v)):
+                raise PlanError("automation.publish_time: HH:MM")
+            out[k] = v
+        else:
+            langs = v.split(",") if isinstance(v, str) else []
+            if not langs or any(x not in AUTOMATION_LANGS for x in langs) or len(set(langs)) != len(langs):
+                raise PlanError("automation.auto_translate_languages: z. B. en,de")
+            out[k] = ",".join(langs)
+    return out
 
 
 def _plan_date(v, name: str, today: date) -> str:
@@ -366,7 +408,17 @@ Regeln:
   keine Superlative ohne Beleg, keine Heilversprechen, keine erfundenen Bewertungen oder Siegel.
 - Preise NUR aus den Angaben des Kunden übernehmen. Fehlt ein Preis: price 0 und in "hinweise" vermerken.
   Lagerbestand nur, wenn angegeben, sonst 0. old_price nur bei einer vom Kunden genannten Preissenkung.
-  Produkte werden im Shop deaktiviert angelegt; der Kunde schaltet sie frei.
+  Neue Produkte werden deaktiviert angelegt; der Kunde schaltet sie frei. Nur wenn der Kunde ausdrücklich will,
+  dass die Produkte sofort sichtbar sind, setze "is_active": true.
+- Währung: setze settings.default_currency (ISO, z. B. EUR) BEVOR Produkte angelegt werden; jedes Produkt hat
+  seine eigene Währung (optional "currency"). Bestehende Produkte änderst du über ihre "id" (Preis, Bild, Texte,
+  is_active); nichts doppelt anlegen.
+- Support-Angaben: contact_email, contact_phone, working_hours, contact_address und shipping_info nur aus den Angaben
+  des Kunden; dieselben Fakten gehören in chatbot_custom_instructions, damit der KI-Verkäufer sie nennt.
+- KI-Schalter ("automation") nur setzen, wenn der Kunde das wünscht UND <shop_zustand> in token_scopes
+  "automation:write" zeigt: chatbot_enabled, blogger_enabled, blogger_auto_generate (Artikel aus dem Redaktionsplan
+  entstehen selbst, als Entwurf), generate_images, auto_translate, publish_time. Automatisches Veröffentlichen gibt es
+  nicht: Artikel bleiben Entwürfe, bis der Inhaber sie freigibt.
 - Bestehende Kategorien/Produkte nicht doppelt anlegen. Bestehende Startseiten-Blöcke über "id" anpassen;
   englische Standard-Blöcke ("About", "Shop", "Blog", "AI Assistant") immer auf Deutsch umschreiben.
 - Bilder: hochgeladene Bilder heißen bild:1, bild:2 … (in der Reihenfolge der Liste). Nutze nur diese oder lass das Feld weg.
@@ -392,7 +444,8 @@ Antworte ausschließlich mit einem ```json Block in genau diesem Format (Felder 
                "meta_keywords": "...", "theme_preset": "...", "font_preset": "...", "font_size_preset": "...",
                "homepage_layout": "...", "accent_color": "#RRGGBB", "logo_url": "bild:1", "hero_image_url": "bild:2"},
   "categories": [{"ref": "c1", "name": "...", "description": "...", "image": "bild:3"}],
-  "products": [{"name": "...", "price": 12.5, "category_ref": "c1", "short_description": "...",
+  "products": [{"id": 7, "is_active": true, "currency": "EUR"},
+               {"name": "...", "price": 12.5, "category_ref": "c1", "short_description": "...",
                 "long_description": "...", "stock": 0, "image": "bild:4", "meta_title": "...", "meta_description": "..."}],
   "homepage_blocks": [{"id": 12, "title": "...", "subtitle": "...", "link_type": "category", "category_ref": "c1"}],
   "blog_posts": [{"title": "...", "excerpt": "...", "content": "<p>...</p>", "tags": "a, b", "category": "Ratgeber"}],
@@ -401,6 +454,8 @@ Antworte ausschließlich mit einem ```json Block in genau diesem Format (Felder 
                   "blogger_name": "...", "blogger_style": "informative", "blogger_language": "de",
                   "blogger_default_keywords": "...", "blogger_seo_instructions": "...",
                   "blogger_min_words": 600, "blogger_max_words": 1200},
+  "automation": {"chatbot_enabled": true, "blogger_enabled": true, "blogger_auto_generate": true,
+                 "publish_time": "10:00", "generate_images": false, "auto_translate": false},
   "blog_plan": [{"plan_date": "JJJJ-MM-TT", "topic": "...", "keywords": "...", "target_audience": "...",
                  "additional_instructions": "..."}],
   "hinweise": "Kurze Notiz an den Kunden (Markdown): was offen ist, was er selbst prüfen/freischalten muss."
@@ -426,11 +481,13 @@ def build_prompt(inputs: dict, state: dict, images: list[dict], today: date | No
     short_state = {
         "settings": state["settings"],
         "categories": [{k: c.get(k) for k in ("id", "name", "slug")} for c in state["categories"]],
-        "products": [{k: p.get(k) for k in ("id", "name", "price", "category_id", "is_active")} for p in state["products"]],
+        "products": [{k: p.get(k) for k in ("id", "name", "price", "currency", "category_id", "is_active", "image_url")}
+                     for p in state["products"]],
         "homepage_blocks": state["homepage_blocks"],
         "blog_posts": None if state.get("blog_posts") is None
         else [{k: p.get(k) for k in ("title", "status")} for p in state["blog_posts"][:50]],
         "ai_settings": None if ai is None else {k: v for k, v in ai.items() if k not in ("choices",)},
+        "token_scopes": state.get("scopes", []),
         "blog_plan": None if state.get("blog_plans") is None
         else [{k: p.get(k) for k in ("plan_date", "topic", "status")} for p in state["blog_plans"][:50]],
     }
@@ -459,6 +516,8 @@ def run(inputs: dict, settings: Settings, token: str, client=None, shop: ShopCli
             draft.pop("ai_settings", None)
         if state.get("blog_plans") is None:
             draft.pop("blog_plan", None)
+        if "automation:write" not in state.get("scopes", []):
+            draft.pop("automation", None)  # the owner did not give this token the opt-in scope
     plan = validate_plan(draft, len(images), presets)
     return summarize(plan), usage, {"_plan": plan, "_presets": presets}
 
@@ -477,6 +536,11 @@ def summarize(plan: dict) -> str:
         lines.append(f"- KI-Verkäufer eingerichtet{': ' + ai['chatbot_name'] if ai.get('chatbot_name') else ''}")
     if any(k.startswith("blogger_") for k in ai):
         lines.append("- KI-Blogger eingerichtet (Stil, Sprache, Stichwörter)")
+    auto = plan.get("automation") or {}
+    if auto:
+        lines.append("- KI-Schalter: " + ", ".join(f"{k} = {v}" for k, v in sorted(auto.items())))
+    if any(p.get("is_active") for p in plan.get("products") or []):
+        lines.append("- Produkte, die Felix freischaltet: " + str(sum(1 for p in plan["products"] if p.get("is_active"))))
     if plan.get("hinweise"):
         lines += ["", plan["hinweise"]]
     return "\n".join(lines)
@@ -542,17 +606,23 @@ def apply(plan: dict, inputs: dict, shop: ShopClient) -> ApplyLog:
 
     for p in plan.get("products", []):
         body = _drop_none({k: p.get(k) for k in ("name", "name_en", "price", "old_price", "short_description",
-                                                 "long_description", "stock", "sku", "meta_title", "meta_description")})
+                                                 "long_description", "stock", "sku", "meta_title", "meta_description",
+                                                 "currency", "is_active")})
         body["image_url"] = img(p.get("image"))
         body = _drop_none(body)
         cid = cat_ids.get(p["category_ref"]) if p.get("category_ref") else p.get("category_id")
         if cid:
             body["category_id"] = cid
+        label = p.get("name") or f"#{p.get('id')}"
         try:
-            shop.post("/products", body)
-            log.ok(f"Produkt „{p['name']}“ (deaktiviert)")
+            if p.get("id"):
+                shop.patch(f"/products/{p['id']}", body)
+                log.ok(f"Produkt „{label}“ aktualisiert" + (" und freigeschaltet" if p.get("is_active") else ""))
+            else:
+                shop.post("/products", body)
+                log.ok(f"Produkt „{label}“ ({'freigeschaltet' if p.get('is_active') else 'deaktiviert'})")
         except Exception as exc:
-            log.fail(f"Produkt „{p['name']}“", exc)
+            log.fail(f"Produkt „{label}“", exc)
 
     for b in plan.get("homepage_blocks", []):
         body = {"title": b["title"], "subtitle": b.get("subtitle"), "link_type": b["link_type"],
@@ -591,6 +661,13 @@ def apply(plan: dict, inputs: dict, shop: ShopClient) -> ApplyLog:
         except Exception as exc:
             log.fail("KI-Einstellungen", exc)
 
+    if plan.get("automation"):
+        try:
+            shop.patch("/ai-settings", plan["automation"])
+            log.ok("KI-Schalter gesetzt: " + ", ".join(f"{k}={v}" for k, v in sorted(plan["automation"].items())))
+        except Exception as exc:
+            log.fail("KI-Schalter (Token braucht das Recht automation:write)", exc)
+
     for e in plan.get("blog_plan", []):
         try:
             entry = _drop_none(dict(e))
@@ -608,7 +685,8 @@ def apply_report(log: ApplyLog) -> str:
     if log.failed:
         lines += ["", "### Nicht umgesetzt", ""] + [f"- {x}" for x in log.failed]
     lines += ["", "### Ihre nächsten Schritte", "",
-              "1. Produkte im Shop prüfen (Preise, Lagerbestand) und freischalten: Felix legt sie deaktiviert an.",
+              "1. Produkte im Shop prüfen (Preise, Lagerbestand). Felix legt sie deaktiviert an und schaltet nur frei, "
+              "was im Plan ausdrücklich so stand.",
               "2. Blog-Entwürfe lesen und selbst veröffentlichen.",
               "3. KI-Verkäufer im Shop testen (Admin → KI) und eingeschaltet lassen, wenn er passt. Artikel aus dem "
               "Redaktionsplan erzeugt der Shop, wenn Sie auf „Generieren“ klicken oder die Automatik selbst einschalten.",

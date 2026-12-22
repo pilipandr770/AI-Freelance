@@ -115,7 +115,13 @@ def test_validate_plan_ok_and_rules():
         {"settings": {"accent_color": "red"}},
         {"products": [{"name": "X", "price": "9"}]},
         {"products": [{"name": "X", "price": 1, "category_ref": "nope"}]},
-        {"products": [{"name": "X", "price": 1, "is_active": True}]},  # activation is the client's decision
+        {"products": [{"name": "X", "price": 1, "is_active": "yes"}]},
+        {"products": [{"name": "X", "price": 1, "currency": "euro"}]},
+        {"settings": {"default_currency": "euro"}},
+        {"automation": {"auto_publish": True}},          # publishing articles stays with the shop owner
+        {"automation": {"chatbot_enabled": "yes"}},
+        {"automation": {"publish_time": "25:00"}},
+        {"automation": {"auto_translate_languages": "fr"}},
         {"products": [{"name": f"P{i}", "price": 1} for i in range(31)]},
         {"homepage_blocks": [{"title": "X", "link_type": "custom", "link_value": "javascript:x"}]},
         {"orders": []},
@@ -131,6 +137,47 @@ def test_validate_plan_ok_and_rules():
     for case in bad_cases:
         with pytest.raises(shop_setup.PlanError):
             shop_setup.validate_plan(case, n_images=1, presets=PRESETS)
+
+
+def test_validate_plan_updates_and_automation():
+    plan = shop_setup.validate_plan({
+        "settings": {"default_currency": "EUR"},
+        "products": [{"id": 7, "is_active": True, "currency": "EUR", "image": "bild:1"}],
+        "automation": {"chatbot_enabled": True, "blogger_auto_generate": True, "publish_time": "09:30",
+                       "auto_translate_languages": "en,de"}}, n_images=1)
+    assert plan["products"][0]["id"] == 7 and plan["products"][0]["price"] is None
+    assert plan["automation"]["publish_time"] == "09:30"
+    with pytest.raises(shop_setup.PlanError):  # a new product still needs name and price
+        shop_setup.validate_plan({"products": [{"is_active": True}]}, 0)
+
+
+def test_apply_updates_products_and_sets_switches(monkeypatch):
+    fake = FakeShop(scopes=["read", "catalog:write", "content:write", "automation:write"])
+    plan = shop_setup.validate_plan({
+        "settings": {"default_currency": "EUR"},
+        "products": [{"id": 7, "is_active": True, "currency": "EUR"}, {"name": "Neu", "price": 3, "is_active": True}],
+        "automation": {"blogger_enabled": True, "blogger_auto_generate": True}}, 0)
+    log = shop_setup.apply(plan, {"_order_id": 1}, fake.client())
+    assert not log.failed, log.failed
+    calls = {(m, p): json.loads(b) for m, p, b in fake.calls if m != "GET"}
+    assert calls[("PATCH", "/settings")] == {"default_currency": "EUR"}
+    assert calls[("PATCH", "/products/7")] == {"currency": "EUR", "is_active": True}
+    assert calls[("POST", "/products")]["is_active"] is True
+    assert calls[("PATCH", "/ai-settings")] == {"blogger_enabled": True, "blogger_auto_generate": True}
+    assert "freigeschaltet" in " ".join(log.done)
+
+
+def test_run_drops_automation_without_scope(monkeypatch):
+    draft = {**PLAN, "automation": {"chatbot_enabled": True}}
+    monkeypatch.setattr(shop_setup, "write_report",
+                        lambda *a, **kw: ("```json\n" + json.dumps(draft) + "\n```", {"api_cost_eur": 0.1}))
+    inputs = {"_order_id": 1, "shop_url": "x", "bilder": [{"name": "a", "width": 1, "height": 1}]}
+    _, _, extra = shop_setup.run(inputs, settings, TOKEN, shop=FakeShop().client())
+    assert extra["_plan"]["automation"] == {}
+    _, _, extra = shop_setup.run(inputs, settings, TOKEN,
+                                 shop=FakeShop(scopes=["read", "catalog:write", "content:write",
+                                                       "automation:write"]).client())
+    assert extra["_plan"]["automation"] == {"chatbot_enabled": True}
 
 
 def test_extract_json():
