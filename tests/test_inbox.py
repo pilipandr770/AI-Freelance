@@ -831,3 +831,12 @@ def test_facts_show_the_way_on_the_website(client):
     assert "gearbeitet wird auf der Website" in replier.SYSTEM
     for path in sorted(set(_re.findall(r"\{b\}(/[a-z]*)", knowledge.site_guide("{b}")))):
         assert client.get(path or "/").status_code == 200, path
+
+
+def test_bot_knows_smartshop_details():
+    """The bot answers questions about SmartShop from the guide: plans, features, the ad label and what the order can and cannot do."""
+    from app import knowledge
+    text = knowledge.partners_text()
+    for must in ("Starter 19", "Pro 49", "Business 99", "KI-Verkäufer", "Werbung", "FELIX", "Stripe Connect", "DHL"):
+        assert must in text
+    assert "{base}" not in text
