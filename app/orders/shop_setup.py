@@ -198,7 +198,8 @@ def _keys(d, allowed: set, name: str) -> dict:
     return d
 
 
-def validate_plan(plan, n_images: int, presets: dict | None = None, today: date | None = None) -> dict:
+def validate_plan(plan, n_images: int, presets: dict | None = None, today: date | None = None,
+                  limits: dict | None = None) -> dict:
     """Returns a cleaned copy or raises PlanError. Same rules for Felix's draft and the owner's edits."""
     plan = _keys(plan, TOP_KEYS, "Plan")
     out: dict = {}
@@ -217,12 +218,13 @@ def validate_plan(plan, n_images: int, presets: dict | None = None, today: date 
         raise PlanError("settings.accent_color: Format #RRGGBB")
     out["settings"] = clean_s
 
+    limits = {**LIMITS, **(limits or {})}
     for section in LIMITS:
         items = plan.get(section) or []
         if not isinstance(items, list):
             raise PlanError(f"{section}: muss eine Liste sein")
-        if len(items) > LIMITS[section]:
-            raise PlanError(f"{section}: höchstens {LIMITS[section]}")
+        if len(items) > limits[section]:
+            raise PlanError(f"{section}: höchstens {limits[section]}")
         out[section] = []
 
     refs = set()
@@ -410,6 +412,22 @@ Höchstgrenzen: 12 Kategorien, 30 Produkte, 8 Startseiten-Blöcke, 3 Blogartikel
 BRIEF_FIELDS = ("firma", "branche", "sortiment", "zielgruppe", "stil", "texte", "hinweise")
 
 
+def short_shop_state(state: dict) -> dict:
+    """The shop's current content in the compact form the model gets (no tokens, no customer data)."""
+    ai = state.get("ai_settings")
+    return {
+        "settings": state["settings"],
+        "categories": [{k: c.get(k) for k in ("id", "name", "slug")} for c in state["categories"]],
+        "products": [{k: p.get(k) for k in ("id", "name", "price", "category_id", "is_active")} for p in state["products"]],
+        "homepage_blocks": state["homepage_blocks"],
+        "blog_posts": None if state.get("blog_posts") is None
+        else [{k: p.get(k) for k in ("title", "status")} for p in state["blog_posts"][:50]],
+        "ai_settings": None if ai is None else {k: v for k, v in ai.items() if k not in ("choices",)},
+        "blog_plan": None if state.get("blog_plans") is None
+        else [{k: p.get(k) for k in ("plan_date", "topic", "status")} for p in state["blog_plans"][:50]],
+    }
+
+
 def build_prompt(inputs: dict, state: dict, images: list[dict], today: date | None = None) -> list:
     import base64
     content: list = []
@@ -422,18 +440,7 @@ def build_prompt(inputs: dict, state: dict, images: list[dict], today: date | No
                                                         "data": base64.standard_b64encode(raw).decode()}})
     brief = "\n".join(f"{k}: {inputs[k]}" for k in BRIEF_FIELDS if inputs.get(k))
     store = state["store"]
-    ai = state.get("ai_settings")
-    short_state = {
-        "settings": state["settings"],
-        "categories": [{k: c.get(k) for k in ("id", "name", "slug")} for c in state["categories"]],
-        "products": [{k: p.get(k) for k in ("id", "name", "price", "category_id", "is_active")} for p in state["products"]],
-        "homepage_blocks": state["homepage_blocks"],
-        "blog_posts": None if state.get("blog_posts") is None
-        else [{k: p.get(k) for k in ("title", "status")} for p in state["blog_posts"][:50]],
-        "ai_settings": None if ai is None else {k: v for k, v in ai.items() if k not in ("choices",)},
-        "blog_plan": None if state.get("blog_plans") is None
-        else [{k: p.get(k) for k in ("plan_date", "topic", "status")} for p in state["blog_plans"][:50]],
-    }
+    short_state = short_shop_state(state)
     today = (today or date.today()).isoformat()
     content.append({"type": "text", "text":
                     f"<handbuch>\n{HANDBOOK}\n</handbuch>\n\n"

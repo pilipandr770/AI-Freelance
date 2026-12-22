@@ -8,6 +8,7 @@ import logging
 import secrets
 import zipfile
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -81,7 +82,7 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "firma": 200, "inhaber": 200, "vertreten": 200, "anschrift": 400, "kontakt_telefon": 60,
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
-                "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000,
+                "bestehende_website": 500, "shop_url": 200, "alt_shop_url": 500, "api_token": 120, "sortiment": 8000,
                 "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20,
                 "weitere_seiten": 1000, "dokumenttyp": 20, "titel": 200, "zweck": 500, "inhalt": 15000,
                 "umfang": 200}
@@ -134,6 +135,10 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
             inputs["weitere_seiten"] = "\n".join(extra_pages(f["weitere_seiten"], inputs["url"]))
         if f.get("bestehende_website"):
             inputs["bestehende_website"] = normalize_url(f["bestehende_website"])
+        if f.get("alt_shop_url"):
+            inputs["alt_shop_url"] = normalize_url(f["alt_shop_url"])
+            if urlparse(inputs["alt_shop_url"]).hostname == urlparse(inputs["shop_url"]).hostname:
+                return again("Der alte und der neue Shop müssen verschiedene Adressen haben.")
         if "wettbewerber" in svc["fields"]:
             inputs["wettbewerber"] = [normalize_url(u) for u in f["wettbewerber"].replace(",", "\n").split()
                                       if u.strip()][:2]
@@ -300,8 +305,11 @@ def run_order(order_id: int) -> None:
             return
         report, usage = out[0], out[1]
         if len(out) > 2 and "_plan" in out[2]:
-            order.plan_json = json.dumps({"plan": out[2]["_plan"], "presets": out[2].get("_presets", {})},
-                                         ensure_ascii=False)
+            order.plan_json = json.dumps({"plan": out[2]["_plan"], "presets": out[2].get("_presets", {}),
+                                          "limits": out[2].get("_limits")}, ensure_ascii=False)
+            if out[2].get("_bilder"):  # images the service fetched itself (Shop-Umzug) behave like uploads
+                order.inputs_json = json.dumps({**json.loads(order.inputs_json), "bilder": out[2]["_bilder"]},
+                                               ensure_ascii=False)
         elif len(out) > 2:
             order.files_json = json.dumps(out[2], ensure_ascii=False)
         previous = json.loads(order.usage_json or "{}")
@@ -484,11 +492,13 @@ def order_save_plan(order_id: int, request: Request, csrf: str = Form(""), plan_
     stored = json.loads(order.plan_json)
     n_images = len(json.loads(order.inputs_json).get("bilder", []))
     try:
-        plan = shop_setup.validate_plan(json.loads(plan_json), n_images, stored.get("presets"))
+        plan = shop_setup.validate_plan(json.loads(plan_json), n_images, stored.get("presets"),
+                                        limits=stored.get("limits"))
     except (ValueError, shop_setup.PlanError) as exc:
         request.session["flash"] = f"Plan nicht gespeichert: {exc}"
         return _back(order_id)
-    order.plan_json = json.dumps({"plan": plan, "presets": stored.get("presets", {})}, ensure_ascii=False)
+    order.plan_json = json.dumps({"plan": plan, "presets": stored.get("presets", {}), "limits": stored.get("limits")},
+                                     ensure_ascii=False)
     db.commit()
     audit(db, owner.email, "order_plan_edited", f"#{order.id}")
     request.session["flash"] = "Plan gespeichert."
