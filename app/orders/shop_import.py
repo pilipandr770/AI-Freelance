@@ -306,6 +306,18 @@ def _microdata_product(html: str) -> dict | None:
             "sku": first("sku"), "image": p.props.get("image", []), "description": first("description")}
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9äöüß]+", " ", (text or "").lower()).strip()
+
+
+def _is_product_page(name: str, html: str) -> bool:
+    """A real product page names its product in the title or the h1. A listing page repeats product microdata
+    for its tiles but is titled after the category."""
+    facts = page_facts(html)
+    target = _norm(name)
+    return bool(target) and any(target in _norm(t) for t in [facts["title"], *facts["h1"]])
+
+
 def collect_pages(f: Fetcher, origin: str, robots_text: str | None) -> list[dict] | None:
     host = urlparse(origin).netloc
     urls = [u for u in dict.fromkeys(_sitemap_urls(f, origin, robots_text)) if urlparse(u).netloc == host]
@@ -324,6 +336,8 @@ def collect_pages(f: Fetcher, origin: str, robots_text: str | None) -> list[dict
         nodes = _jsonld_products(r["text"])[:1]
         if not nodes:
             md = _microdata_product(r["text"])
+            if md and not _is_product_page(md["name"], r["text"]):
+                md = None  # a category or listing page whose first tile is a product
             nodes = [{"name": md["name"], "sku": md["sku"], "description": md["description"], "image": md["image"],
                       "offers": {"price": md["price"], "priceCurrency": md["priceCurrency"]}}] if md else []
         for node in nodes:
@@ -457,7 +471,7 @@ Regeln:
 """ + _FORMAT
 
 
-def build_prompt(inputs: dict, state: dict, source: dict) -> list:
+def build_prompt(inputs: dict, state: dict, source: dict, n_images: int = 0) -> list:
     store = state["store"]
     brief = "\n".join(f"{k}: {inputs[k]}" for k in ("firma", "branche", "hinweise") if inputs.get(k))
     items = [{k: p.get(k) for k in ("id", "name", "price", "old_price", "currency", "sku", "short", "long", "category")}
@@ -470,6 +484,8 @@ def build_prompt(inputs: dict, state: dict, source: dict) -> list:
              f"<preset_details>{json.dumps(store.get('preset_details', {}), ensure_ascii=False)}</preset_details>\n"
              f"<link_types>{json.dumps(store.get('homepage_link_types', []))}</link_types>\n\n"
              f"<shop_zustand>\n{json.dumps(shop_setup.short_shop_state(state), ensure_ascii=False)[:40000]}\n</shop_zustand>\n\n"
+             f"Produktbilder: {n_images} Bilder wurden bereits aus dem alten Shop kopiert und vom Code den Produkten "
+             "zugeordnet. Sag dem Kunden nicht, dass Produktbilder fehlen; Logo und Kopfbild fehlen weiterhin.\n"
              f"Heute ist {date.today().isoformat()}. Redaktionsplan: Termine ab morgen, höchstens 90 Tage im Voraus.\n"
              "Schreibe jetzt den Plan."}]
 
@@ -567,7 +583,7 @@ def run(inputs: dict, settings: Settings, token: str, client=None, shop: shop_se
     skipped = exclude_products(source, inputs.get("ausschliessen", ""))
     source["products"] = source["products"][:MAX_PRODUCTS]
     bilder = fetch_images(int(inputs["_order_id"]), source["products"], f)
-    raw, usage = write_report(SYSTEM, build_prompt(inputs, state, source), settings, client=client,
+    raw, usage = write_report(SYSTEM, build_prompt(inputs, state, source, len(bilder)), settings, client=client,
                               skill="eigene Anleitung (SmartShop-Handbuch, API v1)", max_tokens=48000)
     draft = shop_setup.extract_json(raw)
     if not isinstance(draft, dict):
