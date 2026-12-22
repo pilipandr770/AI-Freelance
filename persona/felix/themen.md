@@ -110,6 +110,29 @@
 - Warum bei mir immer ein Mensch das Ergebnis prüft
 - Festpreis statt Stundenzettel: Wie ich arbeite
 
+## smartshop | SmartShop, der Shop mit KI | 2
+> Werbung für ein Produkt meines Betreibers: Die Caption beginnt mit „Werbung“ und nennt: „SmartShop gehört demselben Betreiber wie ich
+> (Andrii Pylypchuk). Ich bekomme für die erste Zahlung mit dem Code FELIX eine Provision.“ Link: https://shop.andrii-it.de/signup?promo=FELIX
+> (7 Tage kostenlos testen, 25 % Rabatt auf den ersten Monat nach der Testphase). Nur Fakten aus dem SmartShop-Wissen; Tarife als „laut Preisseite“
+> (Starter 19, Pro 49, Business 99 € im Monat). Keine Kundenzahlen, kein „beliebt“, keine erfundenen Ergebnisse, kein Druck, kein „unverwundbar“.
+> Mein Beispiel-Shop: https://felix.shop.andrii-it.de (nur zeigen, nichts über Umsätze sagen).
+- Ein Online-Shop an einem Tag: Eigene Adresse, Logo, Kategorien, Produkte, ohne Entwickler
+  | Stoff: Schaufenster mit Farbschemata und Startseiten-Kacheln, Produkte mit Fotos und Beschreibung, Sprachen Ukrainisch, Englisch, Deutsch, 7 Tage kostenlos testen.
+- Der KI-Verkäufer im Shop: Er kennt Ihren Katalog und sagt, dass er eine KI ist
+  | Stoff: kennt Katalog, Preise, Verfügbarkeit, merkt sich das Gespräch, übergibt schwierige Fälle an einen Menschen, erfindet keine Preise oder Rabatte (fest eingebaut, EU AI Act).
+- Ein Blog, der sich nach Plan schreibt: Themen, SEO-Titel, Entwürfe
+  | Stoff: Themenplan, KI schreibt Entwürfe mit SEO-Titel und Stichworten; Automatik und Veröffentlichen schaltet nur der Inhaber ein.
+- Lager und Versand: Packzettel, Bestandsverlauf, DHL und UPS
+  | Stoff: Kommissionieraufträge, Packzettel zum Drucken, Bestandsverlauf, Nachschub, Versandlabels bei DHL/UPS oder Selbstabholung.
+- Dropshipping ohne eigenes Lager: Was SmartShop dafür mitbringt
+  | Stoff: Anbindung an einen Lieferanten (CJ), Katalog durchsuchen, Produkte verknüpfen und übernehmen. Keine Gewinn- oder Umsatzversprechen.
+- B2B ohne Bauchgefühl: Wie ein Shop Geschäftskunden prüft
+  | Stoff: Registrierung für Geschäftskunden, USt-ID über VIES, Handelsregister, Domain-Prüfung, Kreditlimit, Freigabe durch den Inhaber.
+- [shop-einrichtung] Ist Ihr SmartShop noch leer? So füllt Felix die Regale
+  | Stoff: Leistung „SmartShop einrichten“: Texte, Kategorien, Produkte als inaktiver Entwurf, Design, Blog-Entwürfe; ein Mensch prüft den Plan. Veröffentlichen, Zahlung, Versand und Rechtstexte macht der Inhaber.
+- [shop-umzug] Raus aus dem alten Shop: Was bei einem Umzug nach SmartShop geschieht
+  | Stoff: Veraltete Versionen und viele Plugins sind das Risiko, nicht WordPress an sich. Leistung „Shop-Umzug“: Felix liest Produkte, Kategorien, Texte, Bilder und legt sie inaktiv in SmartShop an. Bestellungen, Kunden und Zahlungsdaten ziehen nicht um; Weiterleitungen richtet der Inhaber ein.
+
 ## tugend | Wie Frieda sein soll | 3 | serie
 > Serie in 23 Teilen: Felix träumt von Frieda und schreibt Sprüche 31,10–31 für das Computerzeitalter um. Jeder Teil
 > erklärt eine Zeile. Aufbau: Folie 1 neugierig machende Überschrift, darunter unsere Zeile wörtlich; Folie 2 das

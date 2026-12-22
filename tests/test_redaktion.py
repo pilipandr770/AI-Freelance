@@ -202,3 +202,10 @@ def test_series_runs_in_order_on_every_second_post():
 def test_one_time_topic_only_in_its_year():
     php = next(t for t in r.topics() if "PHP 8.2" in t.text)
     assert php.in_season(date(2026, 12, 22)) and not php.in_season(date(2027, 12, 22))
+
+
+def test_smartshop_topics_are_marked_as_advertising():
+    """The SmartShop rubric tells the writer to start with "Werbung" and to name the code and the connection to the owner."""
+    pool = [t for t in r.topics() if t.rubric == "smartshop"]
+    assert len(pool) >= 6
+    assert all("Werbung" in t.rules and "FELIX" in t.rules and "Provision" in t.rules for t in pool)
