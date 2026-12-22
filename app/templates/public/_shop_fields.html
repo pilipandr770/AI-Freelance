@@ -2,7 +2,7 @@
   <legend>Ihr SmartShop</legend>
   <label>Adresse Ihres Shops * <input name="shop_url" required maxlength="200" placeholder="https://mein-laden.{{ s.smartshop_domain }}" value="{{ form.shop_url or '' }}"></label>
   <label>API-Token * <input name="api_token" type="password" required maxlength="120" pattern="ssk_[A-Za-z0-9_-]+" title="Der Token beginnt mit ssk_" autocomplete="new-password" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="ssk_…"></label>
-  <p class="muted">So erhalten Sie den Token: im Shop-Admin unter „API-Token“ einen neuen Token mit allen drei Rechten und 30 Tagen Laufzeit erstellen. Felix speichert ihn verschlüsselt, nutzt ihn nur für diesen Auftrag und löscht ihn bei der Lieferung. Bitte widerrufen Sie ihn danach auch selbst.</p>
+  <p class="muted">So erhalten Sie den Token: im Shop-Admin unter „API-Token“ einen neuen Token mit den Rechten Lesen, Katalog und Inhalte und 30 Tagen Laufzeit erstellen. Soll Felix auch den KI-Verkäufer und die Blog-Automatik einschalten, setzen Sie zusätzlich das Recht „automation:write“; ohne dieses Recht schaltet Felix nichts ein. Felix speichert ihn verschlüsselt, nutzt ihn nur für diesen Auftrag und löscht ihn bei der Lieferung. Bitte widerrufen Sie ihn danach auch selbst.</p>
 </fieldset>
 <fieldset>
   <legend>Inhalt und Gestaltung</legend>
