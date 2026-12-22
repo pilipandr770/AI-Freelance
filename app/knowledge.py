@@ -27,6 +27,8 @@ def services_text(s: Settings) -> str:
             lines.append(f"- {svc['title']} – {'Festpreis' if svc.get('instant_pay') else 'Richtpreis'} {price}. Was: {svc['short']} "
                          f"Ergebnis: {svc.get('deliverable', '')}{extra} Link: {b}/auftrag?service={key}")
         lines.append(HOW_ORDERS_WORK)
+        if "shop-umzug" in SERVICES:
+            lines += ["", _text("umzug")]
     own = offers.installed(s)
     if own:
         lines += ["", "Meine Angebote für Privatpersonen:"]

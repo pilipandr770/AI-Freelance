@@ -22,8 +22,9 @@ from ..main import app, current_owner, render, require_csrf, templates
 from ..models import Order, Owner, Watch, WatchReport
 from ..security import decrypt, encrypt
 from ..services import audit, automation_stopped
-from . import mailer, pricing, shop_setup, stripe_pay, uploads, waechter
+from . import mailer, pricing, shop_csv, shop_setup, stripe_pay, uploads, waechter
 from .catalog import SERVICES
+from .shop_import import EXPORT_FILE, ShopImportError
 from .sitecheck import UnsafeURL, normalize_url
 
 log = logging.getLogger("felix.orders")
@@ -110,6 +111,16 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         return again("Bitte Name und eine gültige E-Mail-Adresse angeben.")
     if any(not f.get(k) for k in svc.get("required", ["url"])):
         return again("Bitte alle Pflichtfelder ausfüllen.")
+    export = None  # "Shop-Umzug": a product export instead of (or in addition to) the old shop's address
+    if svc.get("csv_upload"):
+        item = form.get(svc["csv_upload"])
+        if getattr(item, "filename", "") and hasattr(item, "read"):
+            try:
+                export = shop_csv.parse(await item.read(shop_csv.MAX_BYTES + 1))
+            except ShopImportError as exc:
+                return again(str(exc))
+        elif not f.get("alt_shop_url"):
+            return again("Bitte die Adresse des alten Shops angeben oder eine CSV-Datei hochladen.")
     required = list(CONSENTS) + list(svc.get("extra_consents", {}))
     missing = [c for c in required if form.get(f"consent_{c}") != "1"]
     if missing:
@@ -175,6 +186,13 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         order.status, order.quoted_at = "quoted", datetime.now(timezone.utc)
     db.add(order)
     db.commit()
+    if export:
+        target = uploads.order_dir(order.id)
+        target.mkdir(parents=True, exist_ok=True)
+        (target / EXPORT_FILE).write_text(json.dumps(export, ensure_ascii=False), encoding="utf-8")
+        inputs["export_csv"] = f"{len(export['products'])} Produkte ({export['platform']})"
+        order.inputs_json = json.dumps(inputs, ensure_ascii=False)
+        db.commit()
     if images:
         inputs["bilder"] = uploads.save_all(order.id, images)
         order.inputs_json = json.dumps(inputs, ensure_ascii=False)

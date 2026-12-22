@@ -17,7 +17,7 @@
   </div>
 
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <form method="post" action="/auftrag"{% if svc.uploads %} enctype="multipart/form-data"{% endif %}>
+  <form method="post" action="/auftrag"{% if svc.uploads or svc.csv_upload %} enctype="multipart/form-data"{% endif %}>
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="service" value="{{ service }}">
     <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
