@@ -1,0 +1,35 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Schaufenster – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h1>Schaufenster: Felix' eigener Shop</h1>
+  <p class="muted">Das ist <a href="{{ shop_url }}" rel="noopener">{{ shop_url }}</a>, das Beispiel für Kunden. Du kannst ihn für eine Vorführung umbauen und mit einem Klick zum gespeicherten Standard zurückkehren.
+    Zurückgesetzt werden Texte, Farben, Bilder, Produkte und Startseiten-Kacheln. Was später dazukam, wird ausgeblendet, aber nicht gelöscht (die Schnittstelle kann das nicht): löschst du im Shop-Admin. Bestellungen, Kunden und die KI-Schalter fasst Felix nicht an.</p>
+  {% if not configured %}
+    <p class="error">FELIX_SHOP_TOKEN fehlt in .env (API-Token des Shops mit den Rechten „Katalog schreiben“ und „Inhalte schreiben“).</p>
+  {% else %}
+    <p>Gespeicherter Standard:
+      {% if snap %}vom {{ snap.saved_at }}, {{ snap.products|length }} Produkte, {{ snap.homepage_blocks|length }} Kacheln.
+      {% else %}noch keiner. Zuerst den Shop so einrichten, wie er sein soll, und dann „Als Standard speichern“.{% endif %}</p>
+    <form method="post" action="/admin/schaufenster/speichern" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Aktuellen Zustand als Standard speichern</button>
+    </form>
+    {% if snap %}
+    <form method="post" action="/admin/schaufenster/zuruecksetzen" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Auf Standard zurücksetzen</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+{% if result %}
+<section class="card">
+  <h2>Ergebnis</h2>
+  <p>{{ result.done|length }} Schritte erledigt{% if result.failed %}, {{ result.failed|length }} fehlgeschlagen{% endif %}.</p>
+  {% if result.failed %}<ul class="error">{% for x in result.failed %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.extra %}<h3>Von Hand im Shop-Admin</h3><ul>{% for x in result.extra %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
