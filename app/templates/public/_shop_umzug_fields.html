@@ -1,7 +1,9 @@
 <fieldset>
   <legend>Ihr alter Shop</legend>
-  <label>Adresse Ihres bestehenden Shops * <input name="alt_shop_url" required maxlength="500" placeholder="https://www.mein-alter-shop.de" value="{{ form.alt_shop_url or '' }}"></label>
+  <label>Adresse Ihres bestehenden Shops <input name="alt_shop_url" maxlength="500" placeholder="https://www.mein-alter-shop.de" value="{{ form.alt_shop_url or '' }}"></label>
   <p class="muted">Felix liest nur, was jeder Besucher sieht: Produkte, Preise, Kategorien, Fotos und ein paar Textseiten. Keine Anmeldung, keine Bestellungen, keine Kundendaten. Ihr alter Shop bleibt unverändert und online, bis Sie ihn selbst abschalten.</p>
+  <label>Produkt-Export als CSV-Datei (optional, höchstens 2 MB) <input type="file" name="export_csv" accept=".csv,text/csv"></label>
+  <p class="muted">Nötig, wenn Ihr Shop von außen nicht lesbar ist (z. B. passwortgeschützt oder offline). Mit CSV-Datei kommen die Produkte aus der Datei. Bitte nur den Produkt-Export hochladen, keine Kunden- oder Bestelldaten. Adresse oder Datei: eines von beiden muss da sein.</p>
 </fieldset>
 <fieldset>
   <legend>Ihr neuer SmartShop</legend>

@@ -55,6 +55,7 @@
 {% if plan %}
 <section class="card {{ 'stopped' if stopped else '' }}">
   <h2>Shop-Plan {% if order.applied_at %}<span class="status delivered">angewendet {{ order.applied_at.strftime("%d.%m.%Y %H:%M") }}</span>{% endif %}</h2>
+  {% if inputs.export_csv %}<p>CSV-Export: {{ inputs.export_csv }}</p>{% endif %}
   {% if inputs.alt_shop_url %}<p>Alter Shop: <a href="{{ inputs.alt_shop_url }}" target="_blank" rel="noopener noreferrer">{{ inputs.alt_shop_url }}</a></p>{% endif %}
   <p>Shop: <a href="{{ inputs.shop_url }}" target="_blank" rel="noopener">{{ inputs.shop_url }}</a> · Token {{ "gespeichert (verschlüsselt)" if order.secret_enc else "gelöscht" }}</p>
   <p class="muted">{{ plan.settings|length }} Einstellungen · {{ plan.categories|length }} Kategorien · {{ plan.products|length }} Produkte (deaktiviert) · {{ plan.homepage_blocks|length }} Startseiten-Blöcke · {{ plan.blog_posts|length }} Blog-Entwürfe{% if plan.ai_settings %} · KI-Verkäufer/Blogger: {{ plan.ai_settings|length }} Felder{% endif %}{% if plan.blog_plan %} · {{ plan.blog_plan|length }} Themen im Redaktionsplan{% endif %}</p>

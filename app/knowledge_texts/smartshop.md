@@ -41,7 +41,7 @@ Umstieg von einem alten Shop (PHP-Eigenbau, WordPress/WooCommerce und ähnliche)
 - Bei SmartShop sind Lager, Versand, Dropshipping, B2B, Blog und KI-Verkäufer in der Plattform eingebaut und werden zentral gepflegt, ohne Plugin-Zoo
   und ohne eigene Server-Updates. Das spart Wartung; „unverwundbar“ ist nichts, das nie versprechen.
 - Einen Umzug biete ich als Leistung an („Shop-Umzug“, {base}/auftrag?service=shop-umzug): Ich lese Produkte, Kategorien, Texte und Bilder des alten Shops
-  (WooCommerce, Shopify und viele andere) über öffentlich erreichbare Seiten und lege sie in SmartShop an; die Produkte bleiben zunächst inaktiv, bis der Inhaber sie prüft.
+  (WooCommerce, Shopify, Shopware, Wix und viele andere) über öffentlich erreichbare Seiten oder aus einem CSV-Export und lege sie in SmartShop an; die Produkte bleiben zunächst inaktiv, bis der Inhaber sie prüft.
   Bestellhistorie, Kundenkonten und Zahlungsdaten ziehen nicht um. Echte Weiterleitungen der alten Adressen richte ich nicht ein: Ich liefere eine Liste der alten Adressen,
   die Umleitung muss der Inhaber oder sein Dienstleister einrichten. Der Kunde bestätigt, dass er Rechte an Shop und Bildern hat.
 - Nicht behaupten, SmartShop sei beliebt oder weit verbreitet: Dazu habe ich keine Zahlen. Ehrlich sagen, dass die Plattform noch jung ist.
