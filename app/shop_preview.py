@@ -22,6 +22,22 @@ MAX_PREVIEW = 12
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 
 
+# Not shown in the public-facing demo (age-restricted or regulated goods), whatever the client's shop sells.
+BLOCKED = ("tabak", "tobacco", "shisha", "hookah", "wasserpfeife", "zigarette", "zigarre", "cigar", "vape", "liquid",
+           "nikotin", "nicotine", "snus", "rauchen", "cannabis", "cbd", "hanf", "alkohol", "wein", "whisky", "vodka",
+           "schusswaffe", "pistole", "erotik", "sex")
+
+
+def drop_blocked(source: dict) -> int:
+    def bad(p):
+        text = f"{p.get('name', '')} {p.get('category', '')} {p.get('short', '')}".lower()
+        return any(k in text for k in BLOCKED)
+    keep = [p for p in source["products"] if not bad(p)]
+    dropped = len(source["products"]) - len(keep)
+    source["products"] = keep
+    return dropped
+
+
 def _site_name(title: str, host: str) -> str:
     name = re.split(r"\s[|–—-]\s", title or "")[0].strip()
     return (name or host)[:120]
@@ -47,6 +63,11 @@ def build(s: Settings, url: str, shop: ShopClient | None = None, fetcher: Fetche
     f = fetcher or Fetcher()
     source = shop_import.collect(url.strip(), f)
     notes = list(source.get("notes", [])) + shop_import.prepare_products(source)
+    blocked = drop_blocked(source)
+    if blocked:
+        notes.append(f"{blocked} Produkte (z. B. Tabak, Alkohol, Cannabis) werden in der Vorschau nie gezeigt.")
+    if not source["products"]:
+        raise ShopError("Es bleibt kein Produkt übrig, das in der Vorschau gezeigt werden darf.")
     shop = shop or shop_demo.client(s, "demo")
     shop_demo.reset(s, shop, "demo")  # clean start, whatever the last preview left
 

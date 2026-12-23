@@ -63,3 +63,11 @@ def test_preview_route_requires_rights_confirmation(logged_in, monkeypatch):
         assert calls == []
         c.post("/admin/schaufenster/vorschau", data={"shop_url": "https://alt.example/", "rights": "1", "csrf": c.csrf})
         assert calls == ["https://alt.example/"]
+
+
+def test_age_restricted_products_are_never_shown():
+    src = {"products": [{"name": "Shisha Tabak Apfel", "category": "", "short": ""},
+                        {"name": "Tasse", "category": "Geschirr", "short": "Keramik"},
+                        {"name": "Aroma", "category": "Zubehör", "short": "für Wasserpfeifen"}]}
+    assert shop_preview.drop_blocked(src) == 2
+    assert [p["name"] for p in src["products"]] == ["Tasse"]
