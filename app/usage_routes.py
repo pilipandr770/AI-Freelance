@@ -7,7 +7,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import usage
+from . import monitor, usage
+from .config import settings
 from .db import get_db
 from .main import app, current_owner, render, require_csrf
 from .models import ApiUsage, Owner, Setting
@@ -51,6 +52,7 @@ def api_costs(request: Request, owner: Owner = Depends(current_owner), db: Sessi
     return render(request, "admin/api_kosten.html", periods=periods, by_provider=_group(db, ApiUsage.provider, month),
                   by_task=_group(db, ApiUsage.task, month), by_model=_group(db, ApiUsage.model, month),
                   total_by_task=_group(db, ApiUsage.task, None), per_day=sorted(per_day.items(), key=lambda kv: kv[0][3:] + kv[0][:2]),
+                  caps=(settings.api_daily_cap_eur, settings.api_monthly_cap_eur), backup=monitor.backup_status(),
                   routing=routing, models=usage.choices(), last=last, flash=request.session.pop("flash", ""))
 
 

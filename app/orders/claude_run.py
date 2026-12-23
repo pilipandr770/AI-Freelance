@@ -14,6 +14,7 @@ def write_report(system: str, prompt: str | list, settings: Settings, *, client:
     totals = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "web_searches": 0}
     models: list[str] = []
     for _ in range(4):  # server-side web search may pause a long turn; continue it
+        api_usage.check_budget(task, settings)
         kwargs = dict(model=api_usage.model_for(task, settings), max_tokens=max_tokens, system=system, messages=messages,
                       thinking={"type": "adaptive"}, output_config={"effort": "high"},
                       betas=["server-side-fallback-2026-07-01"], fallbacks="default")

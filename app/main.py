@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -158,8 +160,17 @@ def deletion_page(request: Request, code: str = "", db: Session = Depends(get_db
     return render(request, "public/datenloeschung.html", code=code, req=req)
 
 
-SITEMAP_PATHS = ["/", "/auftrag", "/entwickler", "/impressum", "/datenschutz", "/agb", "/nutzungsbedingungen", "/kontakt",
+SITEMAP_PATHS = ["/", "/entwickler", "/impressum", "/datenschutz", "/agb", "/nutzungsbedingungen", "/kontakt",
                  "/barrierefreiheit"]
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request: Request, exc: StarletteHTTPException):
+    """Browsers get a page with the menu on 404; API clients keep the JSON answer."""
+    if exc.status_code == 404 and "text/html" in request.headers.get("accept", ""):
+        r = templates.TemplateResponse(request, "public/404.html", {"csrf": ""}, status_code=404)
+        return r
+    return await http_exception_handler(request, exc)
 
 
 @app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
@@ -172,7 +183,10 @@ def robots_txt():
 @app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap_xml():
     from .orders.catalog import SERVICES
-    paths = SITEMAP_PATHS + [f"/auftrag?service={k}" for k in SERVICES]
+    from . import offers
+    paths = SITEMAP_PATHS + [o["path"] for o in offers.installed()]
+    if settings.orders_enabled:  # while orders are closed these pages only say "not yet": thin content, keep them out
+        paths += ["/auftrag"] + [f"/auftrag?service={k}" for k in SERVICES]
     urls = "".join(f"<url><loc>{settings.base_url}{p.replace('&', '&amp;')}</loc></url>" for p in paths)
     body = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
     return Response(body, media_type="application/xml")
@@ -700,6 +714,7 @@ from .media import routes as _media_routes  # noqa: E402,F401
 from .inbox import routes as _inbox_routes  # noqa: E402,F401
 from . import schedule as _schedule  # noqa: E402,F401
 from . import konto as _konto  # noqa: E402,F401
+from . import warteliste as _warteliste  # noqa: E402,F401
 from . import redaktion as _redaktion  # noqa: E402,F401
 from . import entwickler as _entwickler  # noqa: E402,F401
 from . import usage_routes as _usage_routes  # noqa: E402,F401

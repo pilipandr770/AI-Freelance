@@ -209,6 +209,7 @@ def run(inputs: dict, settings: Settings, client: anthropic.Anthropic | None = N
         models: list[str] = []
         file_ids: list[str] = []
         for _ in range(8):  # long skill runs pause; continue them in the same container
+            api_usage.check_budget("documents", settings)
             with client.beta.messages.stream(
                     model=api_usage.model_for("documents", settings), max_tokens=32000, system=system, messages=messages,
                     container=container, tools=[{"type": "code_execution_20260521", "name": "code_execution"}],

@@ -176,6 +176,7 @@ def draft(platform: str, kind: str, text: str, s: Settings, *, history: list[tup
     client = client or anthropic.Anthropic(api_key=s.anthropic_api_key)
     label = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads"}.get(platform, platform)
     what = "Direktnachricht" if kind == "dm" else "Kommentar"
+    api_usage.check_budget("inbox_reply", s)
     msg = client.beta.messages.create(
         model=api_usage.model_for("inbox_reply", s), max_tokens=4000,
         system=SYSTEM.format(name=_persona(s).name, owner=s.owner_name, platform=label, facts=facts(s)),
@@ -269,6 +270,10 @@ def too_long(reply: str, platform: str = "") -> bool:
 def shorten(reply: str, s: Settings, *, client: anthropic.Anthropic | None = None, platform: str = "") -> str:
     """One extra model call: the same answer, shorter, so that it fits an automatic DM (byte limit, Cyrillic = 2 bytes
     per letter). Returns "" if the model refuses or fails; the caller then hands the message to the owner."""
+    try:
+        api_usage.check_budget("inbox_shorten", s)
+    except api_usage.BudgetExceeded:
+        return ""
     client = client or anthropic.Anthropic(api_key=s.anthropic_api_key)
     budget = DM_MAX_BYTES - len((AI_NOTES["uk"] + "\n\n").encode("utf-8")) - 40  # room for the longest AI note
     if platform == "threads":  # a character limit there: keep a safe margin for the longest AI note

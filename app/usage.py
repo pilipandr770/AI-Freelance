@@ -8,6 +8,9 @@ then the env variable MODEL_<TASK> (e.g. MODEL_INBOX_REPLY), then DEFAULT_MODELS
 on a small model, long reports on a large one.
 """
 import logging
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
 
 from . import models
 from .config import Settings, settings as default_settings
@@ -30,6 +33,49 @@ TASKS: dict[str, tuple[str, str]] = {
     "gesetze": ("Gesetze-Bericht", ""),
 }
 SETTING_PREFIX = "model."
+
+
+class BudgetExceeded(RuntimeError):
+    """The daily or monthly API ceiling is reached: no new paid call until it resets (owner can raise it in .env)."""
+
+
+def _spent(since: datetime) -> float:
+    with SessionLocal() as db:
+        return float(db.scalar(select(func.coalesce(func.sum(models.ApiUsage.cost_eur), 0.0)).where(
+            models.ApiUsage.created_at >= since)) or 0.0)
+
+
+def check_budget(task: str = "", s: Settings | None = None) -> None:
+    """Call before every paid API call. Raises BudgetExceeded at the ceiling, warns the owner by e-mail at 80 % (once a
+    day). A database error never blocks work (fail open): the ledger is an estimate, not an access control."""
+    s = s or default_settings
+    if s.api_daily_cap_eur <= 0 and s.api_monthly_cap_eur <= 0:
+        return
+    now = datetime.now(timezone.utc)
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        limits = [("Tag", s.api_daily_cap_eur, _spent(day), "API_DAILY_CAP_EUR"),
+                  ("Monat", s.api_monthly_cap_eur, _spent(day.replace(day=1)), "API_MONTHLY_CAP_EUR")]
+    except Exception:
+        log.warning("api budget not readable")
+        return
+    for label, cap, spent, env in limits:
+        if cap <= 0:
+            continue
+        if spent >= cap:
+            _alert(f"budget-stop-{label[0]}", f"Felix: API-Limit ({label}) erreicht",
+                   f"Die geschätzten API-Kosten ({label}) liegen bei {spent:.2f} € von {cap:.2f} €. Neue bezahlte "
+                   f"KI-Aufrufe sind gestoppt, bis der {label} vorbei ist. Limit ändern: {env} in der .env.", s)
+            raise BudgetExceeded(f"API-Limit ({label}) erreicht: {spent:.2f} € von {cap:.2f} €")
+        if spent >= 0.8 * cap:
+            _alert(f"budget-80-{label[0]}", f"Felix: API-Kosten ({label}) bei 80 %",
+                   f"Die geschätzten API-Kosten ({label}) liegen bei {spent:.2f} € von {cap:.2f} €. Bei 100 % stoppt "
+                   f"Felix neue bezahlte KI-Aufrufe. Limit ändern: {env} in der .env.", s)
+
+
+def _alert(key: str, subject: str, body: str, s: Settings) -> None:
+    from . import monitor
+    monitor.alert_once(key, subject, body, s)
 
 
 def choices() -> list[str]:

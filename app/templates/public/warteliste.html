@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Bescheid sagen, wenn Felix startet – Felix{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Bescheid sagen, wenn Felix startet</h1>
+  {% if state == "form" %}
+    <p>Felix nimmt noch keine Aufträge an. Tragen Sie Ihre E-Mail-Adresse ein: Sie bekommen eine einzige Nachricht, sobald es losgeht. Vorher bestätigen Sie die Adresse mit einem Klick (Double-Opt-in).</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/warteliste">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p class="hp" aria-hidden="true" style="position:absolute;left:-9999px"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
+      <label>E-Mail-Adresse <input type="email" name="email" autocomplete="email" required maxlength="255" value="{{ form.get('email', '') }}"></label>
+      <label>Wofür interessieren Sie sich?
+        <select name="interest">{% for k, v in interests.items() %}<option value="{{ k }}"{% if form.get('interest') == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+      </label>
+      <label class="check"><input type="checkbox" name="consent" value="1" required> Ich möchte, dass Felix mir einmal schreibt, wenn Aufträge möglich sind. Ich kann das jederzeit widerrufen. <a href="/datenschutz#warteliste">Datenschutz</a></label>
+      <button class="button primary">Eintragen</button>
+    </form>
+  {% elif state == "sent" %}
+    <p class="notice" role="status">Fast geschafft: Wenn die Adresse gültig ist, ist eine Bestätigungs-E-Mail unterwegs. Erst mit dem Klick auf den Link darin sind Sie eingetragen. Nichts angekommen? Sehen Sie im Spam-Ordner nach.</p>
+    <p><a class="button" href="/">Zur Startseite</a></p>
+  {% elif state == "confirm" %}
+    <p>Bestätigen Sie, dass Felix Ihnen schreiben darf, wenn Aufträge möglich sind.</p>
+    <form method="post" action="/warteliste/bestaetigen"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="t" value="{{ token }}"><button class="button primary">Ja, bitte Bescheid sagen</button></form>
+  {% elif state == "confirmed" %}
+    <p class="notice" role="status">Danke, Sie sind eingetragen. Felix schreibt Ihnen, sobald es losgeht. Abmelden geht jederzeit: <a href="/warteliste/abmelden?t={{ token }}">hier</a>.</p>
+    <p><a class="button" href="/">Zur Startseite</a></p>
+  {% elif state == "leave" %}
+    <p>Soll Ihre Adresse von der Warteliste gelöscht werden?</p>
+    <form method="post" action="/warteliste/abmelden"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="t" value="{{ token }}"><button class="button primary">Ja, löschen</button></form>
+  {% elif state == "left" %}
+    <p class="notice" role="status">Ihre Adresse ist gelöscht.</p>
+  {% elif state == "off" %}
+    <p>Die Warteliste ist gerade nicht verfügbar. Schreiben Sie uns gern: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% else %}
+    <p>Dieser Link ist nicht (mehr) gültig.</p>
+    <p><a class="button" href="/warteliste">Neu eintragen</a></p>
+  {% endif %}
+</article>
+{% endblock %}
