@@ -8,6 +8,8 @@ import base64
 
 import httpx
 
+from .. import usage as api_usage
+
 API = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
 # Felix sets all text himself, so the model only paints. Rules from the project: no real people, no brands.
@@ -81,6 +83,7 @@ def generate_image(prompt: str, settings, *, aspect_ratio: str = "4:5", image_si
     b64 = _find_image(data)
     if not b64:
         raise ImageError("Gemini hat kein Bild geliefert (evtl. vom Sicherheitsfilter blockiert).")
+    api_usage.record("image", settings.gemini_image_model, settings.gemini_image_usd, settings, provider="gemini", units=1)
     try:
         return base64.b64decode(b64)
     except ValueError as exc:

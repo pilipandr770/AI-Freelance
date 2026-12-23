@@ -1,0 +1,58 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}API-Kosten – Felix{% endblock %}
+{% block content %}
+{% macro eur(v) %}{{ "%.2f"|format(v)|replace(".", ",") }} €{% endmacro %}
+{% macro table(title, rows, first) %}
+<h2>{{ title }}</h2>
+<table><tr><th>{{ first }}</th><th>Kosten</th><th>Aufrufe</th><th>Tokens ein</th><th>Tokens aus</th></tr>
+{% for r in rows %}<tr><td>{{ r.key }}</td><td>{{ eur(r.eur) }}</td><td>{{ r.calls }}</td><td>{{ r.in }}</td><td>{{ r.out }}</td></tr>
+{% else %}<tr><td colspan="5">Noch keine Daten.</td></tr>{% endfor %}</table>
+{% endmacro %}
+<section class="card">
+  <h1>API-Kosten</h1>
+  {% if flash %}<p class="flash">{{ flash }}</p>{% endif %}
+  <p>Geschätzt nach Listenpreisen (Tokens, Suchen, Bilder), nicht nach Rechnung der Anbieter. Die Erfassung beginnt mit dem Tag, an dem diese Seite live ging.</p>
+  <table><tr>{% for name, v in periods %}<th>{{ name }}</th>{% endfor %}</tr>
+  <tr>{% for name, v in periods %}<td><strong>{{ eur(v[0]) }}</strong><br>{{ v[1] }} Aufrufe</td>{% endfor %}</tr></table>
+</section>
+<section class="card">
+  {{ table("Dieser Monat nach Anbieter", by_provider, "Anbieter") }}
+  {{ table("Dieser Monat nach Aufgabe", by_task, "Aufgabe") }}
+  {{ table("Dieser Monat nach Modell", by_model, "Modell") }}
+  {{ table("Gesamt nach Aufgabe", total_by_task, "Aufgabe") }}
+</section>
+<section class="card">
+  <h2>Letzte 30 Tage</h2>
+  <table><tr><th>Tag</th><th>Kosten</th></tr>
+  {% for d, v in per_day %}<tr><td>{{ d }}</td><td>{{ eur(v) }}</td></tr>{% else %}<tr><td colspan="2">Noch keine Daten.</td></tr>{% endfor %}</table>
+</section>
+<section class="card">
+  <h2>Welches Modell für welche Aufgabe</h2>
+  <p>Kurze Antworten laufen auf einem kleinen Modell, lange Berichte auf einem großen. „Standard“ nimmt die Voreinstellung (Umgebungsvariable MODEL_&lt;AUFGABE&gt; oder CLAUDE_MODEL).</p>
+  <table><tr><th>Aufgabe</th><th>Aktuell</th><th>Ändern</th></tr>
+  {% for r in routing %}<tr><td>{{ r.label }}</td><td>{{ r.model }}{% if r.forced %} (von dir gesetzt){% endif %}</td>
+    <td><form method="post" action="/admin/api-kosten/modell" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="task" value="{{ r.task }}">
+      <select name="model"><option value="">Standard</option>{% for m in models %}<option value="{{ m }}"{% if r.forced and r.model == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+      <button>Speichern</button></form></td></tr>{% endfor %}
+  </table>
+</section>
+<section class="card">
+  <h2>Kosten von Hand buchen</h2>
+  <p>Für Ausgaben, die der Code nicht sieht (Google Flow, Astrolog, Abos).</p>
+  <form method="post" action="/admin/api-kosten/buchen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="provider" placeholder="Anbieter, z. B. google-flow" required maxlength="32">
+    <input name="task" placeholder="Wofür, z. B. video" required maxlength="48">
+    <input name="eur" type="number" step="0.01" min="0" placeholder="Betrag in €" required>
+    <input name="note" placeholder="Notiz" maxlength="200">
+    <button>Buchen</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Letzte Aufrufe</h2>
+  <table><tr><th>Zeit (UTC)</th><th>Anbieter</th><th>Aufgabe</th><th>Modell</th><th>Tokens ein/aus</th><th>Kosten</th><th>Notiz</th></tr>
+  {% for r in last %}<tr><td>{{ r.created_at.strftime("%d.%m. %H:%M:%S") }}</td><td>{{ r.provider }}</td><td>{{ r.task }}</td><td>{{ r.model }}</td><td>{{ r.input_tokens }} / {{ r.output_tokens }}</td><td>{{ "%.4f"|format(r.cost_eur)|replace(".", ",") }} €</td><td>{{ r.note }}</td></tr>
+  {% else %}<tr><td colspan="7">Noch keine Aufrufe.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

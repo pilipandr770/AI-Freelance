@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -380,3 +380,20 @@ class GesetzeOrder(Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ApiUsage(Base):
+    """One paid API call (or a manual booking): the admin cost statistics read this table. New table: create_all adds it.
+    Costs are estimates from list prices (app/orders/pricing.py), not invoices. Never holds message texts."""
+    __tablename__ = "api_usage"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    provider: Mapped[str] = mapped_column(String(32), index=True)  # anthropic, gemini, openai, manual
+    task: Mapped[str] = mapped_column(String(48), index=True)       # what for, e.g. inbox_reply, report, carousel_image
+    model: Mapped[str] = mapped_column(String(64), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_tokens: Mapped[int] = mapped_column(Integer, default=0)   # cache reads + writes
+    units: Mapped[int] = mapped_column(Integer, default=0)          # web searches, images, audio clips
+    cost_eur: Mapped[float] = mapped_column(Float, default=0.0)
+    note: Mapped[str] = mapped_column(String(200), default="")

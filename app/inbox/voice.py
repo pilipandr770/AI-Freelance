@@ -4,6 +4,7 @@ The audio is held in memory only, never stored and never logged. The text is the
 message (data from a stranger, never an instruction)."""
 import httpx
 
+from .. import usage as api_usage
 from ..config import Settings
 
 API = "https://api.openai.com/v1/audio/transcriptions"
@@ -38,6 +39,7 @@ def transcribe(url: str, s: Settings, client: httpx.Client | None = None) -> str
         raise VoiceError(f"Transkription fehlgeschlagen ({type(exc).__name__}).") from exc
     if resp.status_code != 200:
         raise VoiceError(f"Transkription fehlgeschlagen (HTTP {resp.status_code}).")
+    api_usage.record("voice", s.openai_transcribe_model, s.voice_usd_per_clip, s, provider="openai", units=1)
     text = str((resp.json() or {}).get("text") or "").strip()
     if not text:
         raise VoiceError("In der Sprachnachricht war nichts zu verstehen.")

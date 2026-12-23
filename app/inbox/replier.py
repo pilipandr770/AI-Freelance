@@ -14,6 +14,7 @@ import re
 import anthropic
 
 from .. import knowledge, partners
+from .. import usage as api_usage
 from ..config import Settings
 from ..orders import pricing
 from ..persona import current as _persona
@@ -176,11 +177,12 @@ def draft(platform: str, kind: str, text: str, s: Settings, *, history: list[tup
     label = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Threads"}.get(platform, platform)
     what = "Direktnachricht" if kind == "dm" else "Kommentar"
     msg = client.beta.messages.create(
-        model=s.claude_model, max_tokens=4000,
+        model=api_usage.model_for("inbox_reply", s), max_tokens=4000,
         system=SYSTEM.format(name=_persona(s).name, owner=s.owner_name, platform=label, facts=facts(s)),
         messages=[{"role": "user", "content": _prompt(what, text, history)}],
         thinking={"type": "adaptive"}, output_config={"effort": "low"},
         betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    api_usage.record_message("inbox_reply", msg, s)
     if msg.stop_reason == "refusal":
         return {"category": "human", "reply": "", "reason": "Modell hat abgelehnt (refusal).",
                 "cost": _cost(msg, s)}
@@ -272,13 +274,14 @@ def shorten(reply: str, s: Settings, *, client: anthropic.Anthropic | None = Non
     if platform == "threads":  # a character limit there: keep a safe margin for the longest AI note
         budget = min(budget, THREADS_MAX_CHARS - max(len(n) for n in AI_NOTES.values()) - 40)
     msg = client.beta.messages.create(
-        model=s.claude_model, max_tokens=2000,
+        model=api_usage.model_for("inbox_shorten", s), max_tokens=2000,
         system=("Kürze die Antwort auf höchstens %d Byte UTF-8 (kyrillische Buchstaben zählen 2 Byte). Gleiche Sprache, "
                 "gleicher Ton, gleiche Fakten, keine neuen Links oder Behauptungen; behalte nur das Wichtigste. "
                 "Gib NUR den gekürzten Text zurück." % budget),
         messages=[{"role": "user", "content": f"<antwort>\n{reply}\n</antwort>"}],
         output_config={"effort": "low"}, thinking={"type": "adaptive"},
         betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    api_usage.record_message("inbox_shorten", msg, s)
     if msg.stop_reason == "refusal":
         return ""
     out = "".join(b.text for b in msg.content if b.type == "text").strip()
