@@ -8,6 +8,7 @@ Imported by app.offers.mount() at the end of app.main. Closed on the public site
 """
 import json
 import logging
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -45,6 +46,10 @@ NETWORKS = {"facebook": "Facebook", "instagram": "Instagram", "threads": "Thread
 # quantity -> discount in percent. Change here; the base prices come from SPONSOR_PRICE_*_CENTS.
 PACKS = {1: 0, 3: 10, 5: 15}
 LABEL = "Anzeige · Gesponsert von {company}"
+# Networks where Felix may publish a sponsored post on its own. Meta (Facebook, Instagram, Threads) and LinkedIn require the
+# platform's own paid-partnership label for paid organic posts; Felix cannot set it through the publishing API, so these
+# are posted by the owner by hand with the label. Extend with SPONSOR_AUTO_NETWORKS=x,facebook once an API way is verified.
+AUTO_NETWORKS = tuple(n.strip() for n in (os.environ.get("SPONSOR_AUTO_NETWORKS") or "x").split(",") if n.strip())
 NETWORK_LIMITS = {"x": 280, "threads": 500, "instagram": 2200, "facebook": 5000, "linkedin": 3000}
 X_LINK_CHARS = 25  # X counts every link as 23 characters, plus the blank line before it
 LIMITS = {"name": 120, "email": 255, "company": 120, "brief": 2000, "link": 500}
@@ -118,7 +123,7 @@ def _price_table() -> dict:
 
 def _form_ctx(**extra) -> dict:
     return {"open": True, "error": "", "form": {}, "modes": MODES, "networks": NETWORKS, "packs": PACKS,
-            "consents": CONSENTS, "prices": _price_table(), "max_images": MAX_IMAGES, **extra}
+            "consents": CONSENTS, "prices": _price_table(), "max_images": MAX_IMAGES, "auto": AUTO_NETWORKS, **extra}
 
 
 # ---------------------------------------------------------------- public
@@ -370,7 +375,8 @@ def admin_detail(order_id: int, request: Request, owner: Owner = Depends(current
     drafts = [int(i) for i in order.draft_ids.split(",") if i]
     return render(request, "admin/sponsor_order.html", order=order, modes=MODES, nets=[NETWORKS[n] for n in order.networks.split(",") if n in NETWORKS],
                   images=json.loads(order.images_json or "[]"), preview=compose(order), price=pricing.eur(order.gross_cents),
-                  drafts=drafts, image_url=lambda n: f"/admin/sponsor/{order.id}/bild/{n}")
+                  drafts=drafts, manual=[NETWORKS[n] for n in order.networks.split(",") if n in NETWORKS and n not in AUTO_NETWORKS],
+                  image_url=lambda n: f"/admin/sponsor/{order.id}/bild/{n}")
 
 
 @router.get("/admin/sponsor/{order_id}/bild/{name}")
@@ -408,11 +414,11 @@ def admin_approve(order_id: int, request: Request, csrf: str = Form(""), owner: 
         raise HTTPException(400, "Nur geprüfte Bestellungen mit Text können freigegeben werden.")
     if order.error:
         raise HTTPException(400, order.error)
-    nets = order.networks.split(",")
+    nets = [n for n in order.networks.split(",") if n in AUTO_NETWORKS]
     images = [image_url(order, i["name"]) for i in json.loads(order.images_json or "[]")]
     ids = []
     order.status = "approved"  # before the drafts: the public image route only serves approved orders
-    for _ in range(order.quantity):
+    for _ in range(order.quantity if nets else 0):
         draft = Draft(text=compose(order)[:5000], image_url=images[0] if images else "", ai_generated_media=False,
                       targets=_targets(db, nets, bool(images)), status="approved", created_by="sponsor",
                       approved_at=datetime.now(timezone.utc))
@@ -421,11 +427,12 @@ def admin_approve(order_id: int, request: Request, csrf: str = Form(""), owner: 
         ids.append(draft.id)
     order.draft_ids = ",".join(str(i) for i in ids)
     db.commit()
-    audit(db, owner.email, "sponsor_approved", f"#{order.id} -> Entwürfe {order.draft_ids}")
+    audit(db, owner.email, "sponsor_approved", f"#{order.id} -> Entwürfe {order.draft_ids or '–'}")
     _notify(order.customer_email, f"Ihr Sponsoren-Post #{order.id} ist freigegeben",
             f"Guten Tag {order.customer_name},\n\nIhr Post ist geprüft und freigegeben. Er wird {order.quantity}x "
-            f"veröffentlicht, gekennzeichnet als „{label_for(order.company)}“.\nStatus: {settings.base_url}/werbung/{order.token}\n")
-    return RedirectResponse(f"/admin/drafts/{ids[0]}", status_code=303)
+            f"veröffentlicht, gekennzeichnet als „{label_for(order.company)}“ (auf Facebook, Instagram, Threads und LinkedIn "
+            f"zusätzlich mit der Bezahlte-Partnerschaft-Markierung der Plattform, die wir dort von Hand setzen).\nStatus: {settings.base_url}/werbung/{order.token}\n")
+    return RedirectResponse(f"/admin/drafts/{ids[0]}" if ids else f"/admin/sponsor/{order.id}", status_code=303)
 
 
 def _targets(db: Session, nets: list[str], has_media: bool) -> str:

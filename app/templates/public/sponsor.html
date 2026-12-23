@@ -29,7 +29,7 @@
     <label>Anzahl Veröffentlichungen (Termine stimmen wir danach mit Ihnen ab)
       <select name="quantity">{% for q, d in packs.items() %}<option value="{{ q }}"{% if form.quantity == q|string %} selected{% endif %}>{{ q }}{% if d %} (−{{ d }} %){% endif %}</option>{% endfor %}</select></label>
     <fieldset><legend>Netzwerke</legend>
-      {% for key, label in networks.items() %}<label class="check"><input type="checkbox" name="net_{{ key }}" value="1"{% if key in selected %} checked{% endif %}> {{ label }}{% if key == "instagram" %} (braucht ein Bild){% endif %}{% if key == "x" %} (sehr kurzer Text: 280 Zeichen inkl. Kennzeichnung){% endif %}</label>{% endfor %}
+      {% for key, label in networks.items() %}<label class="check"><input type="checkbox" name="net_{{ key }}" value="1"{% if key in selected %} checked{% endif %}> {{ label }}{% if key not in auto %} (wird von Hand mit der Plattform-Markierung „Bezahlte Partnerschaft“ veröffentlicht, das dauert länger){% endif %}{% if key == "instagram" %} (braucht ein Bild){% endif %}{% if key == "x" %} (sehr kurzer Text: 280 Zeichen inkl. Kennzeichnung){% endif %}</label>{% endfor %}
     </fieldset>
     <label>Text des Posts (Variante 1) oder Briefing für Felix (Variante 2): Was bieten Sie an, für wen, was soll die Leserin tun?
       <textarea name="brief" rows="6" maxlength="2000" required lang="und">{{ form.brief or '' }}</textarea></label>

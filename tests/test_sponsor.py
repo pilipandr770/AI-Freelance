@@ -172,7 +172,7 @@ def test_approve_creates_labelled_drafts_and_exposes_images(client, stripe, logg
     with SessionLocal() as db:
         db.add_all([Connection(platform=p, external_id=p, access_token_enc="x") for p in ("facebook", "threads", "x")])
         db.commit()
-    order_it(client, files=[("images", ("a.png", png(), "image/png"))], quantity="3")
+    order_it(client, files=[("images", ("a.png", png(), "image/png"))], quantity="3", net_x="1")
     pay(client, last())
     o = last()
     name = json.loads(o.images_json)[0]["name"]
@@ -190,7 +190,8 @@ def test_approve_creates_labelled_drafts_and_exposes_images(client, stripe, logg
         assert d.status == "approved" and d.text.startswith("Anzeige · Gesponsert von Bäckerei Korn\n\n")
         assert d.image_url == f"{settings.base_url}/werbung/bild/{o.token}/{name}"
         conns = {c.id: c.platform for c in db.query(Connection)}
-        assert {conns[int(i)] for i in d.targets.split(",")} == {"facebook", "threads"}  # only the booked networks
+        # Meta and LinkedIn need the platform's paid-partnership label, which Felix cannot set: only X is automatic
+        assert {conns[int(i)] for i in d.targets.split(",")} == {"x"}
     assert client.get(f"/werbung/bild/{o.token}/{name}").status_code == 200
     assert client.get(f"/werbung/bild/{o.token}/../x.webp").status_code in (404, 422)
 
@@ -217,3 +218,15 @@ def test_approve_needs_text_without_error(client, stripe, logged_in):
     r = admin.post(f"/admin/sponsor/{o.id}/text", data={"csrf": admin.csrf, "text": "z" * 600})
     assert last().error  # too long for Threads (500) with label
     assert admin.post(f"/admin/sponsor/{o.id}/approve", data={"csrf": admin.csrf}).status_code == 400
+
+
+def test_manual_only_networks_create_no_drafts(client, stripe, logged_in):
+    order_it(client)  # facebook + threads only
+    pay(client, last())
+    o = last()
+    assert "Von Hand" in logged_in.get(f"/admin/sponsor/{o.id}").text
+    r = logged_in.post(f"/admin/sponsor/{o.id}/approve", data={"csrf": logged_in.csrf})
+    assert r.headers["location"] == f"/admin/sponsor/{o.id}"
+    assert last().status == "approved" and last().draft_ids == ""
+    with SessionLocal() as db:
+        assert db.query(Draft).count() == 0
