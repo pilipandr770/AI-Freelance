@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Bedingungen Sponsoren-Post – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Bedingungen: Sponsoren-Post</h1>
+  <p class="muted">Stand: {{ version }}. Gilt für Bestellungen von Unternehmern (§ 14 BGB). Entwurf, vor dem Start vom Anwalt zu prüfen.</p>
+  <h2>1. Anbieter</h2>
+  <p>{{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }}, E-Mail {{ s.owner_email }}. Weitere Angaben im <a href="/impressum">Impressum</a>.</p>
+  <h2>2. Leistung</h2>
+  <p>Wir veröffentlichen Ihren Werbe-Post auf den Social-Media-Kanälen von Felix in den gewählten Netzwerken, so oft wie bestellt. Entweder liefern Sie den Text (und Bilder) selbst, oder Felix (KI) schreibt den Text nach Ihrem Briefing. Die Termine legen wir nach der Prüfung fest. Wir schulden die Veröffentlichung, keinen Erfolg: Keine Garantie für Reichweite, Klicks oder Umsatz.</p>
+  <h2>3. Kennzeichnung und Prüfung</h2>
+  <p>Jeder Post beginnt mit der Zeile „{{ label }}“. Sie können diese Kennzeichnung nicht entfernen. Ein Mensch prüft jeden Post vor der Veröffentlichung. Wir können Posts ablehnen, besonders bei Politik und Wahlwerbung, Heilversprechen, Glücksspiel, Erwachseneninhalten, Krypto-Anlageversprechen, Waffen, irreführenden Aussagen, Angriffen auf Dritte oder Verstößen gegen Regeln der Netzwerke. Bei Ablehnung vor der Veröffentlichung erstatten wir den vollen Preis. Eine Plattform kann einen Post trotz unserer Prüfung später entfernen; das liegt nicht in unserer Hand.</p>
+  <h2>4. Ihre Zusicherungen</h2>
+  <p>Sie besitzen alle Rechte an eingereichten Texten, Bildern und Logos oder haben die Erlaubnis dazu, und alle Angaben sind wahr. Sie stellen uns von Ansprüchen Dritter frei, die auf Ihren Inhalten beruhen. Bei von Felix geschriebenen Texten prüfen wir die Aussagen gegen Ihr Briefing; für dessen Richtigkeit bleiben Sie verantwortlich.</p>
+  <h2>5. Preise und Zahlung</h2>
+  <ul>{% for key, label in modes.items() %}<li>{{ label }}: {% for q, d in packs.items() %}{{ q }}x {{ prices[key][q] }}{% if not loop.last %}, {% endif %}{% endfor %}</li>{% endfor %}</ul>
+  <p>{% if s.kleinunternehmer %}Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.{% else %}Preise inkl. {{ s.vat_pct|round|int }} % Umsatzsteuer.{% endif %} Zahlung vorab über Stripe, Rechnung per E-Mail.</p>
+  <h2>6. Haftung</h2>
+  <p>Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von Leben, Körper und Gesundheit und nach dem Produkthaftungsgesetz. Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten haften wir begrenzt auf den vorhersehbaren, vertragstypischen Schaden. Im Übrigen ist die Haftung ausgeschlossen.</p>
+  <h2>7. Daten</h2>
+  <p>Wir speichern Ihre Angaben, Texte und Bilder zur Abwicklung und löschen sie auf Wunsch, soweit keine Aufbewahrungspflicht besteht. Siehe <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+</article>
+{% endblock %}

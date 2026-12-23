@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Sponsoren-Post auf Felix' Kanälen – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Ihr Post auf Felix' Kanälen</h1>
+  <p>Ihr Unternehmen oder Angebot als <strong>gekennzeichneter Werbe-Post</strong> bei Felix auf Facebook, Instagram, Threads, X und LinkedIn.
+    Sie liefern Text und Bilder selbst, oder Felix schreibt den Text nach Ihrem Briefing. Ein Mensch prüft jeden Post, bevor er erscheint.
+    Wird er abgelehnt, erhalten Sie den vollen Preis zurück.</p>
+  <div class="price-box">
+    <table>
+      <tr><th></th>{% for q, d in packs.items() %}<th>{{ q }} Veröffentlichung{{ "en" if q > 1 }}{% if d %} (−{{ d }} %){% endif %}</th>{% endfor %}</tr>
+      {% for key, label in modes.items() %}<tr><td>{{ label }}</td>{% for q in packs %}<td>{{ prices[key][q] }}</td>{% endfor %}</tr>{% endfor %}
+    </table>
+    <p class="muted">{{ s.price_note }} Keine Garantie für Reichweite, Klicks oder Verkäufe. Jeder Post beginnt mit „Anzeige · Gesponsert von Ihrer Firma“.</p>
+  </div>
+  {% if not open %}
+    <p>Diese Möglichkeit startet, sobald Felix genug Reichweite hat. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
+    <p><a class="button" href="/#mitmachen">Zurück</a></p>
+  {% else %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/werbung" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
+    <label>Ihr Name <input name="name" required maxlength="120" autocomplete="name" value="{{ form.name or '' }}"></label>
+    <label>E-Mail <input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ form.email or '' }}"></label>
+    <label>Firma / Angebot (erscheint in der Kennzeichnung) <input name="company" required maxlength="120" autocomplete="organization" value="{{ form.company or '' }}"></label>
+    <label>Variante
+      <select name="mode" required>{% for key, label in modes.items() %}<option value="{{ key }}"{% if form.mode == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Anzahl Veröffentlichungen (Termine stimmen wir danach mit Ihnen ab)
+      <select name="quantity">{% for q, d in packs.items() %}<option value="{{ q }}"{% if form.quantity == q|string %} selected{% endif %}>{{ q }}{% if d %} (−{{ d }} %){% endif %}</option>{% endfor %}</select></label>
+    <fieldset><legend>Netzwerke</legend>
+      {% for key, label in networks.items() %}<label class="check"><input type="checkbox" name="net_{{ key }}" value="1"{% if key in selected %} checked{% endif %}> {{ label }}{% if key not in auto %} (wird von Hand mit der Plattform-Markierung „Bezahlte Partnerschaft“ veröffentlicht, das dauert länger){% endif %}{% if key == "instagram" %} (braucht ein Bild){% endif %}{% if key == "x" %} (sehr kurzer Text: 280 Zeichen inkl. Kennzeichnung){% endif %}</label>{% endfor %}
+    </fieldset>
+    <label>Text des Posts (Variante 1) oder Briefing für Felix (Variante 2): Was bieten Sie an, für wen, was soll die Leserin tun?
+      <textarea name="brief" rows="6" maxlength="2000" required lang="und">{{ form.brief or '' }}</textarea></label>
+    <label>Link (optional, https://) <input name="link" type="url" maxlength="500" placeholder="https://" value="{{ form.link or '' }}"></label>
+    <label>Bilder (optional, bis zu {{ max_images }}; JPG, PNG oder WebP; nur eigene Bilder) <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple></label>
+    <fieldset>
+      <legend>Bestätigungen</legend>
+      {% for key, text in consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1" required>
+        {% if key == "agb" %}Ich habe die <a href="/werbung/bedingungen" target="_blank">Bedingungen</a> gelesen und akzeptiere sie, auch dass der Post als „Anzeige“ gekennzeichnet wird.
+        {% elif key == "datenschutz" %}Ich habe die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> gelesen.
+        {% else %}{{ text }}{% endif %}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="button primary">Zahlungspflichtig bestellen</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}
