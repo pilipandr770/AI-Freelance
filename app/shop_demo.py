@@ -29,18 +29,44 @@ BLOCK_KEYS = ("title", "subtitle", "link_type", "link_value", "image_url", "sort
 AI_KEYS = set(AI_TEXT) | set(AI_CHOICES) | set(AI_INTS)
 
 
-def configured(s: Settings) -> bool:
-    return bool(s.felix_shop_url and valid_token(s.felix_shop_token))
+# key -> (title, URL setting, token setting, env name of the token, file of the saved default)
+SHOPS = {
+    "felix": ("Felix-Shop", "felix_shop_url", "felix_shop_token", "FELIX_SHOP_TOKEN", "felix_shop_default.json"),
+    "demo": ("Demo-Shop für Kunden", "felix_demo_shop_url", "felix_demo_shop_token", "FELIX_DEMO_SHOP_TOKEN",
+             "felix_demo_shop_default.json"),
+}
 
 
-def path(s: Settings) -> Path:
-    return Path(s.data_dir) / "felix_shop_default.json"
+def _spec(shop: str) -> tuple:
+    if shop not in SHOPS:
+        raise ShopError("Unbekannter Shop.")
+    return SHOPS[shop]
 
 
-def client(s: Settings) -> ShopClient:
-    if not configured(s):
-        raise ShopError("FELIX_SHOP_TOKEN fehlt oder hat ein ungültiges Format.")
-    return ShopClient(s.felix_shop_url, s.felix_shop_token.strip())
+def title(shop: str) -> str:
+    return _spec(shop)[0]
+
+
+def url(s: Settings, shop: str) -> str:
+    return getattr(s, _spec(shop)[1])
+
+
+def env_name(shop: str) -> str:
+    return _spec(shop)[3]
+
+
+def configured(s: Settings, shop: str = "felix") -> bool:
+    return bool(url(s, shop) and valid_token(getattr(s, _spec(shop)[2])))
+
+
+def path(s: Settings, shop: str = "felix") -> Path:
+    return Path(s.data_dir) / _spec(shop)[4]
+
+
+def client(s: Settings, shop: str = "felix") -> ShopClient:
+    if not configured(s, shop):
+        raise ShopError(f"{env_name(shop)} fehlt oder hat ein ungültiges Format.")
+    return ShopClient(url(s, shop), getattr(s, _spec(shop)[2]).strip())
 
 
 def _pick(d: dict, keys) -> dict:
@@ -67,11 +93,11 @@ def capture(shop: ShopClient) -> dict:
     }
 
 
-def save_default(s: Settings) -> dict:
-    snap = capture(client(s))
+def save_default(s: Settings, shop: str = "felix") -> dict:
+    snap = capture(client(s, shop))
     if not snap["products"]:
         raise ShopError("Der Shop hat keine Produkte: so ein Zustand wird nicht als Standard gespeichert.")
-    f = path(s)
+    f = path(s, shop)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -79,9 +105,9 @@ def save_default(s: Settings) -> dict:
     return snap
 
 
-def load_default(s: Settings) -> dict | None:
+def load_default(s: Settings, shop: str = "felix") -> dict | None:
     try:
-        return json.loads(path(s).read_text(encoding="utf-8"))
+        return json.loads(path(s, shop).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -90,12 +116,12 @@ def _clean(d: dict) -> dict:
     return {k: v for k, v in d.items() if v is not None}
 
 
-def reset(s: Settings, shop: ShopClient | None = None) -> dict:
+def reset(s: Settings, shop: ShopClient | None = None, key: str = "felix") -> dict:
     """Bring the shop back to the saved default. Returns {done, failed, extra} (lists of text lines)."""
-    snap = load_default(s)
+    snap = load_default(s, key)
     if snap is None:
         raise ShopError("Es ist noch kein Standard gespeichert.")
-    shop = shop or client(s)
+    shop = shop or client(s, key)
     done: list[str] = []
     failed: list[str] = []
     extra: list[str] = []
