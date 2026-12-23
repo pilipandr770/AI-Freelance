@@ -37,5 +37,26 @@ def partner_cards() -> list[dict]:
     return cards
 
 
+FEATURED = ("horoskop", "kichatpro", "entwickler", "sponsor")  # the four main offers, in this order
+
+
+def developer_card() -> dict:
+    return {"key": "entwickler", "icon": "🏗️", "title": "Projekt für den Entwickler beschreiben",
+            "text": "Website, KI-Funktion oder Automatisierung: Felix hilft Ihnen, Ihr Vorhaben in einem kurzen Gespräch "
+                    "zu beschreiben. Der Mensch hinter Felix meldet sich mit einem Angebot.",
+            "url": "/entwickler", "badge": "Preis nach Gespräch", "soon": False, "ad": False, "external": False}
+
+
+def featured_and_more() -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """(featured, more own offers, featured ads, more ads). Featured ads sit in the featured grid and keep their label."""
+    own = {c["key"]: c for c in own_cards()}
+    ads = {c["key"]: c for c in partner_cards()}
+    pool = {**own, **ads, "entwickler": developer_card()}
+    featured = [pool[k] for k in FEATURED if k in pool]
+    more_own = [c for k, c in own.items() if k not in FEATURED]
+    more_ads = [c for k, c in ads.items() if k not in FEATURED]
+    return featured, more_own, [c for c in featured if c["ad"]], more_ads
+
+
 def disclosure(cards: list[dict]) -> str:
     return partners.disclosure([{"name": c["name"]} for c in cards if c["ad"]])

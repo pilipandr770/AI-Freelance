@@ -1,0 +1,14 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Warteliste – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Warteliste</h1>
+  <p>{{ confirmed }} bestätigt, {{ rows|length - confirmed }} warten auf die Bestätigung (werden nach 7 Tagen gelöscht). Felix schreibt von hier aus niemandem; Sie schreiben selbst, wenn etwas startet, nur an bestätigte Adressen.</p>
+  {% if by_interest %}<p>{% for k, n in by_interest.items() %}{{ k }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <table><tr><th>E-Mail</th><th>Interesse</th><th>Status</th><th>Eingetragen</th><th></th></tr>
+  {% for r in rows %}<tr><td>{{ r.email }}</td><td>{{ interests.get(r.interest, "Alles") }}</td>
+    <td>{% if r.confirmed_at %}<span class="ok">bestätigt</span>{% else %}wartet{% endif %}</td><td>{{ r.created_at.strftime("%d.%m.%Y") }}</td>
+    <td><form method="post" action="/admin/warteliste/{{ r.id }}/loeschen"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Löschen</button></form></td></tr>
+  {% else %}<tr><td colspan="5">Noch niemand.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

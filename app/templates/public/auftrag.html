@@ -5,7 +5,7 @@
   <h1>{{ "Auftrag erteilen" if open and svc.instant_pay else "Auftrag anfragen" }}</h1>
   {% if not open %}
     <p>Felix nimmt noch keine Aufträge an. Das Projekt ist im Aufbau. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
-    <p><a class="button" href="/#mitmachen">Zurück</a></p>
+    <p><a class="button primary" href="/warteliste">Bescheid sagen, wenn es losgeht</a> <a class="button" href="/#mitmachen">Zurück</a></p>
   {% else %}
   <p><a href="/auftrag">← Alle Leistungen</a></p>
   <h2>{{ svc.title }}</h2>

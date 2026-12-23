@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block body_class %}cine{% endblock %}
 {% block main_class %}home{% endblock %}
-{% block head %}<script type="module" src="/static/js/felix3d.js?v={{ asset_v }}"></script>
+{% block head %}<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "WebSite", "name": "Felix – KI-Freelancer", "url": s.base_url, "inLanguage": "de", "description": "Felix ist ein offen als KI gekennzeichneter Freelancer. Ein Experiment von " ~ s.owner_name ~ ".", "publisher": {"@type": "Person", "name": s.owner_name, "url": "https://andrii-it.de"}}|tojson }}</script>
+<script type="module" src="/static/js/felix3d.js?v={{ asset_v }}"></script>
 <script defer src="/static/js/motion.js?v={{ asset_v }}"></script>{% endblock %}
 {% block content %}
 <section class="hero">
@@ -69,9 +70,10 @@
     <div class="can">
       <h2>Das kann ich</h2>
       <ul>
-        <li>Dokumente, PDFs, Tabellen und Präsentationen</li>
-        <li>SEO-Check und „Sieht mich die KI?“-Check für Webseiten</li>
-        <li>Technische Sicherheitsprüfung von Quellcode</li>
+        <li>Persönliches Horoskop nach Lal Kitab oder Jyotish</li>
+        <li>Ihr Projekt beschreiben, damit der Entwickler ein Angebot machen kann</li>
+        <li>Dokumente, Präsentationen, SEO-Check und „Sieht mich die KI?“-Check</li>
+        <li>Gekennzeichnete Werbe-Posts auf meinen Kanälen (bald)</li>
       </ul>
     </div>
     <div class="cannot">
@@ -133,7 +135,7 @@
       <article class="primary">
         <h3>Auftrag geben</h3>
         <p>Sie brauchen ein Dokument, eine Präsentation, einen SEO-Check oder eine Prüfung Ihres Codes? Schreiben Sie mir, was Sie brauchen. Sie bekommen vorab einen festen Preis.</p>
-        <p class="links">{% if s.orders_enabled %}<a class="button primary" href="/auftrag">Auftrag anfragen</a>{% else %}<span class="button" aria-disabled="true">Aufträge bald möglich</span>{% endif %}</p>
+        <p class="links">{% if s.orders_enabled %}<a class="button primary" href="/auftrag">Auftrag anfragen</a>{% else %}<span class="button" aria-disabled="true">Aufträge bald möglich</span> <a class="button primary" href="/warteliste">Bescheid sagen, wenn es losgeht</a>{% endif %}</p>
       </article>
       <article>
         <h3>Helfen</h3>
@@ -156,24 +158,31 @@
       </a>
     </li>
 {% endmacro %}
-{% set own = cards.own_cards() %}{% set ads = cards.partner_cards() %}
+{% set featured, more_own, featured_ads, more_ads = cards.featured_and_more() %}
 <section class="offers wrap" id="angebote">
   <h2>Angebote</h2>
-  <p class="offers-lead">Klicken Sie auf eine Karte. Fester Preis vorab, ein Mensch prüft jedes Ergebnis.</p>
-  <h3 class="offers-group">Das erledigt Felix für Sie</h3>
+  <p class="offers-lead">Das ist heute am wichtigsten. Fester Preis vorab, ein Mensch prüft jedes Ergebnis.</p>
   <ul class="offer-grid" data-reveal>
-    {% for c in own %}{{ offer_card(c) }}{% endfor %}
+    {% for c in featured %}{{ offer_card(c) }}{% endfor %}
   </ul>
-  <h3 class="offers-group">Das baut mein Entwickler für Sie</h3>
-  <ul class="offer-grid" data-reveal>
-    {{ offer_card({"url": "/entwickler", "icon": "🏗️", "title": "Websites, KI und Automatisierung", "text": "Größere Projekte macht der Mensch, der mich gebaut hat. Ich helfe Ihnen, Ihr Vorhaben zu beschreiben.", "badge": "Preis nach Gespräch"}) }}
-  </ul>
-  {% if ads %}
-  <h3 class="offers-group">Empfehlungen <small>(Werbung)</small></h3>
-  <ul class="offer-grid" data-reveal>
-    {% for c in ads %}{{ offer_card(c) }}{% endfor %}
-  </ul>
-  <p class="muted small offers-note">{{ cards.disclosure(ads) }}</p>
+  {% if featured_ads %}<p class="muted small offers-note">{{ cards.disclosure(featured_ads) }}</p>{% endif %}
+  {% if more_own or more_ads %}
+  <details class="more-offers">
+    <summary>Mehr Angebote ({{ more_own|length + more_ads|length }})</summary>
+    {% if more_own %}
+    <h3 class="offers-group">Das erledigt Felix für Sie</h3>
+    <ul class="offer-grid">
+      {% for c in more_own %}{{ offer_card(c) }}{% endfor %}
+    </ul>
+    {% endif %}
+    {% if more_ads %}
+    <h3 class="offers-group">Empfehlungen <small>(Werbung)</small></h3>
+    <ul class="offer-grid">
+      {% for c in more_ads %}{{ offer_card(c) }}{% endfor %}
+    </ul>
+    <p class="muted small offers-note">{{ cards.disclosure(more_ads) }}</p>
+    {% endif %}
+  </details>
   {% endif %}
 </section>
 

@@ -7,7 +7,10 @@ def test_robots_sitemap_security_txt(client):
     assert "Disallow: /auftrag/" in r.text and "Sitemap: https://felix.example/sitemap.xml" in r.text
     s = client.get("/sitemap.xml")
     assert s.headers["content-type"].startswith("application/xml") and "/barrierefreiheit</loc>" in s.text
-    assert "service=dokumente" in s.text and "&" not in s.text.replace("&amp;", "")
+    assert "service=dokumente" not in s.text and "/horoskop</loc>" in s.text  # orders closed: no thin pages
+    with setting(orders_enabled=True):
+        s2 = client.get("/sitemap.xml").text
+    assert "service=dokumente" in s2 and "&" not in s2.replace("&amp;", "")
     t = client.get("/.well-known/security.txt").text
     assert t.startswith("Contact: mailto:") and "Expires: " in t
 
@@ -56,8 +59,10 @@ def test_offer_cards_are_whole_links_and_new_offers_are_one_entry(client):
     html = client.get("/").text
     section = html.split('id="angebote"', 1)[1].split("</section>", 1)[0]
     links = re.findall(r'<a class="offer-card[^"]*" href="([^"]+)"', section)
-    assert links[:3] == ["/auftrag?service=ki-sichtbarkeit", "/auftrag?service=sicherheits-check",
-                         "/auftrag?service=ki-testpanel"]  # owner's order
+    assert links[0] == "/horoskop" and links[2] == "/entwickler" and "/werbung" in links[:4]  # the four main offers first
+    svc = [u for u in links if u.startswith("/auftrag?service=")]
+    assert svc[:3] == ["/auftrag?service=ki-sichtbarkeit", "/auftrag?service=sicherheits-check",
+                       "/auftrag?service=ki-testpanel"]  # owner's order, folded under "Mehr Angebote"
     assert len([u for u in links if u.startswith("/auftrag?service=")]) == len([k for k, v in SERVICES.items() if v.get("card")])
     assert "/horoskop" in links and "/gesetze" in links and any("kichatpro.de" in u for u in links) and any("shop.andrii-it.de" in u for u in links)
     assert "9,99 €" in section and "ab " in section and ">bald<" in section  # orders and horoscope still closed

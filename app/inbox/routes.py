@@ -443,6 +443,8 @@ def sweep() -> None:
         offers.housekeeping()  # own offers: restart stuck runs, erase old data
         from .. import konto
         konto.purge_old()
+        from .. import warteliste
+        warteliste.purge_old()
         from .. import entwickler
         entwickler.purge_old()
     except Exception:

@@ -432,3 +432,16 @@ class ApiUsage(Base):
     units: Mapped[int] = mapped_column(Integer, default=0)          # web searches, images, audio clips
     cost_eur: Mapped[float] = mapped_column(Float, default=0.0)
     note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class WaitlistEntry(Base):
+    """Someone who wants to hear when Felix opens (double opt-in). Only confirmed rows may be mailed. Unconfirmed rows
+    are deleted after a week; the token (random, also in the mail links) confirms or removes the entry."""
+    __tablename__ = "waitlist"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True)
+    interest: Mapped[str] = mapped_column(String(32), default="")
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_mail_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
