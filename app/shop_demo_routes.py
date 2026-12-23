@@ -19,44 +19,51 @@ log = logging.getLogger("felix.shop_demo")
 router = APIRouter()
 
 
-def _guard(request: Request, csrf: str, db: Session) -> None:
+def _guard(request: Request, csrf: str, db: Session, shop: str) -> None:
     require_csrf(request, csrf)
     if automation_stopped(db):
         raise HTTPException(423, "Alle Aktionen sind gestoppt (Stopp-Schalter).")
-    if not shop_demo.configured(settings):
-        raise HTTPException(400, "FELIX_SHOP_TOKEN fehlt in .env.")
+    if shop not in shop_demo.SHOPS:
+        raise HTTPException(404, "Unbekannter Shop.")
+    if not shop_demo.configured(settings, shop):
+        raise HTTPException(400, f"{shop_demo.env_name(shop)} fehlt in .env.")
 
 
 @router.get("/admin/schaufenster", response_class=HTMLResponse)
 def page(request: Request, owner: Owner = Depends(current_owner)):
-    snap = shop_demo.load_default(settings)
-    return render(request, "admin/schaufenster.html", configured=shop_demo.configured(settings), snap=snap,
-                  shop_url=settings.felix_shop_url, result=request.session.pop("shop_result", None),
+    shops = [{"key": k, "title": shop_demo.title(k), "url": shop_demo.url(settings, k), "env": shop_demo.env_name(k),
+              "configured": shop_demo.configured(settings, k), "snap": shop_demo.load_default(settings, k)}
+             for k in shop_demo.SHOPS]
+    return render(request, "admin/schaufenster.html", shops=shops, result=request.session.pop("shop_result", None),
                   flash=request.session.pop("flash", ""))
 
 
-@router.post("/admin/schaufenster/speichern")
-def save(request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
-    _guard(request, csrf, db)
+@router.post("/admin/schaufenster/{shop}/speichern")
+def save(shop: str, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+         db: Session = Depends(get_db)):
+    _guard(request, csrf, db, shop)
     try:
-        snap = shop_demo.save_default(settings)
+        snap = shop_demo.save_default(settings, shop)
     except ShopError as exc:
         request.session["flash"] = f"Nicht gespeichert: {exc}"
     else:
-        audit(db, "owner", "shop_default_saved", f"{len(snap['products'])} Produkte")
-        request.session["flash"] = f"Aktueller Zustand ist jetzt der Standard ({len(snap['products'])} Produkte, {len(snap['homepage_blocks'])} Kacheln)."
+        audit(db, "owner", "shop_default_saved", f"{shop}: {len(snap['products'])} Produkte")
+        request.session["flash"] = (f"{shop_demo.title(shop)}: aktueller Zustand ist jetzt der Standard "
+                                    f"({len(snap['products'])} Produkte, {len(snap['homepage_blocks'])} Kacheln).")
     return RedirectResponse("/admin/schaufenster", 303)
 
 
-@router.post("/admin/schaufenster/zuruecksetzen")
-def reset(request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
-    _guard(request, csrf, db)
+@router.post("/admin/schaufenster/{shop}/zuruecksetzen")
+def reset(shop: str, request: Request, csrf: str = Form(""), owner: Owner = Depends(current_owner),
+          db: Session = Depends(get_db)):
+    _guard(request, csrf, db, shop)
     try:
-        result = shop_demo.reset(settings)
+        result = shop_demo.reset(settings, key=shop)
     except ShopError as exc:
         request.session["flash"] = f"Nicht zurückgesetzt: {exc}"
     else:
-        audit(db, "owner", "shop_reset", f"{len(result['done'])} ok, {len(result['failed'])} Fehler")
+        audit(db, "owner", "shop_reset", f"{shop}: {len(result['done'])} ok, {len(result['failed'])} Fehler")
+        result["title"] = shop_demo.title(shop)
         request.session["shop_result"] = result
     return RedirectResponse("/admin/schaufenster", 303)
 

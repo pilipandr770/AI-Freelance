@@ -146,6 +146,9 @@ class Settings:
     # (+ automation:write is NOT needed). Empty = the "Schaufenster" admin page is off.
     felix_shop_url: str = field(default_factory=lambda: _env("FELIX_SHOP_URL", "https://felix.shop.andrii-it.de").rstrip("/"))
     felix_shop_token: str = field(default_factory=lambda: _env("FELIX_SHOP_TOKEN"))
+    # Separate demo shop for showing clients "your shop in SmartShop" (same page, own default look)
+    felix_demo_shop_url: str = field(default_factory=lambda: _env("FELIX_DEMO_SHOP_URL", "https://demo.shop.andrii-it.de").rstrip("/"))
+    felix_demo_shop_token: str = field(default_factory=lambda: _env("FELIX_DEMO_SHOP_TOKEN"))
     # Horoscope (Lal Kitab / Jyotish): calculation, text and PDF come from the owner's Astrolog service
     # over a private API (bearer token). Public sale stays closed until HOROSKOP_ENABLED=true (the owner can test).
     astrolog_api_url: str = field(default_factory=lambda: _env("ASTROLOG_API_URL").rstrip("/"))

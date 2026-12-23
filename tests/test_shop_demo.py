@@ -84,14 +84,26 @@ def test_reset_without_default_fails():
 def test_admin_page_and_reset_route(logged_in, monkeypatch):
     c = logged_in
     assert "FELIX_SHOP_TOKEN fehlt" in c.get("/admin/schaufenster").text
-    assert c.post("/admin/schaufenster/zuruecksetzen", data={"csrf": c.csrf}).status_code == 400
+    assert c.post("/admin/schaufenster/felix/zuruecksetzen", data={"csrf": c.csrf}).status_code == 400
     fake = FakeShop()
-    monkeypatch.setattr(shop_demo, "client", lambda s: fake)
+    monkeypatch.setattr(shop_demo, "client", lambda s, shop="felix": fake)
     with setting(felix_shop_token=TOKEN):
-        c.post("/admin/schaufenster/speichern", data={"csrf": c.csrf})
+        c.post("/admin/schaufenster/felix/speichern", data={"csrf": c.csrf})
         assert shop_demo.load_default(settings)["products"][0]["name"] == "Check"
         fake.settings["site_name"] = "Fremd"
-        r = c.post("/admin/schaufenster/zuruecksetzen", data={"csrf": c.csrf})
+        r = c.post("/admin/schaufenster/felix/zuruecksetzen", data={"csrf": c.csrf})
         assert r.status_code == 303 and fake.settings["site_name"] == "Felix"
         assert "Schritte erledigt" in c.get("/admin/schaufenster").text
-        assert c.post("/admin/schaufenster/zuruecksetzen", data={"csrf": "bad"}).status_code in (400, 403)
+        assert c.post("/admin/schaufenster/felix/zuruecksetzen", data={"csrf": "bad"}).status_code in (400, 403)
+
+
+def test_demo_shop_has_its_own_default(logged_in, monkeypatch):
+    c = logged_in
+    fake = FakeShop()
+    monkeypatch.setattr(shop_demo, "client", lambda s, shop="felix": fake)
+    assert c.post("/admin/schaufenster/demo/zuruecksetzen", data={"csrf": c.csrf}).status_code == 400
+    assert c.post("/admin/schaufenster/xyz/speichern", data={"csrf": c.csrf}).status_code == 404
+    with setting(felix_demo_shop_token=TOKEN):
+        c.post("/admin/schaufenster/demo/speichern", data={"csrf": c.csrf})
+        assert shop_demo.load_default(settings, "demo") and shop_demo.path(settings, "demo") != shop_demo.path(settings)
+        assert "FELIX_SHOP_TOKEN fehlt" in c.get("/admin/schaufenster").text
