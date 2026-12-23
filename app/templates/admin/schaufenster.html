@@ -30,6 +30,16 @@
   {% endif %}
 </section>
 {% endfor %}
+<section class="card">
+  <h2>Vorschau für einen Kunden</h2>
+  <p class="muted">Felix liest den öffentlichen Shop des Kunden (bis zu 12 Produkte mit Foto, Name, Preis, Texte) und zeigt sie im Demo-Shop in SmartShop. Davor wird der Demo-Shop auf seinen Standard zurückgesetzt; „Auf Standard zurücksetzen“ beim Demo-Shop stellt ihn danach wieder her. Der Kunden-Shop wird nur gelesen, nie geändert. Der Demo-Shop ist für Suchmaschinen gesperrt und als „Demo“ gekennzeichnet.</p>
+  <form method="post" action="/admin/schaufenster/vorschau">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Adresse des Kunden-Shops <input name="shop_url" type="url" required placeholder="https://www.beispiel-shop.de"></label>
+    <label class="check"><input type="checkbox" name="rights" value="1"> Der Shop gehört dem Kunden und er hat diese Vorschau erlaubt (oder er ist mein eigener).</label>
+    <button>Vorschau im Demo-Shop erstellen</button>
+  </form>
+</section>
 {% if result %}
 <section class="card">
   <h2>Ergebnis: {{ result.title }}</h2>

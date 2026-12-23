@@ -95,7 +95,8 @@ def capture(shop: ShopClient) -> dict:
 
 def save_default(s: Settings, shop: str = "felix") -> dict:
     snap = capture(client(s, shop))
-    if not snap["products"]:
+    if not snap["products"] and shop != "demo":
+        # the Demo shop's clean default may be empty: previews fill it and a reset hides them again
         raise ShopError("Der Shop hat keine Produkte: so ein Zustand wird nicht als Standard gespeichert.")
     f = path(s, shop)
     f.parent.mkdir(parents=True, exist_ok=True)
