@@ -1,0 +1,51 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Schaufenster – Felix{% endblock %}
+{% block content %}
+{% if flash %}<p class="notice">{{ flash }}</p>{% endif %}
+<section class="card">
+  <h1>Schaufenster</h1>
+  <p class="muted">Zwei Shops auf SmartShop: der Felix-Shop (Beispiel mit meinen Leistungen) und ein Demo-Shop, den du für Kunden umbaust. Jeden kannst du als Standard speichern und mit einem Klick dorthin zurücksetzen.
+    Zurückgesetzt werden Texte, Farben, Bilder, Produkte und Startseiten-Kacheln. Was später dazukam, wird ausgeblendet, aber nicht gelöscht (die Schnittstelle kann das nicht): löschst du im Shop-Admin. Bestellungen, Kunden und die KI-Schalter fasst Felix nicht an.</p>
+</section>
+{% for sh in shops %}
+<section class="card">
+  <h2>{{ sh.title }}</h2>
+  <p><a href="{{ sh.url }}" rel="noopener">{{ sh.url }}</a></p>
+  {% if not sh.configured %}
+    <p class="error">{{ sh.env }} fehlt in .env (API-Token des Shops mit den Rechten „Katalog schreiben“ und „Inhalte schreiben“).</p>
+  {% else %}
+    <p>Gespeicherter Standard:
+      {% if sh.snap %}vom {{ sh.snap.saved_at }}, {{ sh.snap.products|length }} Produkte, {{ sh.snap.homepage_blocks|length }} Kacheln.
+      {% else %}noch keiner. Den Shop so einrichten, wie er sein soll, dann „Als Standard speichern“.{% endif %}</p>
+    <form method="post" action="/admin/schaufenster/{{ sh.key }}/speichern" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Aktuellen Zustand als Standard speichern</button>
+    </form>
+    {% if sh.snap %}
+    <form method="post" action="/admin/schaufenster/{{ sh.key }}/zuruecksetzen" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Auf Standard zurücksetzen</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+<section class="card">
+  <h2>Vorschau für einen Kunden</h2>
+  <p class="muted">Felix liest den öffentlichen Shop des Kunden (bis zu 12 Produkte mit Foto, Name, Preis, Texte) und zeigt sie im Demo-Shop in SmartShop. Davor wird der Demo-Shop auf seinen Standard zurückgesetzt; „Auf Standard zurücksetzen“ beim Demo-Shop stellt ihn danach wieder her. Der Kunden-Shop wird nur gelesen, nie geändert. Der Demo-Shop ist für Suchmaschinen gesperrt und als „Demo“ gekennzeichnet.</p>
+  <form method="post" action="/admin/schaufenster/vorschau">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Adresse des Kunden-Shops <input name="shop_url" type="url" required placeholder="https://www.beispiel-shop.de"></label>
+    <label class="check"><input type="checkbox" name="rights" value="1"> Der Shop gehört dem Kunden und er hat diese Vorschau erlaubt (oder er ist mein eigener).</label>
+    <button>Vorschau im Demo-Shop erstellen</button>
+  </form>
+</section>
+{% if result %}
+<section class="card">
+  <h2>Ergebnis: {{ result.title }}</h2>
+  <p>{{ result.done|length }} Schritte erledigt{% if result.failed %}, {{ result.failed|length }} fehlgeschlagen{% endif %}.</p>
+  {% if result.failed %}<ul class="error">{% for x in result.failed %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.extra %}<h3>Von Hand im Shop-Admin</h3><ul>{% for x in result.extra %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

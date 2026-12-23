@@ -8,6 +8,7 @@ import logging
 import secrets
 import zipfile
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -21,8 +22,9 @@ from ..main import app, current_owner, render, require_csrf, templates
 from ..models import Order, Owner, Watch, WatchReport
 from ..security import decrypt, encrypt
 from ..services import audit, automation_stopped
-from . import mailer, pricing, shop_setup, stripe_pay, uploads, waechter
+from . import mailer, pricing, shop_csv, shop_setup, stripe_pay, uploads, waechter
 from .catalog import SERVICES
+from .shop_import import EXPORT_FILE, ShopImportError
 from .sitecheck import UnsafeURL, normalize_url
 
 log = logging.getLogger("felix.orders")
@@ -81,7 +83,7 @@ FIELD_LIMITS = {"url": 500, "region": 200, "zielgruppe": 500, "wettbewerber": 60
                 "firma": 200, "inhaber": 200, "vertreten": 200, "anschrift": 400, "kontakt_telefon": 60,
                 "kontakt_email": 200, "ustid": 30, "registergericht": 120, "registernummer": 60, "branche": 200,
                 "leistungen": 3000, "oeffnungszeiten": 500, "stil": 1000, "farben": 300, "texte": 8000,
-                "bestehende_website": 500, "shop_url": 200, "api_token": 120, "sortiment": 8000,
+                "bestehende_website": 500, "shop_url": 200, "alt_shop_url": 500, "ausschliessen": 300, "api_token": 120, "sortiment": 8000,
                 "produkt": 200, "angebot": 5000, "funktionen": 2000, "preis": 200, "zielgruppe_typ": 20, "region_typ": 20,
                 "weitere_seiten": 1000, "dokumenttyp": 20, "titel": 200, "zweck": 500, "inhalt": 15000,
                 "umfang": 200}
@@ -109,6 +111,16 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         return again("Bitte Name und eine gültige E-Mail-Adresse angeben.")
     if any(not f.get(k) for k in svc.get("required", ["url"])):
         return again("Bitte alle Pflichtfelder ausfüllen.")
+    export = None  # "Shop-Umzug": a product export instead of (or in addition to) the old shop's address
+    if svc.get("csv_upload"):
+        item = form.get(svc["csv_upload"])
+        if getattr(item, "filename", "") and hasattr(item, "read"):
+            try:
+                export = shop_csv.parse(await item.read(shop_csv.MAX_BYTES + 1))
+            except ShopImportError as exc:
+                return again(str(exc))
+        elif not f.get("alt_shop_url"):
+            return again("Bitte die Adresse des alten Shops angeben oder eine CSV-Datei hochladen.")
     required = list(CONSENTS) + list(svc.get("extra_consents", {}))
     missing = [c for c in required if form.get(f"consent_{c}") != "1"]
     if missing:
@@ -134,6 +146,10 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
             inputs["weitere_seiten"] = "\n".join(extra_pages(f["weitere_seiten"], inputs["url"]))
         if f.get("bestehende_website"):
             inputs["bestehende_website"] = normalize_url(f["bestehende_website"])
+        if f.get("alt_shop_url"):
+            inputs["alt_shop_url"] = normalize_url(f["alt_shop_url"])
+            if urlparse(inputs["alt_shop_url"]).hostname == urlparse(inputs["shop_url"]).hostname:
+                return again("Der alte und der neue Shop müssen verschiedene Adressen haben.")
         if "wettbewerber" in svc["fields"]:
             inputs["wettbewerber"] = [normalize_url(u) for u in f["wettbewerber"].replace(",", "\n").split()
                                       if u.strip()][:2]
@@ -170,6 +186,13 @@ async def order_submit(request: Request, background: BackgroundTasks, db: Sessio
         order.status, order.quoted_at = "quoted", datetime.now(timezone.utc)
     db.add(order)
     db.commit()
+    if export:
+        target = uploads.order_dir(order.id)
+        target.mkdir(parents=True, exist_ok=True)
+        (target / EXPORT_FILE).write_text(json.dumps(export, ensure_ascii=False), encoding="utf-8")
+        inputs["export_csv"] = f"{len(export['products'])} Produkte ({export['platform']})"
+        order.inputs_json = json.dumps(inputs, ensure_ascii=False)
+        db.commit()
     if images:
         inputs["bilder"] = uploads.save_all(order.id, images)
         order.inputs_json = json.dumps(inputs, ensure_ascii=False)
@@ -300,8 +323,11 @@ def run_order(order_id: int) -> None:
             return
         report, usage = out[0], out[1]
         if len(out) > 2 and "_plan" in out[2]:
-            order.plan_json = json.dumps({"plan": out[2]["_plan"], "presets": out[2].get("_presets", {})},
-                                         ensure_ascii=False)
+            order.plan_json = json.dumps({"plan": out[2]["_plan"], "presets": out[2].get("_presets", {}),
+                                          "limits": out[2].get("_limits")}, ensure_ascii=False)
+            if out[2].get("_bilder"):  # images the service fetched itself (Shop-Umzug) behave like uploads
+                order.inputs_json = json.dumps({**json.loads(order.inputs_json), "bilder": out[2]["_bilder"]},
+                                               ensure_ascii=False)
         elif len(out) > 2:
             order.files_json = json.dumps(out[2], ensure_ascii=False)
         previous = json.loads(order.usage_json or "{}")
@@ -484,11 +510,13 @@ def order_save_plan(order_id: int, request: Request, csrf: str = Form(""), plan_
     stored = json.loads(order.plan_json)
     n_images = len(json.loads(order.inputs_json).get("bilder", []))
     try:
-        plan = shop_setup.validate_plan(json.loads(plan_json), n_images, stored.get("presets"))
+        plan = shop_setup.validate_plan(json.loads(plan_json), n_images, stored.get("presets"),
+                                        limits=stored.get("limits"))
     except (ValueError, shop_setup.PlanError) as exc:
         request.session["flash"] = f"Plan nicht gespeichert: {exc}"
         return _back(order_id)
-    order.plan_json = json.dumps({"plan": plan, "presets": stored.get("presets", {})}, ensure_ascii=False)
+    order.plan_json = json.dumps({"plan": plan, "presets": stored.get("presets", {}), "limits": stored.get("limits")},
+                                     ensure_ascii=False)
     db.commit()
     audit(db, owner.email, "order_plan_edited", f"#{order.id}")
     request.session["flash"] = "Plan gespeichert."

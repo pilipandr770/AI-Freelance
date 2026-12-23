@@ -1,0 +1,19 @@
+<fieldset>
+  <legend>Ihr alter Shop</legend>
+  <label>Adresse Ihres bestehenden Shops <input name="alt_shop_url" maxlength="500" placeholder="https://www.mein-alter-shop.de" value="{{ form.alt_shop_url or '' }}"></label>
+  <p class="muted">Felix liest nur, was jeder Besucher sieht: Produkte, Preise, Kategorien, Fotos und ein paar Textseiten. Keine Anmeldung, keine Bestellungen, keine Kundendaten. Ihr alter Shop bleibt unverändert und online, bis Sie ihn selbst abschalten.</p>
+  <label>Produkt-Export als CSV-Datei (optional, höchstens 2 MB) <input type="file" name="export_csv" accept=".csv,text/csv"></label>
+  <p class="muted">Nötig, wenn Ihr Shop von außen nicht lesbar ist (z. B. passwortgeschützt oder offline). Mit CSV-Datei kommen die Produkte aus der Datei. Bitte nur den Produkt-Export hochladen, keine Kunden- oder Bestelldaten. Adresse oder Datei: eines von beiden muss da sein.</p>
+</fieldset>
+<fieldset>
+  <legend>Ihr neuer SmartShop</legend>
+  <label>Adresse Ihres neuen Shops * <input name="shop_url" required maxlength="200" placeholder="https://mein-laden.{{ s.smartshop_domain }}" value="{{ form.shop_url or '' }}"></label>
+  <label>API-Token * <input name="api_token" type="password" required maxlength="120" pattern="ssk_[A-Za-z0-9_-]+" title="Der Token beginnt mit ssk_" autocomplete="new-password" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="ssk_…"></label>
+  <p class="muted">So erhalten Sie den Token: im Shop-Admin unter „API-Token“ einen neuen Token mit allen drei Rechten und 30 Tagen Laufzeit erstellen. Felix speichert ihn verschlüsselt, nutzt ihn nur für diesen Auftrag und löscht ihn bei der Lieferung. Bitte widerrufen Sie ihn danach auch selbst.</p>
+</fieldset>
+<fieldset>
+  <legend>Angaben zum Unternehmen</legend>
+  <label>Firmenname * <input name="firma" required maxlength="200" value="{{ form.firma or '' }}"></label>
+  <label>Branche (optional) <input name="branche" maxlength="200" placeholder="z. B. Kunsthandwerk, Kaffeerösterei" value="{{ form.branche or '' }}"></label>
+  <label>Nicht übernehmen (optional) <input name="ausschliessen" maxlength="300" placeholder="Stichwörter im Produktnamen oder in der Kategorie, mit Komma getrennt" value="{{ form.ausschliessen or '' }}"></label>
+</fieldset>

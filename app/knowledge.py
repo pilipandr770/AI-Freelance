@@ -27,6 +27,8 @@ def services_text(s: Settings) -> str:
             lines.append(f"- {svc['title']} – {'Festpreis' if svc.get('instant_pay') else 'Richtpreis'} {price}. Was: {svc['short']} "
                          f"Ergebnis: {svc.get('deliverable', '')}{extra} Link: {b}/auftrag?service={key}")
         lines.append(HOW_ORDERS_WORK)
+        if "shop-umzug" in SERVICES:
+            lines += ["", _text("umzug")]
     own = offers.installed(s)
     if own:
         lines += ["", "Meine Angebote für Privatpersonen:"]
@@ -79,6 +81,13 @@ So läuft eine Bestellung (alles über E-Mail und die eigene Auftragsseite):
   (Adresse unter {b}/kontakt), mit der Auftragsnummer."""
 
 
+def _text(name: str) -> str:
+    """A knowledge text from app/knowledge_texts/<name>.md; {base} is this site's address."""
+    from pathlib import Path
+    from .config import settings
+    return (Path(__file__).parent / "knowledge_texts" / f"{name}.md").read_text(encoding="utf-8").strip().replace("{base}", settings.base_url)
+
+
 def partners_text() -> str:
     items = partners.active()
     if not items:
@@ -86,4 +95,6 @@ def partners_text() -> str:
     lines = ["Produkte meines Betreibers (nur auf Nachfrage, immer als „Werbung“ kennzeichnen):"]
     lines += [f"- {p['name']}: {p['what']} Code {p['code']}: {p['benefit']}. {p['url']}" for p in items]
     lines.append(partners.disclosure(items))
+    if any(p["key"] == "smartshop" for p in items):
+        lines += ["", _text("smartshop")]
     return "\n".join(lines)
