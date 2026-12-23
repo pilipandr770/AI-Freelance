@@ -340,6 +340,41 @@ class HoroskopOrder(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SponsorOrder(Base):
+    """A sponsored post on Felix's accounts, bought by a business. Paid in advance, checked by the owner, then
+    turned into approved drafts (labelled as advertising) that the owner schedules like any other draft."""
+
+    __tablename__ = "sponsor_orders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    # new (waiting for payment)|paid|running|review|approved|failed|rejected
+    status: Mapped[str] = mapped_column(String(32), default="new")
+    mode: Mapped[str] = mapped_column(String(16), default="own")  # own (client text) | felix (Felix writes)
+    customer_name: Mapped[str] = mapped_column(String(255))
+    customer_email: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(120))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    networks: Mapped[str] = mapped_column(String(255), default="")  # comma separated: facebook,instagram,threads,x,linkedin
+    brief: Mapped[str] = mapped_column(Text, default="")  # client text (own) or the brief for Felix
+    link_url: Mapped[str] = mapped_column(String(500), default="")
+    final_text: Mapped[str] = mapped_column(Text, default="")  # without the advertising label
+    images_json: Mapped[str] = mapped_column(Text, default="[]")
+    consents: Mapped[str] = mapped_column(String(255), default="")
+    consent_text_version: Mapped[str] = mapped_column(String(32), default="")
+    net_cents: Mapped[int] = mapped_column(Integer, default=0)
+    vat_cents: Mapped[int] = mapped_column(Integer, default=0)
+    gross_cents: Mapped[int] = mapped_column(Integer, default=0)
+    stripe_session_id: Mapped[str] = mapped_column(String(255), default="")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payment_ref: Mapped[str] = mapped_column(String(255), default="")
+    draft_ids: Mapped[str] = mapped_column(String(255), default="")
+    cost_json: Mapped[str] = mapped_column(Text, default="{}")
+    error: Mapped[str] = mapped_column(Text, default="")
+    owner_note: Mapped[str] = mapped_column(Text, default="")
+    erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class HoroskopMessage(Base):
     """Follow-up questions of the customer and the answers of Felix (AI) about the delivered report."""
 

@@ -391,3 +391,4 @@ select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(
 .brief-copy { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; background:var(--fog); padding:1rem 1.2rem; border-radius:12px; }
 @media (max-width: 860px) { .brief { grid-template-columns:minmax(0, 1fr); } .brief-chat { position:static; } .chat-log { height:18rem; } }
 @media (prefers-reduced-motion: reduce) { .filled { animation:none; border-color:var(--signal); } }
+.prewrap { white-space: pre-wrap; word-break: break-word; }

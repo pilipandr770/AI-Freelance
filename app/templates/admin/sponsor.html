@@ -1,0 +1,25 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Sponsoren-Posts – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Bereitschaft</h2>
+  <ul>
+    <li>Öffentlicher Verkauf: {% if enabled %}<span class="ok">offen</span>{% else %}<span class="error">geschlossen</span> (SPONSOR_ENABLED=true in .env; Sie selbst können <a href="/werbung">das Formular</a> schon testen){% endif %}</li>
+    <li>Stripe: {% if stripe_ready %}<span class="ok">eingerichtet</span>{% else %}<span class="error">STRIPE_* fehlt</span>{% endif %}</li>
+    <li>Preise je Veröffentlichung: eigener Text {{ price_own }} (SPONSOR_PRICE_OWN_CENTS), Felix schreibt {{ price_felix }} (SPONSOR_PRICE_FELIX_CENTS); Pakete {% for q, d in packs.items() %}{{ q }}x −{{ d }} %{% if not loop.last %}, {% endif %}{% endfor %} (PACKS in app/sponsor/routes.py)</li>
+  </ul>
+</section>
+<section class="card">
+  <h2>Bestellungen</h2>
+  <table>
+    <tr><th>#</th><th>Eingang</th><th>Firma</th><th>Variante</th><th>Anzahl</th><th>Preis</th><th>Status</th></tr>
+    {% for o in orders %}
+    <tr><td><a href="/admin/sponsor/{{ o.id }}">{{ o.id }}</a></td><td>{{ o.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+      <td>{{ o.company }}</td><td>{{ "Felix" if o.mode == "felix" else "eigener Text" }}</td><td>{{ o.quantity }}</td>
+      <td>{{ eur(o.gross_cents) }}</td><td><span class="status {{ o.status }}">{{ o.status }}</span></td></tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">Noch keine Bestellungen.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

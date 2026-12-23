@@ -58,7 +58,7 @@ def test_every_service_file_describes_itself():
 
 
 def test_switched_off_services_disappear_everywhere():
-    off = replace(settings, services_off=("dokumente", "horoskop"))
+    off = replace(settings, services_off=("dokumente", "horoskop", "sponsor"))
     assert "dokumente" not in catalog.load(off) and "ki-sichtbarkeit" in catalog.load(off)
     assert [o["key"] for o in offers.installed(off)] == ["gesetze"]
     text = knowledge.services_text(off)

@@ -162,6 +162,10 @@ class Settings:
     laws_api_url: str = field(default_factory=lambda: _env("LAWS_API_URL").rstrip("/"))
     gesetze_enabled: bool = field(default_factory=lambda: _env("GESETZE_ENABLED", "false").lower() == "true")
     gesetze_price_cents: int = field(default_factory=lambda: int(_env("GESETZE_PRICE_CENTS", "1499") or 1499))
+    # Sponsored posts on Felix's own accounts (app/sponsor). Closed until SPONSOR_ENABLED=true; prices in cents, adjustable here.
+    sponsor_enabled: bool = field(default_factory=lambda: _env("SPONSOR_ENABLED", "false").lower() == "true")
+    sponsor_price_own_cents: int = field(default_factory=lambda: int(_env("SPONSOR_PRICE_OWN_CENTS", "1900") or 1900))
+    sponsor_price_felix_cents: int = field(default_factory=lambda: int(_env("SPONSOR_PRICE_FELIX_CENTS", "2900") or 2900))
     horoskop_auto_deliver: bool = field(default_factory=lambda: _env("HOROSKOP_AUTO_DELIVER", "false").lower() == "true")
 
     def validate(self) -> None:

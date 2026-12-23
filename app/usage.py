@@ -26,6 +26,7 @@ TASKS: dict[str, tuple[str, str]] = {
     "carousel": ("Karussell-Texte", ""),
     "report": ("Berichte und Prüfungen für Kunden", ""),
     "documents": ("Dokumente und Präsentationen (Skills)", ""),
+    "sponsor": ("Texte für Sponsoren-Posts", ""),
     "gesetze": ("Gesetze-Bericht", ""),
 }
 SETTING_PREFIX = "model."

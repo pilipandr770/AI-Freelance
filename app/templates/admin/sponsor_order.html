@@ -1,0 +1,39 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Sponsoren-Post #{{ order.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin/sponsor">← Alle Sponsoren-Posts</a></p>
+  <h2>Sponsoren-Post #{{ order.id }} <span class="status {{ order.status }}">{{ order.status }}</span></h2>
+  <table>
+    <tr><th>Kunde</th><td>{{ order.customer_name }}, {{ order.customer_email }}</td></tr>
+    <tr><th>Firma</th><td>{{ order.company }}</td></tr>
+    <tr><th>Variante</th><td>{{ modes[order.mode] }}, {{ order.quantity }}x, {{ nets|join(", ") }}</td></tr>
+    <tr><th>Briefing / Kundentext</th><td><pre class="prewrap">{{ order.brief or "–" }}</pre></td></tr>
+    <tr><th>Link</th><td>{{ order.link_url or "–" }}</td></tr>
+    <tr><th>Preis</th><td>{{ price }} ({{ order.payment_ref or "unbezahlt" }})</td></tr>
+    <tr><th>Einwilligungen</th><td>{{ order.consents }} (Fassung {{ order.consent_text_version }})</td></tr>
+    <tr><th>Kundenlink</th><td><a href="/werbung/{{ order.token }}">/werbung/{{ order.token }}</a></td></tr>
+    {% if drafts %}<tr><th>Entwürfe</th><td>{% for d in drafts %}<a href="/admin/drafts/{{ d }}">#{{ d }}</a> {% endfor %}(dort Zeitpunkt planen)</td></tr>{% endif %}
+    {% if order.error %}<tr><th>Hinweis</th><td class="error">{{ order.error }}</td></tr>{% endif %}
+  </table>
+  {% if images %}<p>{% for i in images %}<img src="{{ image_url(i.name) }}" alt="Kundenbild" width="160" loading="lazy"> {% endfor %}</p>{% endif %}
+  <h3>Prüfen: Rechte, Wahrheit, verbotene Themen, Kennzeichnung</h3>
+  <pre class="prewrap">{{ preview }}</pre>
+  {% if order.status in ("review", "failed") %}
+  <form method="post" action="/admin/sponsor/{{ order.id }}/text">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Text (ohne Kennzeichnung und Link, beides setzt das System) <textarea name="text" rows="6">{{ order.final_text }}</textarea></label>
+    <button class="button">Text speichern</button>
+  </form>
+  {% endif %}
+  <div class="actions">
+    {% if order.status == "new" %}<form method="post" action="/admin/sponsor/{{ order.id }}/mark-paid" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Als bezahlt markieren (Test)</button></form>{% endif %}
+    {% if order.status == "failed" and order.mode == "felix" %}<form method="post" action="/admin/sponsor/{{ order.id }}/rerun" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Text neu schreiben</button></form>{% endif %}
+    {% if order.status == "review" %}<form method="post" action="/admin/sponsor/{{ order.id }}/approve" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Freigeben: {{ order.quantity }} Entwurf/Entwürfe anlegen</button></form>{% endif %}
+    {% if order.status not in ("approved", "rejected") %}<form method="post" action="/admin/sponsor/{{ order.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="note" placeholder="Grund (sieht der Kunde)"><button class="danger">Ablehnen</button></form>{% endif %}
+  </div>
+  {% if order.status == "rejected" and order.payment_ref %}<p class="error">Bezahlt: bitte die Zahlung selbst in Stripe erstatten. Felix hat dazu keinen Zugriff.</p>{% endif %}
+  {% if order.status in ("approved", "rejected", "failed") and not order.erased_at %}<form method="post" action="/admin/sponsor/{{ order.id }}/erase" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Daten löschen (Kundenwunsch)</button></form>{% endif %}
+  {% if order.erased_at %}<p class="muted">Persönliche Daten gelöscht am {{ order.erased_at.strftime("%d.%m.%Y") }}.</p>{% endif %}
+</section>
+{% endblock %}

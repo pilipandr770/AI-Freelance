@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Ihr Sponsoren-Post – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Ihr Sponsoren-Post</h1>
+  <p class="muted">Bestellung #{{ order.id }} · {{ order.company }} · {{ order.quantity }}x · {{ nets|join(", ") }} · {{ price }}</p>
+  {% if order.status == "new" %}
+    <p>{{ info }}</p>
+    <form method="post" action="/werbung/{{ order.token }}/bezahlen"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="button primary" type="submit">Jetzt bezahlen ({{ price }})</button></form>
+  {% else %}
+    <p role="status">{% if just_paid %}Danke, die Zahlung ist angekommen. {% endif %}{{ info }}{% if order.status == "rejected" and order.owner_note %} Grund: {{ order.owner_note }}{% endif %}</p>
+    {% if order.status == "failed" %}<p>Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a></p>{% endif %}
+  {% endif %}
+  {% if preview and order.status in ("review", "approved") %}
+    <h2>So erscheint Ihr Post</h2>
+    <pre class="prewrap">{{ preview }}</pre>
+  {% endif %}
+  <p class="muted">Jeder Post wird als Anzeige gekennzeichnet und vor der Veröffentlichung von einem Menschen geprüft.</p>
+</article>
+{% endblock %}
