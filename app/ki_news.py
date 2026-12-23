@@ -220,7 +220,10 @@ def find(db: Session, slot: int, now: datetime, *, http: httpx.Client | None = N
             return None
         http = http or httpx.Client(timeout=20, follow_redirects=False)
         if write is None:
-            from .orders.claude_run import write_report as write
+            from functools import partial
+
+            from .orders.claude_run import write_report
+            write = partial(write_report, task="ki_news")
         items = candidates(db, now, http)
         recent = db.scalars(select(EditorialPost.topic).order_by(EditorialPost.id.desc()).limit(12)).all()
         for _ in range(2):  # a page that cannot be read gets one replacement

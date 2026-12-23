@@ -134,6 +134,8 @@ class Settings:
     video_max_mb: int = field(default_factory=lambda: int(_env("VIDEO_MAX_MB", "90") or 90))
     openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY", ""))
     openai_transcribe_model: str = field(default_factory=lambda: _env("OPENAI_TRANSCRIBE_MODEL", "whisper-1") or "whisper-1")
+    # Estimated cost of one transcribed voice message in USD (whisper-1: 0.006 per minute, ~30 s per clip)
+    voice_usd_per_clip: float = field(default_factory=lambda: float(_env("VOICE_USD_PER_CLIP", "0.003") or 0.003))
     voice_max_mb: int = field(default_factory=lambda: int(_env("VOICE_MAX_MB", "10") or 10))
     voice_per_hour: int = field(default_factory=lambda: int(_env("VOICE_PER_HOUR", "30") or 30))
     inbox_auto_max_per_hour: int = field(default_factory=lambda: int(_env("INBOX_AUTO_MAX_PER_HOUR", "20") or 20))

@@ -23,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from .config import settings
 from .db import SessionLocal, get_db
 from .main import app, current_owner, render, require_csrf
+from . import usage as api_usage
 from .models import Owner, ProjectRequest, Setting
 from .orders import mailer
 from .persona import current as persona
@@ -159,9 +160,10 @@ def ask(turns: list[dict], brief: dict, client: anthropic.Anthropic | None = Non
     prompt = (f"<formular>\n{json.dumps(brief, ensure_ascii=False, indent=1)}\n</formular>\n\n"
               f"<gespraech>\n{talk}\n</gespraech>\n\nAntworte auf die letzte Nachricht der Person.")
     msg = client.beta.messages.create(
-        model=settings.claude_model, max_tokens=4000, system=_system(), messages=[{"role": "user", "content": prompt}],
+        model=api_usage.model_for("entwickler", settings), max_tokens=4000, system=_system(), messages=[{"role": "user", "content": prompt}],
         thinking={"type": "adaptive"}, output_config={"effort": "low"},
         betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    api_usage.record_message("entwickler", msg, settings)
     if msg.stop_reason == "refusal":
         return {"reply": "Dabei kann ich nicht helfen. Beschreiben Sie mir gern Ihr eigenes Vorhaben.", "brief": {},
                 "done": False}

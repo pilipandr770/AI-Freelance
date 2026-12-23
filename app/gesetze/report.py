@@ -59,7 +59,7 @@ def _json(text: str) -> dict:
 
 
 def plan(situation: str, settings: Settings, client: anthropic.Anthropic | None = None) -> dict:
-    text, _ = write_report(RDG_RULES, PLAN_PROMPT.format(situation=situation), settings, client=client, max_tokens=4000)
+    text, _ = write_report(RDG_RULES, PLAN_PROMPT.format(situation=situation), settings, client=client, max_tokens=4000, task="gesetze")
     data = _json(text)
     queries = [str(q).strip()[:200] for q in data.get("queries") or [] if str(q).strip()][:6]
     if not queries:
@@ -73,7 +73,7 @@ def write(situation: str, language: str, hits: list[dict], settings: Settings,
     sections = "\n\n".join(f"[{i}] {h['law']} {h['enbez']} {h['titel']}\n{h['text'][:4000]}"
                            for i, h in enumerate(hits, 1))
     text, usage = write_report(RDG_RULES, WRITE_PROMPT.format(situation=situation, sections=sections, language=language),
-                               settings, client=client, max_tokens=16000)
+                               settings, client=client, max_tokens=16000, task="gesetze")
     data = _json(text)
     by_n = {}
     for s in data.get("sections") or []:

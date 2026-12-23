@@ -702,3 +702,4 @@ from . import schedule as _schedule  # noqa: E402,F401
 from . import konto as _konto  # noqa: E402,F401
 from . import redaktion as _redaktion  # noqa: E402,F401
 from . import entwickler as _entwickler  # noqa: E402,F401
+from . import usage_routes as _usage_routes  # noqa: E402,F401

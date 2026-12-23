@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import anthropic
 
 from ..config import Settings
+from .. import usage as api_usage
 from . import personas as pp
 from .claude_run import write_report
 from .pricing import api_cost_usd
@@ -138,9 +139,10 @@ def ask_persona(client, settings: Settings, persona: pp.Persona, offer: str, fea
     user = f"# Dein Steckbrief (fiktive Person)\n{persona.sheet()}\n\n{questionnaire(features, price_known)}"
     for _ in (1, 2):
         msg = client.beta.messages.create(
-            model=settings.claude_model, max_tokens=4000, system=system, messages=[{"role": "user", "content": user}],
+            model=api_usage.model_for("panel_persona", settings), max_tokens=4000, system=system, messages=[{"role": "user", "content": user}],
             thinking={"type": "adaptive"}, output_config={"effort": "low"},
             betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        api_usage.record_message("panel_persona", msg, settings)
         u = msg.usage
         usage["input_tokens"] += u.input_tokens or 0
         usage["output_tokens"] += u.output_tokens or 0

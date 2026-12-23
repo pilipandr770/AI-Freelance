@@ -14,6 +14,7 @@ import anthropic
 from PIL import Image
 
 from ..config import Settings
+from .. import usage as api_usage
 from . import uploads
 from .pricing import api_cost_usd
 
@@ -209,11 +210,12 @@ def run(inputs: dict, settings: Settings, client: anthropic.Anthropic | None = N
         file_ids: list[str] = []
         for _ in range(8):  # long skill runs pause; continue them in the same container
             with client.beta.messages.stream(
-                    model=settings.claude_model, max_tokens=32000, system=system, messages=messages,
+                    model=api_usage.model_for("documents", settings), max_tokens=32000, system=system, messages=messages,
                     container=container, tools=[{"type": "code_execution_20260521", "name": "code_execution"}],
                     thinking={"type": "adaptive"}, output_config={"effort": "high"},
                     betas=["server-side-fallback-2026-07-01"], fallbacks="default") as stream:
                 msg = stream.get_final_message()
+            api_usage.record_message("documents", msg, settings)
             u = msg.usage
             totals["input_tokens"] += u.input_tokens or 0
             totals["output_tokens"] += u.output_tokens or 0
