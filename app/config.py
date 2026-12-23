@@ -84,6 +84,10 @@ class Settings:
     # Uploaded client images (Docker volume)
     data_dir: str = field(default_factory=lambda: _env("DATA_DIR", "/srv/data"))
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
+    # Spending ceiling for all paid API calls (EUR, estimates from the ledger in api_usage). 0 = no ceiling.
+    # At 80 % the owner gets an e-mail, at 100 % new paid calls are refused until the next day / month.
+    api_daily_cap_eur: float = field(default_factory=lambda: float(_env("API_DAILY_CAP_EUR", "25") or 0))
+    api_monthly_cap_eur: float = field(default_factory=lambda: float(_env("API_MONTHLY_CAP_EUR", "150") or 0))
     claude_model: str = field(default_factory=lambda: _env("CLAUDE_MODEL", "claude-opus-5-5"))
     # Stripe: use a restricted key that may only create Checkout Sessions (no refunds/payouts)
     stripe_secret_key: str = field(default_factory=lambda: _env("STRIPE_SECRET_KEY"))

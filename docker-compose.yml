@@ -13,14 +13,29 @@ services:
       interval: 5s
       retries: 10
 
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dbbackups:/backups
+      - ./tools/backup/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
   app:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://felix:${POSTGRES_PASSWORD}@db:5432/felix
+      BACKUP_DIR: /backups
     volumes:
       - appdata:/srv/data   # uploaded client images
+      - dbbackups:/backups:ro   # the app only checks that the nightly dump exists (app/monitor.py)
     depends_on:
       db:
         condition: service_healthy
@@ -39,3 +54,4 @@ networks:
 volumes:
   pgdata:
   appdata:
+  dbbackups:

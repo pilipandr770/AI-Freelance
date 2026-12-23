@@ -14,6 +14,9 @@
   <p>Geschätzt nach Listenpreisen (Tokens, Suchen, Bilder), nicht nach Rechnung der Anbieter. Die Erfassung beginnt mit dem Tag, an dem diese Seite live ging.</p>
   <table><tr>{% for name, v in periods %}<th>{{ name }}</th>{% endfor %}</tr>
   <tr>{% for name, v in periods %}<td><strong>{{ eur(v[0]) }}</strong><br>{{ v[1] }} Aufrufe</td>{% endfor %}</tr></table>
+  <p>Limit: {% if caps[0] %}{{ eur(caps[0]) }} pro Tag{% else %}kein Tageslimit{% endif %}, {% if caps[1] %}{{ eur(caps[1]) }} pro Monat{% else %}kein Monatslimit{% endif %}
+  (<code>API_DAILY_CAP_EUR</code>, <code>API_MONTHLY_CAP_EUR</code> in der .env). Bei 80 % kommt eine E-Mail, bei 100 % stoppen neue bezahlte KI-Aufrufe.</p>
+  <p>Datenbank-Sicherung: {% if backup[0] %}<span class="ok">in Ordnung</span>{% else %}<span class="error">Problem</span>{% endif %} ({{ backup[1] }})</p>
 </section>
 <section class="card">
   {{ table("Dieser Monat nach Anbieter", by_provider, "Anbieter") }}

@@ -155,6 +155,7 @@ def clean_brief(raw) -> dict:
 
 
 def ask(turns: list[dict], brief: dict, client: anthropic.Anthropic | None = None) -> dict:
+    api_usage.check_budget("entwickler", settings)
     client = client or anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=60, max_retries=1)
     talk = "\n".join(f"{'Person' if t['role'] == 'user' else 'Du'}: {t['text']}" for t in turns)
     prompt = (f"<formular>\n{json.dumps(brief, ensure_ascii=False, indent=1)}\n</formular>\n\n"

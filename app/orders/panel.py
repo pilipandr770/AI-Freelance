@@ -138,6 +138,7 @@ def ask_persona(client, settings: Settings, persona: pp.Persona, offer: str, fea
                "cache_control": {"type": "ephemeral"}}]  # identical for all personas: cached after the first calls
     user = f"# Dein Steckbrief (fiktive Person)\n{persona.sheet()}\n\n{questionnaire(features, price_known)}"
     for _ in (1, 2):
+        api_usage.check_budget("panel_persona", settings)
         msg = client.beta.messages.create(
             model=api_usage.model_for("panel_persona", settings), max_tokens=4000, system=system, messages=[{"role": "user", "content": user}],
             thinking={"type": "adaptive"}, output_config={"effort": "low"},

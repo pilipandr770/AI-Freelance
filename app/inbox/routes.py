@@ -429,6 +429,11 @@ def sweep() -> None:
     except Exception:
         log.exception("scheduled publishing failed")
     try:
+        from .. import monitor
+        monitor.tick()
+    except Exception:
+        log.exception("monitor failed")
+    try:
         from .. import redaktion
         redaktion.tick()
     except Exception:
