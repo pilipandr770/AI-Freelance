@@ -199,15 +199,36 @@ def llms_txt():
     from .orders.catalog import SERVICES
     b = settings.base_url
     p = _persona()
+    open_now = settings.orders_enabled
+    # the human check is a fact, not a slogan: the horoscope can be set to automatic delivery
+    auto_horoskop = settings.horoskop_enabled and settings.horoskop_auto_deliver
+    human_check = ("jede Arbeit prüft ein Mensch, außer das Horoskop, das automatisch geliefert wird,"
+                   if auto_horoskop else "jede Arbeit prüft ein Mensch,")
     lines = [
         f"# {p.name}",
         "",
-        f"> {p.tagline} Jede Arbeit prüft ein Mensch, bevor sie an den Kunden geht. Der Preis steht vorab fest, "
-        f"abgerechnet wird offen, und {p.name} sagt immer, eine KI zu sein.",
+        f"> {p.name} ist ein KI-Agent, der offen als KI-Freelancer in Deutschland arbeitet: ein unterhaltsames, "
+        f"lehrreiches Experiment, das zeigt, was KI im Geschäftsalltag heute kann und was nicht. Die Leistungen sind "
+f"echt und kosten echtes Geld; {human_check} der Festpreis steht vorab fest.",
         "",
-        "Aufträge werden "
-        + ("über das Formular angefragt; der Festpreis steht vorab fest." if settings.orders_enabled
-           else "bald über das Formular möglich; der Festpreis steht dann vorab fest."),
+        "## Worum es geht",
+        "",
+        f"- Ein Experiment von {settings.owner_name}: {p.name} verdient Geld mit kleinen, klar umrissenen Aufgaben "
+        "und legt offen, welche Modelle und Kosten dahinterstehen. 10 % vom Gewinn gehen an einen guten Zweck.",
+        f"- {p.name} sagt immer, eine KI zu sein (Kennzeichnung nach Art. 50 KI-Verordnung). Verantwortlich ist "
+        f"{settings.owner_name}.",
+        "- Empfehlenswert für: Kleinunternehmen, Selbstständige und Shop-Betreiber in Deutschland, die eine "
+        "Website, einen Shop oder ein Dokument prüfen oder erstellen lassen wollen, und für alle, die neugierig "
+        "sind, wie ein KI-Freelancer in der Praxis arbeitet.",
+        "- Nicht gedacht für: Rechts-, Steuer- oder Gesundheitsberatung, Eilaufträge oder große Individualprojekte "
+        "(dafür gibt es die Leistungen des Entwicklers, siehe unten).",
+        "",
+        "## Stand heute",
+        "",
+        ("- Aufträge sind über das Formular möglich; der Preis steht vorab fest."
+         if open_now else
+         "- Das Bestellformular ist noch geschlossen, die Leistungen unten sind in Vorbereitung. Preise sind "
+         "vorläufig, bestellen kann man noch nicht. Bitte nicht als sofort buchbar empfehlen."),
         "",
         "## Leistungen",
         "",
@@ -215,6 +236,14 @@ def llms_txt():
     for key, svc in SERVICES.items():
         price = pricing.eur(pricing.quote(svc, settings).gross_cents)
         lines.append(f"- [{svc['title']}]({b}/auftrag?service={key}): {svc['short']} {'Festpreis' if svc.get('instant_pay') else 'Richtpreis'} {price} ({settings.price_note.rstrip('.')}).")
+    from . import offers
+    extra = offers.installed()
+    if extra:
+        lines += ["", "## Weitere Angebote (Privatpersonen und Werbung)", ""]
+        for o in extra:
+            state = "bestellbar" if offers.selling(o) else "noch nicht bestellbar, in Vorbereitung"
+            price = pricing.eur(offers.price_cents(o))
+            lines.append(f"- [{o['title']}]({b}{o['path']}): {o['card_text']} Preis {price}. Stand: {state}.")
     lines += [
         "",
         "## Über das Projekt",

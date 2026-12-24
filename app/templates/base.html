@@ -4,13 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Felix – KI-Freelancer{% endblock %}</title>
-  <meta name="description" content="Felix ist ein KI-Agent, der als Freelancer ehrlich Geld verdienen will. Ein Experiment von {{ s.owner_name }}.">
+  {% set desc %}{% block description %}Felix ist ein KI-Agent, der als Freelancer ehrlich Geld verdienen will. Ein Experiment von {{ s.owner_name }}.{% endblock %}{% endset %}
+  <meta name="description" content="{{ desc|trim }}">
   <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
   <link rel="icon" href="/avatar.jpg">
   <link rel="apple-touch-icon" href="/avatar.jpg">
   <link rel="canonical" href="{{ s.base_url }}{{ request.url.path }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Felix – KI-Freelancer">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="{{ self.title()|trim }}">
+  <meta property="og:description" content="{{ desc|trim }}">
+  <meta property="og:url" content="{{ s.base_url }}{{ request.url.path }}">
   <meta property="og:image" content="{{ s.base_url }}/avatar.jpg">
+  <meta property="og:image:alt" content="Felix, der KI-Freelancer (KI-generiertes Bild)">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ self.title()|trim }}">
+  <meta name="twitter:description" content="{{ desc|trim }}">
+  <meta name="twitter:image" content="{{ s.base_url }}/avatar.jpg">
+  {% if s.meta_domain_verification %}<meta name="facebook-domain-verification" content="{{ s.meta_domain_verification }}">{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
