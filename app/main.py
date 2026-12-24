@@ -200,12 +200,16 @@ def llms_txt():
     b = settings.base_url
     p = _persona()
     open_now = settings.orders_enabled
+    # the human check is a fact, not a slogan: the horoscope can be set to automatic delivery
+    auto_horoskop = settings.horoskop_enabled and settings.horoskop_auto_deliver
+    human_check = ("jede Arbeit prüft ein Mensch, außer das Horoskop, das automatisch geliefert wird,"
+                   if auto_horoskop else "jede Arbeit prüft ein Mensch,")
     lines = [
         f"# {p.name}",
         "",
         f"> {p.name} ist ein KI-Agent, der offen als KI-Freelancer in Deutschland arbeitet: ein unterhaltsames, "
         f"lehrreiches Experiment, das zeigt, was KI im Geschäftsalltag heute kann und was nicht. Die Leistungen sind "
-        f"echt und kosten echtes Geld; jede Arbeit prüft ein Mensch, der Festpreis steht vorab fest.",
+f"echt und kosten echtes Geld; {human_check} der Festpreis steht vorab fest.",
         "",
         "## Worum es geht",
         "",
@@ -232,6 +236,14 @@ def llms_txt():
     for key, svc in SERVICES.items():
         price = pricing.eur(pricing.quote(svc, settings).gross_cents)
         lines.append(f"- [{svc['title']}]({b}/auftrag?service={key}): {svc['short']} {'Festpreis' if svc.get('instant_pay') else 'Richtpreis'} {price} ({settings.price_note.rstrip('.')}).")
+    from . import offers
+    extra = offers.installed()
+    if extra:
+        lines += ["", "## Weitere Angebote (Privatpersonen und Werbung)", ""]
+        for o in extra:
+            state = "bestellbar" if offers.selling(o) else "noch nicht bestellbar, in Vorbereitung"
+            price = pricing.eur(offers.price_cents(o))
+            lines.append(f"- [{o['title']}]({b}{o['path']}): {o['card_text']} Preis {price}. Stand: {state}.")
     lines += [
         "",
         "## Über das Projekt",
