@@ -97,3 +97,30 @@ def test_home_is_cinematic_and_says_where_felix_answers(client):
     assert "Instagram" in home and "Hier gibt es nur Beiträge" in home
     assert "KI-Antworten" in home  # X and LinkedIn: posts only
     assert client.get("/impressum").text.count('class="cine"') == 0  # legal pages keep the light layout
+
+
+def test_no_pixel_no_banner_and_strict_csp(client):
+    r = client.get("/")
+    assert "cookie-banner" not in r.text and "fbevents" not in r.text
+    assert "connect.facebook.net" not in r.headers["content-security-policy"]
+    assert "Wir verwenden keine Analyse- oder Werbe-Tracker" in client.get("/datenschutz").text
+
+
+def test_pixel_only_behind_consent_banner(client, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(type(settings), "meta_pixel_id", property(lambda self: "123456789"), raising=False)
+    r = client.get("/")
+    assert 'id="cookie-banner"' in r.text and 'data-pixel="123456789"' in r.text
+    assert 'data-consent="no"' in r.text and 'data-consent="yes"' in r.text
+    assert "fbevents.js" not in r.text and "fbq(" not in r.text  # nothing loads before the visitor agrees
+    assert "script-src 'self' https://connect.facebook.net" in r.headers["content-security-policy"]
+    d = client.get("/datenschutz").text
+    assert 'id="meta-pixel"' in d and "Art. 26 DSGVO" in d
+    assert "fbevents.js" in client.get("/static/js/consent.js").text
+
+
+def test_og_image_is_1200x630(client):
+    from io import BytesIO
+    from PIL import Image
+    assert Image.open(BytesIO(client.get("/static/felix-og.jpg").content)).size == (1200, 630)
+    assert "/static/felix-og.jpg" in client.get("/").text

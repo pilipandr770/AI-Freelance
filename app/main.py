@@ -102,10 +102,14 @@ async def security_headers(request: Request, call_next):
         response.headers.setdefault("X-Robots-Tag", "noindex")
     if request.url.path.startswith("/konto"):
         response.headers.setdefault("Cache-Control", "no-store")
-    response.headers.setdefault("Content-Security-Policy", (
-        "default-src 'self'; img-src 'self' https: data:; style-src 'self'; form-action 'self' https:; "
-        "frame-ancestors 'none'"
-    ))
+    if settings.meta_pixel_id:  # the pixel script itself only runs after consent (static/js/consent.js)
+        csp = ("default-src 'self'; script-src 'self' https://connect.facebook.net; img-src 'self' https: data:; "
+               "style-src 'self'; connect-src 'self' https://www.facebook.com https://connect.facebook.net; "
+               "form-action 'self' https:; frame-ancestors 'none'")
+    else:
+        csp = ("default-src 'self'; img-src 'self' https: data:; style-src 'self'; form-action 'self' https:; "
+               "frame-ancestors 'none'")
+    response.headers.setdefault("Content-Security-Policy", csp)
     return response
 
 
