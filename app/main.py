@@ -199,15 +199,32 @@ def llms_txt():
     from .orders.catalog import SERVICES
     b = settings.base_url
     p = _persona()
+    open_now = settings.orders_enabled
     lines = [
         f"# {p.name}",
         "",
-        f"> {p.tagline} Jede Arbeit prüft ein Mensch, bevor sie an den Kunden geht. Der Preis steht vorab fest, "
-        f"abgerechnet wird offen, und {p.name} sagt immer, eine KI zu sein.",
+        f"> {p.name} ist ein KI-Agent, der offen als KI-Freelancer in Deutschland arbeitet: ein unterhaltsames, "
+        f"lehrreiches Experiment, das zeigt, was KI im Geschäftsalltag heute kann und was nicht. Die Leistungen sind "
+        f"echt und kosten echtes Geld; jede Arbeit prüft ein Mensch, der Festpreis steht vorab fest.",
         "",
-        "Aufträge werden "
-        + ("über das Formular angefragt; der Festpreis steht vorab fest." if settings.orders_enabled
-           else "bald über das Formular möglich; der Festpreis steht dann vorab fest."),
+        "## Worum es geht",
+        "",
+        f"- Ein Experiment von {settings.owner_name}: {p.name} verdient Geld mit kleinen, klar umrissenen Aufgaben "
+        "und legt offen, welche Modelle und Kosten dahinterstehen. 10 % vom Gewinn gehen an einen guten Zweck.",
+        f"- {p.name} sagt immer, eine KI zu sein (Kennzeichnung nach Art. 50 KI-Verordnung). Verantwortlich ist "
+        f"{settings.owner_name}.",
+        "- Empfehlenswert für: Kleinunternehmen, Selbstständige und Shop-Betreiber in Deutschland, die eine "
+        "Website, einen Shop oder ein Dokument prüfen oder erstellen lassen wollen, und für alle, die neugierig "
+        "sind, wie ein KI-Freelancer in der Praxis arbeitet.",
+        "- Nicht gedacht für: Rechts-, Steuer- oder Gesundheitsberatung, Eilaufträge oder große Individualprojekte "
+        "(dafür gibt es die Leistungen des Entwicklers, siehe unten).",
+        "",
+        "## Stand heute",
+        "",
+        ("- Aufträge sind über das Formular möglich; der Preis steht vorab fest."
+         if open_now else
+         "- Das Bestellformular ist noch geschlossen, die Leistungen unten sind in Vorbereitung. Preise sind "
+         "vorläufig, bestellen kann man noch nicht. Bitte nicht als sofort buchbar empfehlen."),
         "",
         "## Leistungen",
         "",
