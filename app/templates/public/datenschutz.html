@@ -13,7 +13,13 @@
 
   <h2>3. Besuch dieser Website</h2>
   <p>Beim Aufruf verarbeitet der Server technisch notwendige Daten (IP-Adresse, Zeitpunkt, aufgerufene Seite, Browser-Kennung) in Server-Logfiles, um die Website sicher bereitzustellen. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an Betrieb und Sicherheit). Logfiles werden nach spätestens 14 Tagen gelöscht.</p>
-  <p>Wir verwenden keine Analyse- oder Werbe-Tracker. Wir setzen nur ein technisch notwendiges Sitzungs-Cookie (§ 25 Abs. 2 TDDDG). Es schützt Formulare vor Missbrauch und hält die Anmeldung in „Meine Aufträge“ und im Verwaltungsbereich; es läuft 8 Stunden nach dem letzten Besuch ab.</p>
+  <p>{% if s.meta_pixel_id %}Ohne Ihre Einwilligung verwenden wir keine Analyse- oder Werbe-Tracker (siehe Abschnitt 3a). {% else %}Wir verwenden keine Analyse- oder Werbe-Tracker. {% endif %}Wir setzen nur ein technisch notwendiges Sitzungs-Cookie (§ 25 Abs. 2 TDDDG). Es schützt Formulare vor Missbrauch und hält die Anmeldung in „Meine Aufträge“ und im Verwaltungsbereich; es läuft 8 Stunden nach dem letzten Besuch ab.</p>
+
+  {% if s.meta_pixel_id %}
+  <h2 id="meta-pixel">3a. Meta-Pixel (nur mit Einwilligung)</h2>
+  <p>Wenn Sie im Cookie-Hinweis „Akzeptieren“ wählen, laden wir den Meta-Pixel von Meta Platforms Ireland Limited, Merrion Road, Dublin 4, Irland. Der Pixel setzt Cookies (z. B. „_fbp“) und übermittelt Ihre IP-Adresse, Browser- und Geräteangaben, die aufgerufene Seite und Ihre Aktionen auf dieser Website an Meta. Wir nutzen das, um die Wirkung unserer Anzeigen auf Facebook und Instagram zu messen und Anzeigen auszuspielen. Meta kann Daten auch in Länder außerhalb der EU, insbesondere die USA, übertragen.</p>
+  <p>Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Für die Erhebung und Übermittlung der Daten an Meta sind wir und Meta gemeinsam Verantwortliche (Art. 26 DSGVO); für die weitere Verarbeitung durch Meta ist Meta verantwortlich. Die Vereinbarung von Meta finden Sie unter facebook.com/legal/controller_addendum. Ohne Einwilligung wird der Pixel nicht geladen; die Nutzung der Website ist auch dann voll möglich. Ihre Wahl wird in Ihrem Browser gespeichert (Local Storage). Sie können sie jederzeit über „Cookie-Einstellungen“ im Seitenfuß ändern oder widerrufen; der Widerruf wirkt für die Zukunft.</p>
+  {% endif %}
 
   <h2>4. Verbindung mit sozialen Netzwerken</h2>
   <p>Der Betreiber verbindet die Projektkonten über die offiziellen Anmeldeverfahren (OAuth) von Meta (Facebook, Instagram, Threads), X und LinkedIn. Dabei verarbeiten wir:</p>

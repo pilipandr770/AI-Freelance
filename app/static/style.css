@@ -406,3 +406,13 @@ select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(
 @media (max-width: 860px) { .brief { grid-template-columns:minmax(0, 1fr); } .brief-chat { position:static; } .chat-log { height:18rem; } }
 @media (prefers-reduced-motion: reduce) { .filled { animation:none; border-color:var(--signal); } }
 .prewrap { white-space: pre-wrap; word-break: break-word; }
+
+/* Cookie banner (only rendered when META_PIXEL_ID is set) */
+.cookie-banner { position:fixed; left:1rem; right:1rem; bottom:1rem; max-width:44rem; margin:0 auto; z-index:50;
+  background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:14px; padding:1.1rem 1.3rem;
+  box-shadow:0 12px 40px rgba(20,32,58,.3); }
+.cookie-banner[hidden] { display:none; }
+.cookie-banner h2 { font-size:var(--step-1); margin:0 0 .4rem; }
+.cookie-banner p { margin:0 0 .9rem; font-size:.95rem; line-height:1.5; }
+.cookie-actions { display:flex; gap:.7rem; flex-wrap:wrap; }
+.cookie-actions .button { flex:1 1 9rem; cursor:pointer; }

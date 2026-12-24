@@ -21,6 +21,8 @@ class Settings:
     owner_street: str = field(default_factory=lambda: _env("OWNER_STREET", "Bergmannweg 16"))
     owner_city: str = field(default_factory=lambda: _env("OWNER_CITY", "65934 Frankfurt am Main"))
     # Optional: Meta domain verification code (Business settings > Brand safety > Domains); empty = no tag
+    # Meta Pixel (numeric ID from Events Manager). Empty = no pixel and no cookie banner. Loaded only after consent.
+    meta_pixel_id: str = field(default_factory=lambda: (_env("META_PIXEL_ID", "") if _env("META_PIXEL_ID", "").isdigit() else ""))
     meta_domain_verification: str = field(default_factory=lambda: _env("META_DOMAIN_VERIFICATION", ""))
     owner_email: str = field(default_factory=lambda: _env("OWNER_EMAIL", "info@andrii-it.de"))
     owner_phone: str = field(default_factory=lambda: _env("OWNER_PHONE", "+49 160 95030120"))

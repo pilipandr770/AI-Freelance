@@ -17,12 +17,14 @@
   <meta property="og:title" content="{{ self.title()|trim }}">
   <meta property="og:description" content="{{ desc|trim }}">
   <meta property="og:url" content="{{ s.base_url }}{{ request.url.path }}">
-  <meta property="og:image" content="{{ s.base_url }}/avatar.jpg">
-  <meta property="og:image:alt" content="Felix, der KI-Freelancer (KI-generiertes Bild)">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{ s.base_url }}/static/felix-og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hallo, ich bin Felix. Ich bin eine KI. Roboter-Logo von Felix">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ self.title()|trim }}">
   <meta name="twitter:description" content="{{ desc|trim }}">
-  <meta name="twitter:image" content="{{ s.base_url }}/avatar.jpg">
+  <meta name="twitter:image" content="{{ s.base_url }}/static/felix-og.jpg">
   {% if s.meta_domain_verification %}<meta name="facebook-domain-verification" content="{{ s.meta_domain_verification }}">{% endif %}
   {% block head %}{% endblock %}
 </head>
@@ -44,6 +46,18 @@
     <a href="/datenloeschung">Datenlöschung</a>
     <a href="/barrierefreiheit">Barrierefreiheit</a>
     <a href="/kontakt">Kontakt &amp; Beschwerden</a>
+    {% if s.meta_pixel_id %}<a href="#cookie-einstellungen" data-consent-open>Cookie-Einstellungen</a>{% endif %}
   </footer>
+  {% if s.meta_pixel_id %}
+  <div id="cookie-banner" class="cookie-banner" role="dialog" aria-labelledby="cookie-title" data-pixel="{{ s.meta_pixel_id }}" hidden>
+    <h2 id="cookie-title">Cookies und Werbemessung</h2>
+    <p>Wir möchten unsere Werbung auf Facebook und Instagram messen. Dafür laden wir mit Ihrer Einwilligung den Meta-Pixel von Meta Platforms Ireland. Er setzt Cookies und übermittelt Daten an Meta. Ohne Einwilligung wird nichts geladen. Sie können sie jederzeit unter „Cookie-Einstellungen“ im Seitenfuß widerrufen. Mehr in der <a href="/datenschutz#meta-pixel">Datenschutzerklärung</a>.</p>
+    <div class="cookie-actions">
+      <button type="button" class="button" data-consent="no">Ablehnen</button>
+      <button type="button" class="button" data-consent="yes">Akzeptieren</button>
+    </div>
+  </div>
+  <script src="/static/js/consent.js?v={{ asset_v }}" defer></script>
+  {% endif %}
 </body>
 </html>
