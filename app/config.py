@@ -20,6 +20,8 @@ class Settings:
     owner_name: str = field(default_factory=lambda: _env("OWNER_NAME", "Andrii Pylypchuk"))
     owner_street: str = field(default_factory=lambda: _env("OWNER_STREET", "Bergmannweg 16"))
     owner_city: str = field(default_factory=lambda: _env("OWNER_CITY", "65934 Frankfurt am Main"))
+    # Optional: Meta domain verification code (Business settings > Brand safety > Domains); empty = no tag
+    meta_domain_verification: str = field(default_factory=lambda: _env("META_DOMAIN_VERIFICATION", ""))
     owner_email: str = field(default_factory=lambda: _env("OWNER_EMAIL", "info@andrii-it.de"))
     owner_phone: str = field(default_factory=lambda: _env("OWNER_PHONE", "+49 160 95030120"))
     hosting_provider: str = field(default_factory=lambda: _env("HOSTING_PROVIDER", "[Hosting-Anbieter in .env eintragen]"))
