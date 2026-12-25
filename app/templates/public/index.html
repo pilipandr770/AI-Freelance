@@ -149,7 +149,7 @@
 
 {% macro offer_card(c) %}
     <li>
-      <a class="offer-card{% if c.soon %} soon{% endif %}" href="{{ c.url }}"{% if c.external %} rel="sponsored noopener" target="_blank"{% endif %}>
+      <a class="offer-card{% if c.soon %} soon{% endif %}" href="{{ c.url }}"{% if c.external %} rel="{% if c.ad %}sponsored {% endif %}noopener" target="_blank"{% endif %}>
         {% if c.ad %}<span class="offer-tag">Werbung</span>{% elif c.soon %}<span class="offer-tag">bald</span>{% endif %}
         <span class="offer-icon" aria-hidden="true">{{ c.icon }}</span>
         <strong class="offer-title">{{ c.title }}</strong>
