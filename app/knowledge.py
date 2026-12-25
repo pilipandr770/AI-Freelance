@@ -36,6 +36,8 @@ def services_text(s: Settings) -> str:
             status = "jetzt buchbar" if offers.selling(o, s) else "startet bald"
             lines.append(f"- {o['bot_title']} – {pricing.eur(offers.price_cents(o, s))} ({status}). {o['how']} "
                          f"Link: {b}{o['path']}")
+    if any(o["key"] == "horoskop" for o in own):
+        lines += ["", _text("astrolog")]
     if not lines:
         lines.append("Zurzeit biete ich keine buchbaren Leistungen an.")
     else:

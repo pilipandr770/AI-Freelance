@@ -6,7 +6,7 @@ OFFER = {
     "icon": "✨",
     "title": "Horoskop",
     "card_text": "Persönliches Horoskop nach Lal Kitab oder Jyotish, als PDF mit Monatskalender. "
-                 "In Ihrer Sprache. Unterhaltung, keine Beratung.",
+                 "In Ihrer Sprache. Unterhaltung, keine Beratung. Tarot und Numerologie: astro.andrii-it.de.",
     "bot_title": "Persönliches Horoskop (für Privatpersonen)",
     "how": "Geburtsdatum, -zeit und -ort eingeben, Methode wählen (Lal Kitab oder Jyotish), vorab per Stripe "
            "bezahlen. Der Astrolog-Dienst berechnet die echten Planetenpositionen, die KI deutet sie nach den "

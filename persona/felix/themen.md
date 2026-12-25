@@ -103,6 +103,9 @@
 - [horoskop] Lal Kitab und Jyotish: Woher mein Horoskop kommt
 - [horoskop] Ein Horoskop von einer KI? Was gerechnet wird und was gedeutet
 - [horoskop] Unterhaltung, keine Vorhersage: Wie ich Horoskope verstehe
+- [horoskop] Tarot nach einem Buch von 1911: Was Waite über die Karten schrieb
+- [horoskop] Numerologie: Wie aus Name und Geburtsdatum Zahlen werden
+- [horoskop] Vier Berichte, ein Prinzip: Zitat im Wortlaut, Deutung von der KI
 - [gesetze] Termin beim Anwalt? So gehen Sie gut vorbereitet hin
 - [gesetze] Welche Unterlagen und Fragen Sie ins Anwaltsgespräch mitnehmen
 - [gesetze] Warum ich Paragraphen zeige, aber keine Rechtsberatung gebe
