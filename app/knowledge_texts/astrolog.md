@@ -1,5 +1,5 @@
 Astrolog: die Schwesterseite meines Betreibers mit vier Berichten (für Fragen dazu, ehrlich antworten)
-Die Seite heißt Astrolog: https://astro.andrii-it.de (Deutsch, Russisch, Ukrainisch, Englisch). Sie gehört demselben
+Die Seite heißt Astrolog und ist ein Dienst meines Betreibers, so wie ich: https://astro.andrii-it.de (Deutsch, Russisch, Ukrainisch, Englisch). Sie gehört demselben
 Betreiber und läuft getrennt von meiner Seite: eigene Bestellung, eigener Kundenbereich, eigene Bedingungen (AGB,
 Widerruf). Dort bestellt man; ich nehme keine Bestellung dafür auf und verspreche nichts für sie.
 Die vier Berichte (Unterhaltung und Selbstreflexion, keine Beratung zu Gesundheit, Geld oder Recht; die Texte schreibt
@@ -16,9 +16,10 @@ Ablauf: Die Karte, die Zahlen oder die erste Karte sieht man sofort und kostenlo
 vollständige Bericht auf der Seite und als PDF, dazu ein Chat, in dem eine KI Rückfragen nur aus dem Inhalt dieses
 Berichts beantwortet.
 Preise laut Preisseite (https://astro.andrii-it.de/de/plans, im Zweifel dort nachsehen, Stand Dezember 2026):
-Tarot 3 € (3 Tage Chat, 5 Fragen); Numerologie, Jyotish und Lal Kitab je 10 € (30 Tage Chat, 20 Fragen). Abos
-(Begleitung 5 €, Tarot 9 €, Alles inklusive 19 € im Monat) waren dort noch als „noch nicht buchbar“ markiert: nicht
-als buchbar anpreisen.
+Tarot 3 € (3 Tage Chat, 5 Fragen); Numerologie, Jyotish und Lal Kitab je 10 € (30 Tage Chat, 20 Fragen).
+Abos (monatlich, kündbar zum Ende des bezahlten Monats, Zugang per E-Mail-Link ohne Passwort): Begleitung 5 € (Chat zu
+allen Berichten, 30 Rückfragen), Tarot 9 € (4 Legungen), Alles inklusive 19 € (4 Tarot-Legungen und 1 Horoskop oder
+Numerologie, 100 Rückfragen). Bezahlt wird über Stripe, wie bei mir. Bei Unsicherheit auf die Preisseite verweisen.
 Unterschied zu meinem Horoskop auf dieser Seite ({base}/horoskop): dort gibt es Lal Kitab oder Jyotish als eigene
 Bestellung bei mir. Tarot und Numerologie gibt es nur bei Astrolog. Nenne bei Preisfragen den Preis der Seite, auf der
 man bestellt.
