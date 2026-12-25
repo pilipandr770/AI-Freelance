@@ -24,7 +24,17 @@ def own_cards() -> list[dict]:
         cards.append({"key": o["key"], "icon": o["icon"], "title": o["title"], "text": o["card_text"],
                       "url": o["path"], "badge": pricing.eur(offers.price_cents(o)), "soon": not offers.selling(o),
                       "ad": False, "external": False})
+    if any(o["key"] == "horoskop" for o in offers.installed()):
+        cards.append(ASTROLOG_CARD)
     return cards
+
+
+# Sister site of the same operator: the report is ordered and paid there, so the card leads out to it.
+ASTROLOG_CARD = {"key": "astrolog", "icon": "🔮", "title": "Tarot und Numerologie (Astrolog)",
+                 "text": "Zehn Karten nach Waites Buch von 1911, Zahlen aus Name und Geburtsdatum nach Cheiro, dazu "
+                         "Jyotish und Lal Kitab. Der Anfang ist kostenlos. Unterhaltung, keine Beratung.",
+                 "url": "https://astro.andrii-it.de/de/", "badge": "ab 3 €", "soon": False, "ad": False,
+                 "external": True}
 
 
 def partner_cards() -> list[dict]:
