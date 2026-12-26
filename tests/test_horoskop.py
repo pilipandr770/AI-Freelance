@@ -324,3 +324,21 @@ def test_legal_and_listing_pages(client, fake):
     assert "Widerrufsbelehrung" in terms and "§ 356" in terms and "9,99 €" in terms
     assert "Horoskop (Privatpersonen)" in client.get("/datenschutz").text
     assert "/horoskop" in client.get("/auftrag").text
+
+
+def test_language_choice_goes_to_astrolog_and_auto_sends_none(client, fake):
+    order_it(client, language="uk", wish="Hello")
+    assert json.loads(last().inputs_json)["language"] == "uk"
+    pay(client, last())
+    start = [c for c in fake.calls if c[0] == "POST" and c[1].endswith("/reports")][-1][2]
+    assert start["language"] == "uk" and start["language_sample"] == "Hello"
+    fake.calls.clear()
+    order_it(client, language="auto")
+    pay(client, last())
+    start = [c for c in fake.calls if c[0] == "POST" and c[1].endswith("/reports")][-1][2]
+    assert "language" not in start
+
+
+def test_unknown_language_falls_back_to_auto(client, fake):
+    order_it(client, language="xx<script>")
+    assert json.loads(last().inputs_json)["language"] == "auto"
