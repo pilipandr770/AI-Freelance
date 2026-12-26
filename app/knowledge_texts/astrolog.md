@@ -16,7 +16,7 @@ Ablauf: Die Karte, die Zahlen oder die erste Karte sieht man sofort und kostenlo
 vollständige Bericht auf der Seite und als PDF, dazu ein Chat, in dem eine KI Rückfragen nur aus dem Inhalt dieses
 Berichts beantwortet.
 Preise laut Preisseite (https://astro.andrii-it.de/de/plans, im Zweifel dort nachsehen, Stand Dezember 2026):
-Tarot 3 € (3 Tage Chat, 5 Fragen); Numerologie, Jyotish und Lal Kitab je 10 € (30 Tage Chat, 20 Fragen).
+Tarot 3 € (3 Tage Chat, 5 Fragen); Numerologie, Jyotish und Lal Kitab je 9,99 € (30 Tage Chat, 20 Fragen).
 Abos (monatlich, kündbar zum Ende des bezahlten Monats, Zugang per E-Mail-Link ohne Passwort): Begleitung 5 € (Chat zu
 allen Berichten, 30 Rückfragen), Tarot 9 € (4 Legungen), Alles inklusive 19 € (4 Tarot-Legungen und 1 Horoskop oder
 Numerologie, 100 Rückfragen). Bezahlt wird über Stripe, wie bei mir. Bei Unsicherheit auf die Preisseite verweisen.
