@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import owner_alerts
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf
@@ -159,6 +160,7 @@ def mark_paid(db: Session, order: GesetzeOrder, ref: str, actor: str) -> None:
     order.payment_ref = ref[:255]
     db.commit()
     audit(db, actor, "gesetze_paid", f"#{order.id} {pricing.eur(order.gross_cents)}")
+    owner_alerts.paid("Gesetze", order.id, pricing.eur(order.gross_cents), f"{settings.base_url}/admin/gesetze/{order.id}")
 
 
 def handle_stripe_event(db: Session, obj: dict, background: BackgroundTasks) -> None:
@@ -199,6 +201,7 @@ def run_gesetze(order_id: int, claude=None, http=None) -> None:
             db.commit()
             audit(db, "agent", "gesetze_failed", f"#{order_id}: {order.error[:300]}")
             _notify(settings.owner_email, f"Gesetze #{order_id}: Fehler", f"{settings.base_url}/admin/gesetze/{order_id}")
+            owner_alerts.failed("Gesetze", order_id, f"{settings.base_url}/admin/gesetze/{order_id}", mail=False)
             return
         order.hits_json = json.dumps(hits, ensure_ascii=False)
         order.report_json = json.dumps(rep, ensure_ascii=False)
@@ -206,6 +209,7 @@ def run_gesetze(order_id: int, claude=None, http=None) -> None:
         db.commit()
         audit(db, "agent", "gesetze_draft_ready", f"#{order_id}: {len(rep['sections'])} Vorschriften")
         _notify(settings.owner_email, f"Gesetze #{order_id}: zur Prüfung", f"{settings.base_url}/admin/gesetze/{order_id}")
+        owner_alerts.telegram(f"Gesetze #{order_id}: zur Prüfung\n{settings.base_url}/admin/gesetze/{order_id}")
 
 
 def _deliver(db: Session, order: GesetzeOrder, actor: str) -> None:
@@ -249,6 +253,8 @@ def recover_stale() -> int:
             order.status = "failed"
             order.error = "Unterbrochen (Neustart?). Bitte neu starten."
         db.commit()
+        for order in stuck:
+            owner_alerts.failed("Gesetze", order.id, f"{settings.base_url}/admin/gesetze/{order.id}")
         return len(stuck)
 
 

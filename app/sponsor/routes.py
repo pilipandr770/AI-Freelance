@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import owner_alerts
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf
@@ -279,6 +280,7 @@ def mark_paid(db: Session, order: SponsorOrder, ref: str, actor: str, background
     order.payment_ref = ref[:255]
     db.commit()
     audit(db, actor, "sponsor_paid", f"#{order.id} {pricing.eur(order.gross_cents)}")
+    owner_alerts.paid("Sponsoren-Post", order.id, pricing.eur(order.gross_cents), f"{settings.base_url}/admin/sponsor/{order.id}")
     if order.mode == "felix":
         if background is not None:
             background.add_task(run_text, order.id)
@@ -290,6 +292,7 @@ def _to_review(db: Session, order: SponsorOrder) -> None:
     order.status = "review"
     db.commit()
     _notify(settings.owner_email, f"Sponsoren-Post #{order.id}: zur Prüfung", f"{settings.base_url}/admin/sponsor/{order.id}")
+    owner_alerts.telegram(f"Sponsoren-Post #{order.id}: zur Prüfung\n{settings.base_url}/admin/sponsor/{order.id}")
 
 
 def handle_stripe_event(db: Session, obj: dict, background: BackgroundTasks) -> None:
@@ -339,6 +342,7 @@ def run_text(order_id: int) -> None:
             db.commit()
             audit(db, "agent", "sponsor_failed", f"#{order.id}: {order.error[:200]}")
             _notify(settings.owner_email, f"Sponsoren-Post #{order.id}: Fehler", f"{settings.base_url}/admin/sponsor/{order.id}")
+            owner_alerts.failed("Sponsoren-Post", order.id, f"{settings.base_url}/admin/sponsor/{order.id}", mail=False)
             return
         order.final_text = text.strip()
         order.cost_json = json.dumps(cost, ensure_ascii=False)
