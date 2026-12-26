@@ -30,10 +30,14 @@
     <label>Geburtszeit (leer lassen, wenn unbekannt; dann rechnet Felix mit 12:00 Uhr und weist darauf hin)
       <input name="birth_time" type="time" value="{{ form.birth_time or '' }}"></label>
     <label>Geburtsort (Stadt und Land) <input name="birth_place" required maxlength="200" placeholder="z. B. Frankfurt am Main, Deutschland" value="{{ form.birth_place or '' }}"></label>
+    <label>Sprache des Horoskops
+      <select name="language" aria-describedby="lang-hint">
+        {% for key, label in languages.items() %}<option value="{{ key }}"{% if form.language == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <p class="muted" id="lang-hint">Text, PDF und Antworten von Felix kommen in dieser Sprache.
+      The report, the PDF and Felix's answers will be in the language you choose.</p>
     <label>Ihr Anliegen oder Ihre Frage (optional)
-      <textarea name="wish" rows="3" maxlength="800" lang="und" aria-describedby="wish-hint">{{ form.wish or '' }}</textarea></label>
-    <p class="muted" id="wish-hint">Schreiben Sie in Ihrer Sprache: Das Horoskop kommt in derselben Sprache zurück.
-      Writing in another language is fine, the report will be in your language.</p>
+      <textarea name="wish" rows="3" maxlength="800" lang="und">{{ form.wish or '' }}</textarea></label>
     <label>Tonfall
       <select name="style">
         {% for key, label in styles.items() %}<option value="{{ key }}"{% if form.style == key %} selected{% endif %}>{{ label }}</option>{% endfor %}

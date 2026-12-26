@@ -42,6 +42,10 @@ CONSENTS = {
 METHODS = {"lal_kitab": "Lal Kitab (die „Rote Bibel“, Häuser und Planeten)",
            "jyotish": "Jyotish (vedische Astrologie, Mondphasen und Perioden)"}
 STYLES = {"warm": "warm und persönlich", "humorous": "humorvoll", "business": "sachlich", "romantic": "romantisch"}
+# Sprache des Horoskops: Schlüssel = Code, der an Astrolog geht; "auto" = wie das Anliegen geschrieben ist (sonst Deutsch)
+LANGUAGES = {"auto": "Automatisch (Sprache Ihres Anliegens, sonst Deutsch)", "de": "Deutsch", "en": "English",
+             "ru": "Русский", "uk": "Українська", "pl": "Polski", "tr": "Türkçe", "fr": "Français",
+             "es": "Español", "it": "Italiano"}
 LIMITS = {"name": 120, "email": 255, "birth_place": 200, "wish": 800}
 MAX_ORDERS_PER_HOUR = 20
 MAX_QUESTIONS = 15
@@ -87,7 +91,7 @@ def _link(order: HoroskopOrder) -> str:
 @router.get("/horoskop", response_class=HTMLResponse)
 def form_page(request: Request):
     return render(request, "public/horoskop.html", open=_open(request), error="", form={}, methods=METHODS,
-                  styles=STYLES, consents=CONSENTS, price=pricing.eur(settings.horoskop_price_cents),
+                  styles=STYLES, languages=LANGUAGES, consents=CONSENTS, price=pricing.eur(settings.horoskop_price_cents),
                   today=date.today().isoformat())
 
 
@@ -106,10 +110,10 @@ async def submit(request: Request, db: Session = Depends(get_db)):
     if form.get("website_hp"):
         return RedirectResponse("/horoskop", status_code=303)
     f = {k: str(form.get(k, "")).strip() for k in ("name", "email", "method", "birth_date", "birth_time",
-                                                 "birth_place", "wish", "style")}
+                                                 "birth_place", "wish", "style", "language")}
 
     def again(error: str, status: int = 200):
-        r = render(request, "public/horoskop.html", open=True, error=error, form=f, methods=METHODS, styles=STYLES,
+        r = render(request, "public/horoskop.html", open=True, error=error, form=f, methods=METHODS, styles=STYLES, languages=LANGUAGES,
                    consents=CONSENTS, price=pricing.eur(settings.horoskop_price_cents), today=date.today().isoformat())
         r.status_code = status
         return r
@@ -130,7 +134,8 @@ async def submit(request: Request, db: Session = Depends(get_db)):
     if db.scalar(select(func.count()).select_from(HoroskopOrder).where(HoroskopOrder.created_at >= hour_ago)) >= MAX_ORDERS_PER_HOUR:
         raise HTTPException(429, "Gerade sind sehr viele Anfragen eingegangen. Bitte später erneut versuchen.")
     inputs = {"method": f["method"], "birth_date": f["birth_date"], "birth_time": f["birth_time"] or "unbekannt",
-              "birth_place": f["birth_place"], "wish": f["wish"], "style": f["style"] or "warm"}
+              "birth_place": f["birth_place"], "wish": f["wish"], "style": f["style"] or "warm",
+              "language": f["language"] if f["language"] in LANGUAGES else "auto"}
     try:  # cheap check before the customer pays: date, time and place must make sense
         place = astrolog.check(settings, inputs, client=getattr(app.state, "astrolog_http", None))
     except astrolog.InputRejected as exc:

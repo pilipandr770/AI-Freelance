@@ -45,6 +45,8 @@ def check(settings: Settings, inputs: dict, client: httpx.Client | None = None) 
 def start(settings: Settings, ref: str, inputs: dict, client: httpx.Client | None = None) -> dict:
     body = {"ref": ref, "method": inputs["method"], "style": inputs.get("style") or None,
             "language_sample": inputs.get("wish", ""), **_birth(inputs)}
+    if inputs.get("language") not in (None, "", "auto"):
+        body["language"] = inputs["language"]  # explicit choice beats guessing from the wish text
     return _call(settings, "POST", "/reports", body, client=client)
 
 
