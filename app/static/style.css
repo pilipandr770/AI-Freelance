@@ -416,18 +416,18 @@ select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(
 .cookie-actions .button { flex:1 1 9rem; cursor:pointer; }
 
 /* Cinematic hero: Felix from the Flow films as a full-bleed film still with letterbox bars */
-.cine .hero { display:block; min-height:min(78vh, 720px); max-width:none; padding:0; border-block:clamp(14px,2.6vw,36px) solid #000; overflow:hidden; }
+.cine .hero { display:flex; align-items:flex-end; min-height:min(78vh, 720px); max-width:none; padding:0; border-block:clamp(14px,2.6vw,36px) solid #000; overflow:hidden; }
 .cine .hero::before, .cine .hero .haze { display:none; }
 .cine .hero .hero-bg { position:absolute; inset:0; z-index:-2; }
 .cine .hero .hero-bg img { width:100%; height:100%; object-fit:cover; object-position:30% center; display:block; }
 .cine .hero::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
   background:linear-gradient(90deg, rgba(2,5,11,.94) 0, rgba(2,5,11,.7) 36%, transparent 62%), linear-gradient(0deg, rgba(2,5,11,.6), transparent 35%), radial-gradient(ellipse at 55% 50%, transparent 50%, rgba(0,0,0,.6)); }
-.cine .hero .hero-text { position:absolute; left:max(1.25rem, calc((100vw - var(--wrap))/2 + 1.25rem)); bottom:clamp(1.5rem,6vh,4rem); max-width:min(34rem, 90vw); }
+.cine .hero .hero-text { position:relative; margin-left:max(1.25rem, calc((100vw - var(--wrap))/2 + 1.25rem)); padding:5rem 0 clamp(1.5rem,6vh,4rem); max-width:min(34rem, 90vw); }
 .cine .hero h1 { font-size:clamp(2.2rem, 4.6vw, 4.1rem); }
 @media (max-width: 700px) {
   .cine .hero { min-height:0; display:flex; flex-direction:column; border-block-width:14px; }
   .cine .hero .hero-bg { position:relative; inset:auto; aspect-ratio:900/648; z-index:0; order:-1; }
   .cine .hero .hero-bg img { object-position:12% center; }
   .cine .hero::after { background:linear-gradient(0deg, var(--night, #02050b) 0, transparent 30%); height:60vw; inset:0 0 auto; }
-  .cine .hero .hero-text { position:relative; left:auto; bottom:auto; padding:1.2rem 1.25rem 2rem; max-width:none; }
+  .cine .hero .hero-text { margin-left:0; padding:1.2rem 1.25rem 2rem; max-width:none; }
 }
