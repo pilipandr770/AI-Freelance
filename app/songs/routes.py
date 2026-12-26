@@ -22,7 +22,7 @@ from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf
 from ..media import gemini
-from ..models import Owner, SongOrder
+from ..models import ApiUsage, Owner, SongOrder
 from ..orders import claude_run, mailer, pricing, stripe_pay, uploads
 from ..services import audit, automation_stopped
 from . import clip, generators, lyrics as ly
@@ -609,7 +609,10 @@ def _back(order_id: int) -> RedirectResponse:
 def admin_list(request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
     orders = db.scalars(select(SongOrder).order_by(SongOrder.id.desc()).limit(200)).all()
     gen = generators.PROVIDERS.get(settings.songs_provider)
-    return render(request, "admin/songs.html", orders=orders, occasions=ly.OCCASIONS, enabled=settings.songs_enabled,
+    month = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    used_s = db.scalar(select(func.coalesce(func.sum(ApiUsage.units), 0)).where(ApiUsage.task == "songs_music",
+                                                                                 ApiUsage.created_at >= month)) or 0
+    return render(request, "admin/songs.html", used_min=round(used_s / 60, 1), quota_min=settings.songs_quota_minutes, orders=orders, occasions=ly.OCCASIONS, enabled=settings.songs_enabled,
                   provider=settings.songs_provider, provider_ready=bool(gen and gen().configured(settings)),
                   stripe_ready=stripe_pay.configured(settings), price=pricing.eur(settings.songs_price_cents),
                   seconds=settings.songs_seconds, auto=settings.songs_auto_deliver)

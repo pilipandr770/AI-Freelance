@@ -6,6 +6,8 @@
   <ul>
     <li>Öffentlicher Verkauf: {% if enabled %}<span class="ok">offen</span>{% else %}<span class="error">geschlossen</span> (SONGS_ENABLED=true in .env; Sie selbst können <a href="/lied">das Formular</a> schon testen){% endif %}</li>
     <li>Musik-Anbieter „{{ provider }}“: {% if provider_ready %}<span class="ok">Schlüssel gesetzt</span>{% else %}<span class="error">Schlüssel fehlt oder Anbieter unbekannt (SONGS_PROVIDER, ELEVENLABS_API_KEY)</span>{% endif %}</li>
+    <li>Musik in diesem Monat erzeugt: <strong>{{ used_min }} von {{ quota_min }} Minuten</strong> im Tarif{% if used_min >= quota_min * 0.8 %} <span class="error">(fast aufgebraucht)</span>{% endif %}. Gezählt wird, was Felix erzeugt hat; der genaue Stand steht im ElevenLabs-Konto.</li>
+    <li>Selbst testen: eingeloggt <a href="/lied">/lied</a> ausfüllen, Text ansehen, dann hier im Auftrag „Als bezahlt markieren (Test)“ (ohne Stripe).</li>
     <li>Stripe: {% if stripe_ready %}<span class="ok">eingerichtet</span>{% else %}<span class="error">STRIPE_* fehlt</span>{% endif %}</li>
     <li>Preis: {{ price }} {{ s.price_note }} · Länge: {{ seconds }} s · Lieferung: {% if auto %}automatisch{% else %}erst nach Ihrer Prüfung{% endif %}</li>
   </ul>
