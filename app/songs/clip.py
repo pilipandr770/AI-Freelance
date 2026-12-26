@@ -148,8 +148,11 @@ def build(photos: list[Path], audio: Path, out: Path, *, title: str, subtitle: s
         listing = tmp_dir / "list.txt"
         listing.write_text("\n".join(lines))
         out.parent.mkdir(parents=True, exist_ok=True)
-        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-i", str(audio),
+        # One thread and a short look-ahead keep ffmpeg's memory low: the web app shares its container's memory limit
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-threads", "1", "-filter_threads", "1", "-f", "concat", "-safe", "0",
+               "-i", str(listing), "-i", str(audio),
                "-vf", f"fps={FPS},format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
+               "-x264-params", "threads=1:lookahead-threads=1:rc-lookahead=5:sync-lookahead=0:ref=1:bframes=0",
                "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)]
         try:
             subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=True)
