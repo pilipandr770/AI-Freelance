@@ -507,3 +507,15 @@ def test_videos_are_built_one_at_a_time(tmp_path, monkeypatch):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert peak[0] == 1
+
+
+def test_owner_can_test_while_public_is_closed_and_sees_usage(client, env, logged_in):
+    eleven()
+    with setting(songs_enabled=False):
+        admin = logged_in  # logged in as owner: form and order work although the sale is closed, no payment needed
+        assert "Ihr persönliches Lied" in admin.get("/lied").text and "startet in Kürze" not in admin.get("/lied").text
+        assert admin.post("/lied", data={**FORM, "csrf": csrf(admin)}).status_code == 303
+        o = last()
+        assert admin.post(f"/admin/songs/{o.id}/mark-paid", data={"csrf": admin.csrf}).status_code == 303
+    assert last().status == "review"
+    assert "2.0 von 17 Minuten" in logged_in.get("/admin/songs").text  # 120 s of music generated

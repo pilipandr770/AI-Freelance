@@ -180,6 +180,7 @@ class Settings:
     songs_price_cents: int = field(default_factory=lambda: int(_env("SONGS_PRICE_CENTS", "1499") or 1499))
     songs_video_price_cents: int = field(default_factory=lambda: int(_env("SONGS_VIDEO_PRICE_CENTS", "2499") or 2499))
     songs_video_lyrics: bool = field(default_factory=lambda: _env("SONGS_VIDEO_LYRICS", "false").lower() == "true")
+    songs_quota_minutes: int = field(default_factory=lambda: int(_env("SONGS_QUOTA_MINUTES", "17") or 17))  # music minutes per month in the plan (Starter: 17)
     songs_provider: str = field(default_factory=lambda: _env("SONGS_PROVIDER", "elevenlabs").lower())
     songs_seconds: int = field(default_factory=lambda: int(_env("SONGS_SECONDS", "120") or 120))
     songs_auto_deliver: bool = field(default_factory=lambda: _env("SONGS_AUTO_DELIVER", "false").lower() == "true")
