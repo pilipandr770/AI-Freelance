@@ -174,6 +174,17 @@ class Settings:
     sponsor_enabled: bool = field(default_factory=lambda: _env("SPONSOR_ENABLED", "false").lower() == "true")
     sponsor_price_own_cents: int = field(default_factory=lambda: int(_env("SPONSOR_PRICE_OWN_CENTS", "1900") or 1900))
     sponsor_price_felix_cents: int = field(default_factory=lambda: int(_env("SPONSOR_PRICE_FELIX_CENTS", "2900") or 2900))
+    # Songs on order (app/songs): the music comes from a replaceable generator (SONGS_PROVIDER, now only "elevenlabs").
+    # Closed on the public site until SONGS_ENABLED=true (the owner can test). Length in seconds = cost and monthly quota.
+    songs_enabled: bool = field(default_factory=lambda: _env("SONGS_ENABLED", "false").lower() == "true")
+    songs_price_cents: int = field(default_factory=lambda: int(_env("SONGS_PRICE_CENTS", "1499") or 1499))
+    songs_video_price_cents: int = field(default_factory=lambda: int(_env("SONGS_VIDEO_PRICE_CENTS", "2499") or 2499))
+    songs_video_lyrics: bool = field(default_factory=lambda: _env("SONGS_VIDEO_LYRICS", "false").lower() == "true")
+    songs_provider: str = field(default_factory=lambda: _env("SONGS_PROVIDER", "elevenlabs").lower())
+    songs_seconds: int = field(default_factory=lambda: int(_env("SONGS_SECONDS", "120") or 120))
+    songs_auto_deliver: bool = field(default_factory=lambda: _env("SONGS_AUTO_DELIVER", "false").lower() == "true")
+    elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"))
+    elevenlabs_music_model: str = field(default_factory=lambda: _env("ELEVENLABS_MUSIC_MODEL", "music_v2_5"))
     horoskop_auto_deliver: bool = field(default_factory=lambda: _env("HOROSKOP_AUTO_DELIVER", "false").lower() == "true")
 
     def validate(self) -> None:

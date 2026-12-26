@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Bedingungen und Widerrufsbelehrung Lied – Felix{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Bedingungen und Widerrufsbelehrung: persönliches Lied</h1>
+  <p class="muted">Stand: {{ version }}. Gilt für Bestellungen von Verbrauchern über das Lied auf dieser Website.</p>
+
+  <h2>1. Anbieter</h2>
+  <p>{{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }}, E-Mail {{ s.owner_email }}, Telefon {{ s.owner_phone }}, USt-IdNr. {{ s.owner_vat_id }}. Weitere Angaben im <a href="/impressum">Impressum</a>.</p>
+
+  <h2>2. Leistung</h2>
+  <p>Wir erstellen aus Ihren Angaben (oder Ihrem eigenen Text) einen Liedtext und lassen daraus ein Lied von etwa {{ (seconds / 60)|round(1) }} Minuten Länge erzeugen. Text und Gesang stammen von KI-Systemen. Den Liedtext sehen Sie kostenlos vor der Bestellung und können ihn ändern oder bis zu dreimal neu schreiben lassen. Bestellt wird erst mit dem Klick auf „Zahlungspflichtig bestellen“. Das Lied liefern wir als MP3 über einen persönlichen Link; ein Mensch hört es vorher an.</p>
+  <p>Wie ein KI-Lied klingt, lässt sich nicht genau vorhersagen. Melodie, Stimme und Aussprache (besonders bei Namen und in weniger verbreiteten Sprachen) können abweichen. Das ist keine Pflichtverletzung. Ist das Lied technisch unbrauchbar (z. B. kein Gesang, falsche Sprache, abgebrochen), erzeugen wir es erneut oder erstatten den Preis.</p>
+
+  <h2>3. Nutzung des Liedes</h2>
+  <p>Sie dürfen das Lied privat verwenden, Freunden und Familie vorspielen und in sozialen Netzwerken teilen. Nicht erlaubt ist die Veröffentlichung auf Musik-Streamingplattformen (z. B. Spotify, Apple Music) und die entgeltliche Weitergabe. Das Lied wird mit Hilfe eines KI-Musikdienstes erzeugt; dessen Nutzungsbedingungen gelten für die Verwendung mit.</p>
+  <p>Sie versichern, dass Ihre Angaben und ein eingereichter eigener Text keine Rechte Dritter verletzen und dass die im Lied genannten Personen einverstanden sind. Wir schreiben keine beleidigenden, herabsetzenden, sexuellen oder gewalttätigen Texte und lehnen solche Bestellungen ab; bereits Gezahltes wird dann erstattet.</p>
+
+  <h2>3a. Video und Fotos</h2>
+  <p>Beim Paket mit Video laden Sie {{ "3 bis 8" }} Fotos hoch. Wir setzen sie mit dem Lied zu einem Video zusammen (Titelkarte, Fotos unter der Musik, Hinweis „KI-generiert“). Gesungen wird von Felix (KI), wir erzeugen keine sprechenden oder singenden Gesichter aus Ihren Fotos. Die Fotos werden nur auf unserem Server verarbeitet, nicht an KI-Dienste weitergegeben und nach der Lieferung gelöscht.</p>
+  <p>Mit den Bestätigungen und Ihrem Namen versichern Sie, dass Sie die Rechte an den Fotos haben und alle erkennbaren Personen einverstanden sind, bei Kindern und Jugendlichen die Sorgeberechtigten (bei gemeinsamem Sorgerecht beide), bei Jugendlichen ab etwa 14 Jahren zusätzlich sie selbst. Eine Einwilligung können die abgebildeten Personen jederzeit widerrufen; schreiben Sie uns dann bitte. Wir speichern Ihren Namen, den Zeitpunkt und den Wortlaut der Bestätigung als Nachweis. Fotos von Prominenten oder Personen, die nichts davon wissen, nehmen wir nicht an. Veröffentlichen Sie das fertige Video selbst, sind Sie für die Einwilligungen dazu verantwortlich.</p>
+
+  <h2>4. Vertragsschluss, Preis, Zahlung</h2>
+  <p>Mit dem Klick auf „Zahlungspflichtig bestellen“ geben Sie ein verbindliches Angebot ab; der Vertrag kommt zustande, sobald die Zahlung bestätigt ist und wir mit der Erstellung beginnen. Der Preis beträgt {{ price }} (Lied) bzw. {{ video_price }} (Lied mit Video){% if s.kleinunternehmer %}. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).{% else %} inkl. {{ s.vat_pct|round|int }} % Umsatzsteuer.{% endif %} Die Zahlung erfolgt vorab über Stripe. Sie erhalten eine Rechnung von Stripe an Ihre E-Mail-Adresse. Wer den Link zu Ihrem Lied kennt, kann es hören: Bitte geben Sie ihn nicht weiter, wenn es privat bleiben soll.</p>
+
+  <h2>5. Widerrufsbelehrung</h2>
+  <h3>Widerrufsrecht</h3>
+  <p>Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses. Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ({{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }}, E-Mail {{ s.owner_email }}, Telefon {{ s.owner_phone }}) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+  <h3>Folgen des Widerrufs</h3>
+  <p>Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben. Haben Sie verlangt, dass die Dienstleistung während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts unterrichten, bereits erbrachten Leistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Leistungen entspricht.</p>
+  <h3>Vorzeitiges Erlöschen des Widerrufsrechts</h3>
+  <p>Ihr Widerrufsrecht erlischt bei einem Vertrag über die Erbringung von Dienstleistungen, wenn wir die Dienstleistung vollständig erbracht haben und mit der Ausführung der Dienstleistung erst begonnen haben, nachdem Sie dazu Ihre ausdrückliche Zustimmung gegeben haben und gleichzeitig Ihre Kenntnis davon bestätigt haben, dass Sie Ihr Widerrufsrecht bei vollständiger Vertragserfüllung durch uns verlieren (§ 356 Abs. 4 BGB). Beides bestätigen Sie vor der Bestellung mit dem entsprechenden Häkchen.</p>
+
+  <h2>6. Mängel und Haftung</h2>
+  <p>Es gelten die gesetzlichen Rechte. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von Leben, Körper und Gesundheit und nach dem Produkthaftungsgesetz. Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten haften wir begrenzt auf den vorhersehbaren, vertragstypischen Schaden. Im Übrigen ist die Haftung ausgeschlossen.</p>
+
+  <h2>7. Daten</h2>
+  <p>Wie wir Ihre Daten verarbeiten, steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+
+  <h2>8. Streitbeilegung</h2>
+  <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+  <p><a class="button" href="/lied">Zurück zum Lied</a></p>
+</article>
+{% endblock %}

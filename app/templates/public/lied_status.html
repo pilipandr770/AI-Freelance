@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Ihr Lied – Felix{% endblock %}
+{% block head %}{% if order.status in ("writing", "paid", "running", "review") %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Ihr Lied</h1>
+  <p class="muted">Bestellung #{{ order.id }} · {{ occasions[order.occasion].label }} · {{ languages[order.language] }} · {{ styles[order.style] }}</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if order.status == "writing" %}
+    <p role="status">Felix schreibt gerade Ihren Liedtext. Das dauert etwa eine Minute; die Seite lädt sich selbst neu. Speichern Sie sich diese Seite als Lesezeichen.</p>
+  {% elif order.status in ("draft", "new") %}
+    <p>Hier ist der Text. Sie können ihn direkt ändern, er wird genau so gesungen.
+      {% if order.occasion != "own" %}Gefällt er Ihnen nicht, lässt Felix ihn neu schreiben ({{ rewrites_left }} neue Fassungen möglich).{% endif %}
+      Bezahlt wird erst, wenn Sie unten auf den Bezahlen-Knopf klicken.</p>
+    <form method="post" action="/lied/{{ order.token }}/bezahlen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Liedtext
+        <textarea name="text" rows="16" maxlength="{{ lyrics_max }}" lang="und" required>{{ order.lyrics }}</textarea></label>
+      <p class="muted">Abschnitte in eckigen Klammern wie [Refrain] steuern den Aufbau und werden nicht mitgesungen.
+        Dieser Text wurde von einer KI geschrieben (Art. 50 KI-VO).</p>
+      <button class="button" type="submit" formaction="/lied/{{ order.token }}/speichern">Änderungen speichern</button>
+      {% if order.occasion != "own" and rewrites_left > 0 %}
+      <label>Wunsch für die neue Fassung (optional)
+        <input name="hint" maxlength="300" placeholder="z. B. lustiger, kürzere Zeilen, mehr über das Wandern">
+      </label>
+      <button class="button" type="submit" formaction="/lied/{{ order.token }}/neu">Neu schreiben lassen</button>
+      {% endif %}
+      <fieldset>
+        <legend>Bestellung</legend>
+        {% for key, text in pay_consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1" required>
+          {% if key == "agb" %}Ich habe die <a href="/lied/bedingungen" target="_blank">Bedingungen und die Widerrufsbelehrung</a> gelesen und akzeptiere sie.{% else %}{{ text }}{% endif %}</label>
+        {% endfor %}
+      </fieldset>
+      <button class="button primary" type="submit">Zahlungspflichtig bestellen ({{ price }})</button>
+    </form>
+  {% elif order.status in ("paid", "running") %}
+    <p role="status">{% if just_paid %}Danke, die Zahlung ist angekommen. {% endif %}Felix lässt Ihr Lied jetzt singen. Das dauert meist 2 bis 5 Minuten. Die Seite lädt sich selbst neu; Sie können sie sich auch als Lesezeichen speichern.</p>
+  {% elif order.status == "review" %}
+    <p role="status">Ihr Lied ist fertig und wird jetzt von einem Menschen angehört. Danach erscheint es hier. Speichern Sie sich diese Seite als Lesezeichen.</p>
+  {% elif order.status == "failed" %}
+    <p role="status">Bei der Erstellung gab es eine Verzögerung. Ihre Zahlung ist registriert, der Betreiber kümmert sich darum. Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+  {% elif order.status == "rejected" %}
+    <p role="status">Dieses Lied konnte nicht erstellt werden. {{ order.owner_note }}{% if order.payment_ref %} Eine bereits bezahlte Summe wird erstattet.{% endif %} Fragen: <a href="mailto:{{ s.owner_email }}">{{ s.owner_email }}</a>.</p>
+    <p><a class="button" href="/lied">Neu versuchen</a></p>
+  {% elif order.status == "delivered" %}
+    {% if order.has_video %}
+    <video controls preload="metadata" playsinline src="/lied/{{ order.token }}/video.mp4">Ihr Browser kann kein Video abspielen. Laden Sie die Datei herunter.</video>
+    <p><a class="button primary" href="/lied/{{ order.token }}/video.mp4" download="lied.mp4">Video herunterladen</a>
+      <a class="button" href="/lied/{{ order.token }}/lied.mp3" download="lied.mp3">Nur MP3</a></p>
+    <p class="muted">Ihre Fotos wurden nach der Lieferung gelöscht. Bewahren Sie die Datei bitte selbst auf.</p>
+    {% else %}
+    <audio controls preload="none" src="/lied/{{ order.token }}/lied.mp3">Ihr Browser kann kein Audio abspielen. Laden Sie die Datei herunter.</audio>
+    <p><a class="button primary" href="/lied/{{ order.token }}/lied.mp3" download="lied.mp3">MP3 herunterladen</a></p>
+    {% endif %}
+    <p class="muted">Gesang und Text wurden von einer KI erstellt (Art. 50 KI-VO) und von einem Menschen angehört. Für den privaten Gebrauch, nicht für Streamingplattformen.</p>
+    <h2>Text</h2>
+    <pre class="lyrics" lang="und">{{ order.lyrics }}</pre>
+  {% endif %}
+</article>
+{% endblock %}

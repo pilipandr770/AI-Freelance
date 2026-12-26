@@ -30,6 +30,7 @@ TASKS: dict[str, tuple[str, str]] = {
     "report": ("Berichte und Prüfungen für Kunden", ""),
     "documents": ("Dokumente und Präsentationen (Skills)", ""),
     "sponsor": ("Texte für Sponsoren-Posts", ""),
+    "songs": ("Liedtexte für Songs auf Bestellung", ""),
     "gesetze": ("Gesetze-Bericht", ""),
 }
 SETTING_PREFIX = "model."

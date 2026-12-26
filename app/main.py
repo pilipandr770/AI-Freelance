@@ -36,7 +36,7 @@ class _StripQuery(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
             path = args[2].split("?", 1)[0] + ("?…" if "?" in args[2] else "")
-            for secret in ("/auftrag/", "/horoskop/", "/gesetze/", "/werbung/"):  # client status links are secrets
+            for secret in ("/auftrag/", "/horoskop/", "/gesetze/", "/werbung/", "/lied/"):  # client status links are secrets
                 if path.startswith(secret) and path != secret + "bedingungen":
                     path = secret + "…" + ("/" + path.rsplit("/", 1)[1] if path.count("/") > 2 else "")
             record.args = args[:2] + (path,) + args[3:]
