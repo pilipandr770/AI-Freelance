@@ -22,6 +22,7 @@ from ..main import app, current_owner, render, require_csrf, templates
 from ..models import Order, Owner, Watch, WatchReport
 from ..security import decrypt, encrypt
 from ..services import audit, automation_stopped
+from .. import owner_alerts
 from . import mailer, pricing, shop_csv, shop_setup, stripe_pay, uploads, waechter
 from .catalog import SERVICES
 from .shop_import import EXPORT_FILE, ShopImportError
@@ -287,6 +288,8 @@ def _mark_paid(db: Session, order: Order, ref: str, actor: str) -> None:
     order.payment_ref = ref[:255]
     db.commit()
     audit(db, actor, "order_paid", f"#{order.id} {pricing.eur(order.gross_cents)}")
+    owner_alerts.paid(SERVICES.get(order.service, {}).get("title", order.service), order.id, pricing.eur(order.gross_cents),
+                      f"{settings.base_url}/admin/orders/{order.id}")
 
 
 def run_order(order_id: int) -> None:
@@ -320,6 +323,8 @@ def run_order(order_id: int) -> None:
             order.error = f"{type(exc).__name__}: {exc}"[:2000]
             db.commit()
             audit(db, "agent", "order_failed", f"#{order_id}: {order.error[:300]}")
+            owner_alerts.failed(SERVICES.get(order.service, {}).get("title", order.service), order_id,
+                                f"{settings.base_url}/admin/orders/{order_id}")
             return
         report, usage = out[0], out[1]
         if len(out) > 2 and "_plan" in out[2]:
@@ -340,6 +345,7 @@ def run_order(order_id: int) -> None:
         audit(db, "agent", "order_draft_ready", f"#{order_id} API {usage.get('api_cost_eur', 0):.2f} €")
         _notify(settings.owner_email, f"Auftrag #{order_id}: Ergebnis zur Prüfung",
                 f"{settings.base_url}/admin/orders/{order_id}")
+        owner_alerts.telegram(f"Auftrag #{order_id}: Ergebnis zur Prüfung\n{settings.base_url}/admin/orders/{order_id}")
 
 
 # ---------------------------------------------------------------- owner

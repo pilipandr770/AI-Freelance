@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import owner_alerts
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf
@@ -240,6 +241,7 @@ def mark_paid(db: Session, order: HoroskopOrder, ref: str, actor: str) -> None:
     order.payment_ref = ref[:255]
     db.commit()
     audit(db, actor, "horoskop_paid", f"#{order.id} {pricing.eur(order.gross_cents)}")
+    owner_alerts.paid("Horoskop", order.id, pricing.eur(order.gross_cents), f"{settings.base_url}/admin/horoskop/{order.id}")
 
 
 def handle_stripe_event(db: Session, obj: dict, background: BackgroundTasks) -> None:
@@ -289,6 +291,7 @@ def run_horoskop(order_id: int, poll_seconds: float | None = None) -> None:
             db.commit()
             audit(db, "agent", "horoskop_failed", f"#{order_id}: {order.error[:300]}")
             _notify(settings.owner_email, f"Horoskop #{order_id}: Fehler", f"{settings.base_url}/admin/horoskop/{order_id}")
+            owner_alerts.failed("Horoskop", order_id, f"{settings.base_url}/admin/horoskop/{order_id}", mail=False)
             return
         p = pdf_path(order.id)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -303,6 +306,7 @@ def run_horoskop(order_id: int, poll_seconds: float | None = None) -> None:
             _deliver(db, order, "system")
         else:
             _notify(settings.owner_email, f"Horoskop #{order_id}: zur Prüfung", f"{settings.base_url}/admin/horoskop/{order_id}")
+            owner_alerts.telegram(f"Horoskop #{order_id}: zur Prüfung\n{settings.base_url}/admin/horoskop/{order_id}")
 
 
 def _deliver(db: Session, order: HoroskopOrder, actor: str) -> None:
@@ -364,6 +368,8 @@ def recover_stale() -> int:
             order.status = "failed"
             order.error = "Unterbrochen (Neustart?). Bitte neu starten."
         db.commit()
+        for order in stuck:
+            owner_alerts.failed("Horoskop", order.id, f"{settings.base_url}/admin/horoskop/{order.id}")
         return len(stuck)
 
 

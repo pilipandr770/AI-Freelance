@@ -97,6 +97,8 @@ def join(request: Request, background: BackgroundTasks, email: str = Form(""), i
 
 @app.get("/warteliste", response_class=HTMLResponse)
 def page(request: Request):
+    if settings.orders_enabled:  # orders are open: the list has no purpose, send people to the order page
+        return RedirectResponse("/auftrag", status_code=302)
     return render(request, "public/warteliste.html", state="form" if mailer.configured() else "off", error="",
                   interests=INTERESTS, form={}, entry=None)
 
