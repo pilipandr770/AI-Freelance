@@ -409,6 +409,8 @@ class SongOrder(Base):
     photo_consent_name: Mapped[str] = mapped_column(String(120), default="")  # typed signature for the photo rights
     photo_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     has_video: Mapped[bool] = mapped_column(Boolean, default=False)
+    singer: Mapped[str] = mapped_column(String(8), default="felix")  # felix | hero (comic figure made from a photo)
+    ip_hash: Mapped[str] = mapped_column(String(24), default="", index=True)  # for the per-visitor limit only
     cost_json: Mapped[str] = mapped_column(Text, default="{}")
     error: Mapped[str] = mapped_column(Text, default="")
     owner_note: Mapped[str] = mapped_column(Text, default="")

@@ -71,13 +71,24 @@
     <fieldset data-video hidden>
       <legend>Fotos für das Video</legend>
       <p class="muted">Ihre Fotos wechseln sich im Video unter der Musik ab, mit Titelkarte und dem Hinweis „KI-generiert“.
-        Gesungen wird von {{ persona().name }} (KI), nicht von den Personen auf Ihren Fotos: Wir machen keine
-        sprechenden oder singenden Gesichter aus Fotos. Ihre Fotos bleiben auf unserem Server, gehen an keinen
-        KI-Dienst und werden nach der Lieferung gelöscht.</p>
+        Wir machen keine sprechenden oder singenden Gesichter aus Fotos. Ihre Fotos bleiben auf unserem Server und
+        werden nach der Lieferung gelöscht; nur wenn Sie unten die Comic-Figur wählen, geht ein einziges Foto dafür an Google.</p>
       <label>{{ photos_min }} bis {{ photos_max }} Fotos (JPG, PNG oder WebP, je höchstens 8 MB)
         <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>
       {% for key, text in photo_consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1">{{ text }}</label>
       {% endfor %}
+      <fieldset>
+        <legend>Wer singt im Video?</legend>
+        <label class="check"><input type="radio" name="singer" value="felix"{% if form.singer != "hero" %} checked{% endif %}>
+          {{ persona().name }} (gezeichnete Figur, kein Foto nötig)</label>
+        <label class="check"><input type="radio" name="singer" value="hero"{% if form.singer == "hero" %} checked{% endif %}>
+          Eine Comic-Figur, die einer erwachsenen Person ähnelt (nach einem Foto)</label>
+        <div data-hero hidden>
+          <label>Foto der Person, die als Comic-Figur singen soll (ein Foto)
+            <input type="file" name="singer_photo" accept="image/jpeg,image/png,image/webp"></label>
+          <label class="check"><input type="checkbox" name="consent_figur" value="1">{{ hero_consent }}</label>
+        </div>
+      </fieldset>
       <label>Unterschrift: Ihr voller Name
         <input name="photo_sign" maxlength="120" autocomplete="name" value="{{ form.photo_sign or '' }}"></label>
       <p class="muted">Mit Ihrem Namen bestätigen Sie die drei Punkte oben. Wir speichern Name, Zeitpunkt und den Wortlaut als Nachweis.</p>

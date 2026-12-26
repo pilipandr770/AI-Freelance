@@ -4,6 +4,7 @@ downloads it on a secret link. The music provider is replaceable (app/songs/gene
 
 Imported at the end of app.main. Closed to the public until SONGS_ENABLED=true; the logged-in owner can always test.
 """
+import hashlib
 import json
 import logging
 import secrets
@@ -20,6 +21,7 @@ from .. import owner_alerts, usage as api_usage
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..main import app, current_owner, render, require_csrf
+from ..media import gemini
 from ..models import Owner, SongOrder
 from ..orders import claude_run, mailer, pricing, stripe_pay, uploads
 from ..services import audit, automation_stopped
@@ -51,10 +53,21 @@ PHOTO_CONSENTS = {
     "personen": "Alle erkennbaren Personen auf den Fotos sind damit einverstanden, in diesem Video zu erscheinen. Für Kinder "
                 "und Jugendliche haben die Sorgeberechtigten eingewilligt (bei gemeinsamem Sorgerecht beide), bei Jugendlichen "
                 "ab etwa 14 Jahren zusätzlich sie selbst. Es sind keine Prominenten oder unwissenden Dritten abgebildet.",
-    "verwendung": "Felix verwendet die Fotos nur für dieses Video, gibt sie nicht an Dritte weiter und löscht sie nach der "
-                  "Lieferung. Wenn ich das Video selbst veröffentliche, etwa in sozialen Netzwerken, bin ich dafür verantwortlich.",
+    "verwendung": "Felix verwendet die Fotos nur für dieses Video, gibt sie nicht an Dritte weiter (Ausnahme: das eine Sänger-Foto, wenn ich "
+                  "unten die Comic-Figur wähle) und löscht sie nach der Lieferung. Wenn ich das Video selbst veröffentliche, etwa in sozialen Netzwerken, bin ich dafür verantwortlich.",
 }
+# Extra confirmation when a comic singer is made from a photo: the photo goes to Google (Gemini) after payment.
+HERO_CONSENT = ("Die Person auf dem Sänger-Foto ist erwachsen und damit einverstanden, als Comic-Figur gezeichnet zu werden. "
+                "Es ist kein Kind und keine prominente Person. Mir ist klar, dass dieses eine Foto nach der Bezahlung an "
+                "Google (Gemini, USA) geschickt wird, um die Figur zu zeichnen, und danach bei uns gelöscht wird.")
+HERO_PROMPT = ("Draw a friendly, clearly illustrated cartoon character of the adult person in the reference photo, in a flat "
+               "vector comic style, shown as a happy singer holding a microphone, simple deep-blue background. It must "
+               "look like a drawing, never like a photo or a realistic face. Keep hair, glasses, beard and clothing colours "
+               "recognisable. Square image.")
+HERO_RULES = ("Absolutely no text, letters, numbers, logos or watermarks in the image. Illustration only, not photorealistic. "
+              "No celebrities, no brand names. Friendly and flattering, never mocking.")
 PHOTOS_MIN, PHOTOS_MAX = 3, 8
+MAX_PER_IP_HOUR, MAX_PER_IP_DAY, MAX_PER_EMAIL_DAY = 3, 8, 5
 LIMITS = {"name": 120, "email": 255, "hint": 300}
 LYRICS_MIN, LYRICS_MAX = 40, 3000
 MAX_REWRITES = 3
@@ -92,6 +105,15 @@ def photo_dir(order_id: int) -> Path:
     return Path(settings.data_dir) / AUDIO_DIR / f"{order_id}-fotos"
 
 
+def hero_path(order_id: int) -> Path:
+    return photo_dir(order_id) / "figur.png"
+
+
+def _ip_hash(request: Request) -> str:
+    ip = request.client.host if request.client else ""
+    return hashlib.sha256(f"{settings.secret_key}|songs|{ip}".encode()).hexdigest()[:20]
+
+
 def price_for(video: bool) -> int:
     return settings.songs_video_price_cents if video else settings.songs_price_cents
 
@@ -117,7 +139,7 @@ def _form_ctx(**extra) -> dict:
             "moods": {k: v[0] for k, v in ly.MOODS.items()}, "voices": ly.VOICES, "consents": FORM_CONSENTS,
             "own_limit": ly.OWN_LIMIT, "limits": ly.LIMITS, "price": pricing.eur(settings.songs_price_cents),
             "video_price": pricing.eur(settings.songs_video_price_cents), "photo_consents": PHOTO_CONSENTS,
-            "photos_min": PHOTOS_MIN, "photos_max": PHOTOS_MAX, **extra}
+            "photos_min": PHOTOS_MIN, "photos_max": PHOTOS_MAX, "hero_consent": HERO_CONSENT, **extra}
 
 
 # ---------------------------------------------------------------- public
@@ -170,10 +192,22 @@ async def submit(request: Request, background: BackgroundTasks, db: Session = De
         return again("Der eigene Text ist zu kurz für ein Lied.")
     if any(form.get(f"consent_{c}") != "1" for c in FORM_CONSENTS):
         return again("Bitte alle Pflicht-Häkchen setzen.")
-    hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-    if db.scalar(select(func.count()).select_from(SongOrder).where(SongOrder.created_at >= hour_ago)) >= MAX_ORDERS_PER_HOUR:
-        raise HTTPException(429, "Gerade sind sehr viele Anfragen eingegangen. Bitte später erneut versuchen.")
+    now = datetime.now(timezone.utc)
+    hour_ago, day_ago = now - timedelta(hours=1), now - timedelta(days=1)
+
+    def count(*where) -> int:
+        return db.scalar(select(func.count()).select_from(SongOrder).where(*where))
+
+    ip = _ip_hash(request)
+    # Every free text costs a Claude call and the page is public: limit per visitor, per e-mail and overall
+    if count(SongOrder.created_at >= hour_ago) >= MAX_ORDERS_PER_HOUR or count(SongOrder.ip_hash == ip, SongOrder.created_at >= hour_ago) >= MAX_PER_IP_HOUR \
+            or count(SongOrder.ip_hash == ip, SongOrder.created_at >= day_ago) >= MAX_PER_IP_DAY \
+            or count(SongOrder.customer_email == f["email"].lower(), SongOrder.created_at >= day_ago) >= MAX_PER_EMAIL_DAY:
+        raise HTTPException(429, "Es sind schon mehrere Lieder von Ihnen in Arbeit oder gerade sehr viele Anfragen eingegangen. Bitte später erneut versuchen.")
     photos: list[tuple[str, bytes]] = []
+    hero_raw: tuple[str, bytes] | None = None
+    singer = "hero" if video and str(form.get("singer", "felix")) == "hero" else "felix"
+    f["singer"] = singer
     if video:
         if any(form.get(f"consent_{c}") != "1" for c in PHOTO_CONSENTS) or not 3 <= len(f["photo_sign"]) <= 120:
             return again("Für das Video bitte die drei Bestätigungen zu den Fotos setzen und mit Ihrem vollen Namen unterschreiben.")
@@ -182,8 +216,14 @@ async def submit(request: Request, background: BackgroundTasks, db: Session = De
                 photos.append((up.filename, await up.read()))
         if not PHOTOS_MIN <= len(photos) <= PHOTOS_MAX:
             return again(f"Für das Video bitte {PHOTOS_MIN} bis {PHOTOS_MAX} Fotos hochladen.")
+        if singer == "hero":
+            up = form.get("singer_photo")
+            if form.get("consent_figur") != "1" or not getattr(up, "filename", ""):
+                return again("Für die Comic-Figur bitte ein Sänger-Foto hochladen und die Bestätigung dazu setzen.")
+            hero_raw = (up.filename, await up.read())
         try:  # decode and re-encode now: a broken file is refused before anything is stored
             checked = [uploads.process(raw, name, i) for i, (name, raw) in enumerate(photos, 1)]
+            hero_checked = uploads.process(hero_raw[1], hero_raw[0], 99) if hero_raw else None
         except uploads.UploadError as exc:
             return again(str(exc))
     own = f["occasion"] == "own"
@@ -193,9 +233,9 @@ async def submit(request: Request, background: BackgroundTasks, db: Session = De
                       voice=f["voice"], customer_name=f["name"], customer_email=f["email"].lower(),
                       inputs_json=json.dumps({**inputs, "mood": f["mood"]}, ensure_ascii=False),
                       lyrics=answers["own_text"] if own else "", status="draft" if own else "writing",
-                      consents=",".join([*FORM_CONSENTS, *(PHOTO_CONSENTS if video else [])]),
+                      consents=",".join([*FORM_CONSENTS, *(PHOTO_CONSENTS if video else []), *(["figur"] if singer == "hero" else [])]),
                       consent_text_version=CONSENT_VERSION, net_cents=net, vat_cents=vat, gross_cents=gross,
-                      want_video=video, photo_count=len(photos),
+                      want_video=video, photo_count=len(photos), singer=singer, ip_hash=ip,
                       photo_consent_name=f["photo_sign"] if video else "",
                       photo_consent_at=datetime.now(timezone.utc) if video else None)
     db.add(order)
@@ -205,6 +245,8 @@ async def submit(request: Request, background: BackgroundTasks, db: Session = De
         target.mkdir(parents=True, exist_ok=True)
         for i, (_, data, _) in enumerate(checked, 1):
             (target / f"{i:02d}.webp").write_bytes(data)
+        if hero_checked:
+            (target / "singer.webp").write_bytes(hero_checked[1])
     audit(db, "client", "song_created", f"#{order.id} {order.occasion} {order.language} {'video' if video else 'lied'}")
     if not own:
         background.add_task(write_lyrics, order.id)
@@ -276,7 +318,7 @@ async def pay(token: str, request: Request, db: Session = Depends(get_db)):
     if not stripe_pay.configured(settings):
         request.session["song_error"] = "Die Online-Zahlung ist noch nicht eingerichtet."
         return RedirectResponse(f"/lied/{order.token}", status_code=303)
-    order.consents = ",".join([*FORM_CONSENTS, *(PHOTO_CONSENTS if order.want_video else []), *PAY_CONSENTS])
+    order.consents = ",".join([*FORM_CONSENTS, *(PHOTO_CONSENTS if order.want_video else []), *(["figur"] if order.singer == "hero" else []), *PAY_CONSENTS])
     order.consent_text_version = CONSENT_VERSION
     order.status = "new"
     db.commit()
@@ -441,21 +483,48 @@ def run_song(order_id: int) -> None:
 
 def make_video(db: Session, order: SongOrder) -> bool:
     """Photos + the finished song -> MP4. A failure does not lose the song: it stays in review with a note for the owner."""
-    photos = sorted(photo_dir(order.id).glob("*.webp"))
+    photos = sorted(p for p in photo_dir(order.id).glob("*.webp") if p.stem != "singer")
+    note = ""
+    hero = None
+    if order.singer == "hero":
+        hero, note = _make_hero(order)
     mood_title = json.loads(order.inputs_json).get("person", "")
     try:
         clip.build(photos, audio_path(order.id), video_path(order.id),
                    title=mood_title or ly.OCCASIONS[order.occasion]["label"], subtitle="Ein Lied von Felix",
-                   lyrics=order.lyrics, show_lyrics=settings.songs_video_lyrics)
+                   lyrics=order.lyrics, show_lyrics=settings.songs_video_lyrics, hero=hero)
     except (clip.ClipError, OSError) as exc:
         order.has_video, order.error = False, f"Video: {exc}"[:1000]
         db.commit()
         audit(db, "agent", "song_video_failed", f"#{order.id}: {order.error[:200]}")
         owner_alerts.failed("Lied-Video", order.id, _admin_link(order.id), mail=False)
         return False
-    order.has_video, order.error = True, ""
+    order.has_video, order.error = True, note
     db.commit()
     return True
+
+
+def _make_hero(order: SongOrder) -> tuple[Path | None, str]:
+    """The comic singer from the singer photo (one Gemini call, only after payment). The photo is deleted as soon as the
+    figure exists. Without a figure the video still gets built with Felix as singer and the owner is told why."""
+    if hero_path(order.id).is_file():
+        return hero_path(order.id), ""
+    src = photo_dir(order.id) / "singer.webp"
+    if not src.is_file():
+        return None, "Figur: Sänger-Foto fehlt, das Video zeigt Felix."
+    try:
+        from PIL import Image
+        import io
+        buf = io.BytesIO()
+        Image.open(src).convert("RGB").save(buf, "PNG")
+        png = gemini.generate_image(HERO_PROMPT, settings, aspect_ratio="1:1", reference=buf.getvalue(),
+                                    reference_mime="image/png", rules=HERO_RULES,
+                                    client=getattr(app.state, "songs_gemini", None))
+        hero_path(order.id).write_bytes(png)
+    except (gemini.ImageError, OSError) as exc:
+        return None, f"Figur: {exc}"[:300] + " (Video mit Felix als Sänger; „Video neu bauen“ versucht es noch einmal.)"
+    src.unlink(missing_ok=True)
+    return hero_path(order.id), ""
 
 
 def _drop_photos(order_id: int) -> None:
@@ -485,7 +554,7 @@ def erase(db: Session, order: SongOrder, actor: str) -> bool:
     order.customer_name, order.customer_email = "(gelöscht)", ""
     order.inputs_json, order.lyrics, order.owner_note, order.error = "{}", "", "", ""
     order.has_audio = order.has_video = False
-    order.photo_consent_name = ""
+    order.photo_consent_name, order.ip_hash = "", ""
     order.erased_at = datetime.now(timezone.utc)
     db.commit()
     audit(db, actor, "song_erased", f"#{order.id}")
@@ -551,7 +620,8 @@ def admin_detail(order_id: int, request: Request, owner: Owner = Depends(current
     order = _order(db, order_id)
     return render(request, "admin/songs_order.html", order=order, inputs=json.loads(order.inputs_json),
                   occasions=ly.OCCASIONS, languages=ly.LANGUAGES, price=pricing.eur(order.gross_cents),
-                  cost=json.loads(order.cost_json or "{}"), photos=sorted(p.name for p in photo_dir(order.id).glob("*.webp")),
+                  cost=json.loads(order.cost_json or "{}"), photos=sorted(p.name for p in photo_dir(order.id).glob("*.webp") if p.stem != "singer"),
+                  hero=hero_path(order.id).is_file(),
                   photo_consents=PHOTO_CONSENTS)
 
 
@@ -572,6 +642,14 @@ def admin_photo(order_id: int, n: int, owner: Owner = Depends(current_owner), db
     if not p.is_file():
         raise HTTPException(404)
     return Response(p.read_bytes(), media_type="image/webp", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/admin/songs/{order_id}/figur")
+def admin_hero(order_id: int, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+    _order(db, order_id)
+    if not hero_path(order_id).is_file():
+        raise HTTPException(404)
+    return Response(hero_path(order_id).read_bytes(), media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/admin/songs/{order_id}/video-neu")

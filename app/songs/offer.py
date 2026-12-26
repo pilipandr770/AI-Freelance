@@ -16,8 +16,10 @@ OFFER = {
            "eine Veröffentlichung auf Streamingplattformen nicht). Der Klang einer KI-Stimme ist nicht garantiert; "
            "bei technischem Fehler wird erstattet. Auf Wunsch gibt es ein Video dazu: der Kunde lädt 3 bis 8 eigene Fotos hoch "
            "(und bestätigt mit Namen, dass er die Rechte hat und alle Abgebildeten einverstanden sind), sie wechseln sich "
-           "unter der Musik ab, mit Hinweis „KI-generiert“. {name} singt, nicht die Personen auf den Fotos: aus Fotos "
-           "werden keine sprechenden Gesichter gemacht. Fotos werden nach der Lieferung gelöscht.",
+           "unter der Musik ab, mit Hinweis „KI-generiert“. Gesungen wird von {name} oder von einer "
+           "Comic-Figur, die einer erwachsenen Person nach einem Foto ähnelt (dieses eine Foto geht nach der Zahlung an "
+           "Google zum Zeichnen, mit Einwilligung); aus Fotos werden keine realistischen sprechenden Gesichter gemacht. "
+           "Fotos werden nach der Lieferung gelöscht.",
     "path": "/lied",
     "price_setting": "songs_price_cents",
     "selling_setting": "songs_enabled",

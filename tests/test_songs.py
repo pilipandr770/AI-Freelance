@@ -35,6 +35,9 @@ def setting(**values):
 
 @pytest.fixture
 def env(monkeypatch):
+    import shutil
+    from pathlib import Path
+    shutil.rmtree(Path(settings.data_dir) / sr.AUDIO_DIR, ignore_errors=True)  # order ids restart at 1 in every test
     sent = []
     app.state.stripe_http = httpx.Client(transport=httpx.MockTransport(
         lambda req: (sent.append(req), httpx.Response(200, json={"id": "cs_s1", "url": "https://checkout.stripe.com/c/pay/cs_s1"}))[1]))
@@ -408,3 +411,79 @@ def test_clip_really_builds_a_video(tmp_path):
     out = tmp_path / "v.mp4"
     clip.build(photos, audio, out, title="Anna", subtitle="Ein Lied von Felix", lyrics="[A]\nHallo Welt\nПривет мир", show_lyrics=True)
     assert out.stat().st_size > 5000 and abs(clip.audio_seconds(out) - 9) < 1
+
+
+# ---------------------------------------------------------------- limits and comic singer
+
+def test_free_texts_are_limited_per_visitor(client, env):
+    for i in range(sr.MAX_PER_IP_HOUR):
+        assert order_it(client, email=f"a{i}@example.com").status_code == 303
+    r = order_it(client, email="b@example.com")
+    assert r.status_code == 429 and len(env["claude"]) == sr.MAX_PER_IP_HOUR  # no further Claude call
+
+
+def test_free_texts_are_limited_per_email(client, env):
+    for _ in range(sr.MAX_PER_EMAIL_DAY):
+        with SessionLocal() as db:
+            db.add(SongOrder(token=secrets_token(), customer_name="x", customer_email="same@example.com", ip_hash="other"))
+            db.commit()
+    assert order_it(client, email="same@example.com").status_code == 429
+
+
+def secrets_token():
+    import secrets
+    return secrets.token_urlsafe(8)
+
+
+def hero_order(client, **extra):
+    data = {**FORM, "package": "video", "photo_sign": "Tina Test", "singer": "hero",
+            **{f"consent_{k}": "1" for k in sr.PHOTO_CONSENTS}, "consent_figur": "1", **extra, "csrf": csrf(client)}
+    files = [("photos", (f"p{i}.png", png(), "image/png")) for i in range(3)] + [("singer_photo", ("s.png", png(), "image/png"))]
+    return client.post("/lied", data=data, files=files)
+
+
+def test_hero_needs_photo_and_consent(client, env):
+    assert "Sänger-Foto" in video_order(client, singer="hero").text
+    assert "Sänger-Foto" in hero_order(client, consent_figur="").text
+    assert last() is None
+
+
+def test_hero_is_drawn_only_after_payment_and_photo_deleted(client, env, fake_video, monkeypatch):
+    eleven()
+    calls = []
+
+    def draw(prompt, s, **kw):
+        calls.append((prompt, kw))
+        return png()
+
+    monkeypatch.setattr(sr.gemini, "generate_image", draw)
+    assert hero_order(client).status_code == 303
+    o = last()
+    assert o.singer == "hero" and "figur" in o.consents and calls == []  # nothing goes to Google before payment
+    assert (sr.photo_dir(o.id) / "singer.webp").is_file()
+    to_checkout(client)
+    pay_event(client, last())
+    o = last()
+    assert len(calls) == 1 and "never like a photo" in calls[0][0] and calls[0][1]["reference"]
+    assert o.has_video and o.error == "" and sr.hero_path(o.id).is_file()
+    assert not (sr.photo_dir(o.id) / "singer.webp").exists()  # the photo is gone as soon as the figure exists
+    assert fake_video[0][2]["hero"] == sr.hero_path(o.id) and len(fake_video[0][0]) == 3
+
+
+def test_hero_failure_falls_back_to_felix_and_tells_owner(client, env, fake_video, monkeypatch, logged_in):
+    eleven()
+
+    def boom(*a, **k):
+        raise sr.gemini.ImageError("Gemini HTTP 400: blockiert")
+
+    monkeypatch.setattr(sr.gemini, "generate_image", boom)
+    hero_order(client)
+    to_checkout(client)
+    pay_event(client, last())
+    o = last()
+    assert o.has_video and "Figur: Gemini HTTP 400" in o.error and fake_video[0][2]["hero"] is None
+    assert "Comic-Figur nach Foto" in logged_in.get(f"/admin/songs/{o.id}").text
+
+
+def test_privacy_text_names_google_for_the_figure(client):
+    assert "Google LLC" in client.get("/datenschutz").text and "Sänger-Foto" in client.get("/datenschutz").text

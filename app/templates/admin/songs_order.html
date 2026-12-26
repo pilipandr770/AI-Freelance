@@ -8,7 +8,7 @@
     <tr><th>Kunde</th><td>{{ order.customer_name }}, {{ order.customer_email }}</td></tr>
     <tr><th>Anlass</th><td>{{ occasions[order.occasion].label }} · {{ languages[order.language] }} · {{ order.style }} · {{ order.voice }}</td></tr>
     {% for k, v in inputs.items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
-    <tr><th>Paket</th><td>{{ "Lied und Video" if order.want_video else "Nur Lied" }}{% if order.want_video %} · {{ order.photo_count }} Fotos · Rechte bestätigt von „{{ order.photo_consent_name or "–" }}“ am {{ order.photo_consent_at.strftime("%d.%m.%Y %H:%M") if order.photo_consent_at else "–" }}{% endif %}</td></tr>
+    <tr><th>Paket</th><td>{{ "Lied und Video" if order.want_video else "Nur Lied" }}{% if order.want_video %} · {{ order.photo_count }} Fotos · Sänger: {{ "Comic-Figur nach Foto" if order.singer == "hero" else "Felix" }} · Rechte bestätigt von „{{ order.photo_consent_name or "–" }}“ am {{ order.photo_consent_at.strftime("%d.%m.%Y %H:%M") if order.photo_consent_at else "–" }}{% endif %}</td></tr>
     <tr><th>Preis</th><td>{{ price }} ({{ order.payment_ref or "unbezahlt" }})</td></tr>
     <tr><th>Anbieter</th><td>{{ order.provider or "–" }}{% if cost.music %} · {{ cost.music.seconds }} s · ca. {{ cost.music.usd_estimate }} $ (Schätzung){% endif %}</td></tr>
     <tr><th>Einwilligungen</th><td>{{ order.consents }} (Fassung {{ order.consent_text_version }})</td></tr>
@@ -38,6 +38,7 @@
 {% if photos %}
 <section class="card"><h2>Fotos des Kunden</h2>
   <p class="muted">Bitte ansehen, bevor Sie liefern: unpassende oder erkennbar fremde Bilder ablehnen. Der Wortlaut, den der Kunde unterschrieben hat: {{ photo_consents.values()|join(" / ") }}</p>
+  {% if hero %}<p>Comic-Figur (von Gemini gezeichnet, bitte prüfen):</p><img src="/admin/songs/{{ order.id }}/figur" alt="Comic-Figur" width="200">{% endif %}
   {% for name in photos %}<img src="/admin/songs/{{ order.id }}/foto/{{ loop.index }}" alt="Foto {{ loop.index }}" width="160" loading="lazy">{% endfor %}
 </section>
 {% endif %}

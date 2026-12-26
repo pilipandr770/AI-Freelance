@@ -66,9 +66,21 @@ def _centered(d: ImageDraw.ImageDraw, text: str, font, y: int, fill, maxw: int =
     return y
 
 
-def title_card(title: str, subtitle: str) -> Image.Image:
+def title_card(title: str, subtitle: str, hero: Image.Image | None = None) -> Image.Image:
+    """Felix's logo above the title, or (with a hero) the comic singer, larger, on the left side of the card."""
     img = Image.new("RGB", (W, H), slides.NAVY)
     d = ImageDraw.Draw(img)
+    if hero is not None:
+        art = ImageOps.fit(hero.convert("RGB"), (440, 440))
+        img.paste(art, (90, (H - 440) // 2))
+        y = H // 2 - 110
+        for text, font, color in ((title, _font(52), slides.WHITE), (subtitle, _font(30), slides.SIGNAL)):
+            for line in slides.wrap(d, text, font, W - 640):
+                d.text((590, y), line, font=font, fill=color)
+                y += int(font.size * 1.3)
+            y += 16
+        _label(img)
+        return img
     if slides.LOGO.is_file():
         logo = Image.open(slides.LOGO).convert("RGBA")
         logo.thumbnail((140, 140))
@@ -111,7 +123,7 @@ def plan(total: float, n_photos: int, cards: list[str]) -> list[tuple[int | None
 
 
 def build(photos: list[Path], audio: Path, out: Path, *, title: str, subtitle: str, lyrics: str = "",
-          show_lyrics: bool = False) -> None:
+          show_lyrics: bool = False, hero: Path | None = None) -> None:
     if not photos:
         raise ClipError("keine Fotos")
     if not shutil.which("ffmpeg"):
@@ -121,10 +133,12 @@ def build(photos: list[Path], audio: Path, out: Path, *, title: str, subtitle: s
     with tempfile.TemporaryDirectory(prefix="felix-clip-") as tmp:
         tmp_dir = Path(tmp)
         loaded = [Image.open(p) for p in photos]
+        art = Image.open(hero) if hero else None
         lines = []
         for n, (idx, text, secs) in enumerate(steps):
             if idx is None:
-                img = title_card(title, subtitle) if text == "intro" else title_card("Gesungen von einer KI", "Felix · felix-ki")
+                img = (title_card(title, subtitle, art) if text == "intro"
+                       else title_card("Gesungen von einer KI", "Comic-Figur und Felix" if art else "Felix · felix-ki", art))
             else:
                 img = photo_card(loaded[idx], text)
             f = tmp_dir / f"f{n:03d}.jpg"

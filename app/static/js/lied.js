@@ -20,7 +20,13 @@
     });
   }
   document.querySelectorAll('input[name="package"]').forEach(function (r) { r.addEventListener("change", video); });
+  function hero() {
+    var on = document.querySelector('input[name="singer"][value="hero"]');
+    document.querySelectorAll("[data-hero]").forEach(function (box) { box.hidden = !(on && on.checked); });
+  }
+  document.querySelectorAll('input[name="singer"]').forEach(function (r) { r.addEventListener("change", hero); });
   video();
+  hero();
   select.addEventListener("change", apply);
   apply();
 })();
