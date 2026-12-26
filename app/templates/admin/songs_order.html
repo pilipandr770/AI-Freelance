@@ -1,0 +1,48 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Lied #{{ order.id }} – Felix{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin/songs">← Alle Lieder</a></p>
+  <h2>Lied #{{ order.id }} <span class="status {{ order.status }}">{{ order.status }}</span></h2>
+  <table>
+    <tr><th>Kunde</th><td>{{ order.customer_name }}, {{ order.customer_email }}</td></tr>
+    <tr><th>Anlass</th><td>{{ occasions[order.occasion].label }} · {{ languages[order.language] }} · {{ order.style }} · {{ order.voice }}</td></tr>
+    {% for k, v in inputs.items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+    <tr><th>Paket</th><td>{{ "Lied und Video" if order.want_video else "Nur Lied" }}{% if order.want_video %} · {{ order.photo_count }} Fotos · Sänger: {{ "Comic-Figur nach Foto" if order.singer == "hero" else "Felix" }} · Rechte bestätigt von „{{ order.photo_consent_name or "–" }}“ am {{ order.photo_consent_at.strftime("%d.%m.%Y %H:%M") if order.photo_consent_at else "–" }}{% endif %}</td></tr>
+    <tr><th>Preis</th><td>{{ price }} ({{ order.payment_ref or "unbezahlt" }})</td></tr>
+    <tr><th>Anbieter</th><td>{{ order.provider or "–" }}{% if cost.music %} · {{ cost.music.seconds }} s · ca. {{ cost.music.usd_estimate }} $ (Schätzung){% endif %}</td></tr>
+    <tr><th>Einwilligungen</th><td>{{ order.consents }} (Fassung {{ order.consent_text_version }})</td></tr>
+    <tr><th>Kundenlink</th><td><a href="/lied/{{ order.token }}">/lied/{{ order.token }}</a></td></tr>
+    {% if order.error %}<tr><th>Fehler</th><td class="error">{{ order.error }}</td></tr>{% endif %}
+  </table>
+  <div class="actions">
+    {% if order.status in ("new", "draft") %}<form method="post" action="/admin/songs/{{ order.id }}/mark-paid" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Als bezahlt markieren (Test)</button></form>{% endif %}
+    {% if order.status in ("failed", "review") %}<form method="post" action="/admin/songs/{{ order.id }}/rerun" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Neu erzeugen{% if order.status == "review" %} (kostet eine weitere Erzeugung){% endif %}</button></form>{% endif %}
+    {% if order.status == "review" and order.want_video %}<form method="post" action="/admin/songs/{{ order.id }}/video-neu" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Video neu bauen (ohne neue Musik)</button></form>{% endif %}
+    {% if order.status == "review" %}<form method="post" action="/admin/songs/{{ order.id }}/deliver" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button primary">Angehört: an den Kunden liefern</button></form>{% endif %}
+    {% if order.status not in ("delivered", "rejected") %}<form method="post" action="/admin/songs/{{ order.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="note" placeholder="Grund (sieht der Kunde)"><button class="danger">Ablehnen</button></form>{% endif %}
+  </div>
+  {% if order.status in ("delivered", "rejected", "failed", "draft") and not order.erased_at %}<form method="post" action="/admin/songs/{{ order.id }}/erase" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Daten löschen (Kundenwunsch)</button></form>{% endif %}
+  {% if order.erased_at %}<p class="muted">Persönliche Daten gelöscht am {{ order.erased_at.strftime("%d.%m.%Y") }}.</p>{% endif %}
+  {% if order.status == "rejected" and order.payment_ref %}<p class="error">Bezahlt: bitte die Zahlung selbst in Stripe erstatten. Felix hat dazu keinen Zugriff.</p>{% endif %}
+</section>
+{% if order.has_audio %}
+<section class="card">
+  <h2>Lied anhören</h2>
+  <audio controls preload="none" src="/admin/songs/{{ order.id }}/lied.mp3"></audio>
+</section>
+{% endif %}
+{% if order.has_video %}
+<section class="card"><h2>Video ansehen</h2><video controls preload="metadata" playsinline src="/admin/songs/{{ order.id }}/video.mp4"></video></section>
+{% endif %}
+{% if photos %}
+<section class="card"><h2>Fotos des Kunden</h2>
+  <p class="muted">Bitte ansehen, bevor Sie liefern: unpassende oder erkennbar fremde Bilder ablehnen. Der Wortlaut, den der Kunde unterschrieben hat: {{ photo_consents.values()|join(" / ") }}</p>
+  {% if hero %}<p>Comic-Figur (von Gemini gezeichnet, bitte prüfen):</p><img src="/admin/songs/{{ order.id }}/figur" alt="Comic-Figur" width="200">{% endif %}
+  {% for name in photos %}<img src="/admin/songs/{{ order.id }}/foto/{{ loop.index }}" alt="Foto {{ loop.index }}" width="160" loading="lazy">{% endfor %}
+</section>
+{% endif %}
+{% if order.lyrics %}
+<section class="card"><h2>Text</h2><pre class="lyrics" lang="und">{{ order.lyrics }}</pre></section>
+{% endif %}
+{% endblock %}

@@ -102,7 +102,7 @@ footer a { color:var(--ink); font-weight:700; }
 .narrow { max-width:440px; margin:2rem auto; }
 label { display:block; margin:.8rem 0; font-weight:700; }
 label.check { display:flex; gap:.5rem; align-items:center; font-weight:400; }
-input:not([type=checkbox]), textarea { width:100%; padding:.65rem .75rem; border:2px solid var(--line); border-radius:10px; font:inherit; background:var(--paper); color:var(--ink); }
+input:not([type=checkbox]):not([type=radio]), textarea { width:100%; padding:.65rem .75rem; border:2px solid var(--line); border-radius:10px; font:inherit; background:var(--paper); color:var(--ink); }
 input:focus, textarea:focus { border-color:var(--cobalt); outline:none; }
 fieldset { border:1px solid var(--line); border-radius:10px; }
 button { background:var(--ink); color:var(--paper); border:0; border-radius:999px; padding:.6rem 1.15rem; font:700 1rem var(--body); cursor:pointer; }
@@ -431,3 +431,6 @@ select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(
   .cine .hero::after { background:linear-gradient(0deg, var(--night, #02050b) 0, transparent 30%); height:60vw; inset:0 0 auto; }
   .cine .hero .hero-text { margin-left:0; padding:1.2rem 1.25rem 2rem; max-width:none; }
 }
+.lyrics { white-space:pre-wrap; font:inherit; background:rgba(127,127,127,.08); border-radius:10px; padding:1rem; }
+audio { width:100%; margin:.5rem 0; }
+video { width:100%; border-radius:12px; background:#000; }

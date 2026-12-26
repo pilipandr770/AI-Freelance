@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Ein persönliches Lied nach Wunsch – Felix{% endblock %}
+{% block head %}<script defer src="/static/js/lied.js?v={{ asset_v }}"></script>{% endblock %}
+{% block content %}
+<article class="card prose">
+  <h1>Ihr persönliches Lied</h1>
+  <p>Sie erzählen Felix ein paar Dinge über Ihren Anlass, Felix schreibt daraus einen Liedtext. <strong>Den Text sehen Sie
+    kostenlos und können ihn ändern oder neu schreiben lassen.</strong> Erst wenn er passt, bezahlen Sie; dann wird
+    das Lied von einer KI gesungen und Ihnen als MP3 geliefert.</p>
+  <div class="price-box">
+    <p><strong>{{ price }}</strong> pro Lied, ohne Abo. {{ s.price_note }}</p>
+    <p class="muted">Text und Gesang kommen von einer KI. Ein Mensch hört jedes Lied vor der Lieferung an. Für den
+      privaten Gebrauch gedacht, nicht für Streamingplattformen.</p>
+  </div>
+  {% if not open %}
+    <p>Der Verkauf startet in Kürze. Folgen Sie Felix, um den Start nicht zu verpassen.</p>
+    <p><a class="button" href="/#mitmachen">Zurück</a></p>
+  {% else %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/lied" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="hp" aria-hidden="true">Website <input name="website_hp" tabindex="-1" autocomplete="off"></label>
+
+    <label>Anlass
+      <select name="occasion" id="occasion" required>
+        {% for key, o in occasions.items() %}<option value="{{ key }}"{% if form.occasion == key %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></label>
+
+    {% for key, o in occasions.items() %}
+    <fieldset data-occasion="{{ key }}">
+      <legend>{{ o.label }}</legend>
+      {% for qkey, label, hint, kind, required in o.questions %}
+      <label>{{ label }}{% if not required %} (optional){% endif %}
+        {% if kind == "text" %}<textarea name="q_{{ qkey }}" rows="{{ 8 if qkey == 'own_text' else 3 }}" maxlength="{{ own_limit if qkey == 'own_text' else limits.text }}"
+          placeholder="{{ hint }}"{% if required %} data-required required{% endif %}>{{ form.get('q_' ~ qkey, '') }}</textarea>
+        {% else %}<input name="q_{{ qkey }}" maxlength="{{ limits.line }}" placeholder="{{ hint }}" value="{{ form.get('q_' ~ qkey, '') }}"{% if required %} data-required required{% endif %}>{% endif %}
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+
+    <fieldset>
+      <legend>Aussprache und Wünsche</legend>
+      {% for qkey, label, hint, kind, required in common %}
+      <label>{{ label }} (optional) <input name="q_{{ qkey }}" maxlength="{{ limits.line }}" placeholder="{{ hint }}" value="{{ form.get('q_' ~ qkey, '') }}"></label>
+      {% endfor %}
+    </fieldset>
+
+    <fieldset>
+      <legend>So soll es klingen</legend>
+      <label>Sprache des Liedes
+        <select name="language">{% for key, label in languages.items() %}<option value="{{ key }}"{% if form.language == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Stil
+        <select name="style">{% for key, label in styles.items() %}<option value="{{ key }}"{% if form.style == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Stimmung
+        <select name="mood">{% for key, label in moods.items() %}<option value="{{ key }}"{% if form.mood == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Stimme
+        <select name="voice">{% for key, label in voices.items() %}<option value="{{ key }}"{% if form.voice == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <p class="muted">Gesungen wird in der gewählten Sprache. Wie gut die KI jede Sprache singt, kann unterschiedlich sein;
+        Deutsch und Englisch sind am sichersten.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Paket</legend>
+      <label class="check"><input type="radio" name="package" value="song"{% if form.package != "video" %} checked{% endif %}>
+        Nur das Lied (MP3 und Text) – {{ price }}</label>
+      <label class="check"><input type="radio" name="package" value="video"{% if form.package == "video" %} checked{% endif %}>
+        Lied und Video mit Ihren Fotos – {{ video_price }}</label>
+    </fieldset>
+
+    <fieldset data-video hidden>
+      <legend>Fotos für das Video</legend>
+      <p class="muted">Ihre Fotos wechseln sich im Video unter der Musik ab, mit Titelkarte und dem Hinweis „KI-generiert“.
+        Wir machen keine sprechenden oder singenden Gesichter aus Fotos. Ihre Fotos bleiben auf unserem Server und
+        werden nach der Lieferung gelöscht; nur wenn Sie unten die Comic-Figur wählen, geht ein einziges Foto dafür an Google.</p>
+      <label>{{ photos_min }} bis {{ photos_max }} Fotos (JPG, PNG oder WebP, je höchstens 8 MB)
+        <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>
+      {% for key, text in photo_consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1">{{ text }}</label>
+      {% endfor %}
+      <fieldset>
+        <legend>Wer singt im Video?</legend>
+        <label class="check"><input type="radio" name="singer" value="felix"{% if form.singer != "hero" %} checked{% endif %}>
+          {{ persona().name }} (gezeichnete Figur, kein Foto nötig)</label>
+        <label class="check"><input type="radio" name="singer" value="hero"{% if form.singer == "hero" %} checked{% endif %}>
+          Eine Comic-Figur, die einer erwachsenen Person ähnelt (nach einem Foto)</label>
+        <div data-hero hidden>
+          <label>Foto der Person, die als Comic-Figur singen soll (ein Foto)
+            <input type="file" name="singer_photo" accept="image/jpeg,image/png,image/webp"></label>
+          <label class="check"><input type="checkbox" name="consent_figur" value="1">{{ hero_consent }}</label>
+        </div>
+      </fieldset>
+      <label>Unterschrift: Ihr voller Name
+        <input name="photo_sign" maxlength="120" autocomplete="name" value="{{ form.photo_sign or '' }}"></label>
+      <p class="muted">Mit Ihrem Namen bestätigen Sie die drei Punkte oben. Wir speichern Name, Zeitpunkt und den Wortlaut als Nachweis.</p>
+    </fieldset>
+
+    <label>Ihr Name <input name="name" required maxlength="120" autocomplete="name" value="{{ form.name or '' }}"></label>
+    <label>E-Mail <input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ form.email or '' }}"></label>
+    <fieldset>
+      <legend>Bestätigungen</legend>
+      {% for key, text in consents.items() %}<label class="check"><input type="checkbox" name="consent_{{ key }}" value="1" required>
+        {% if key == "datenschutz" %}Ich habe die <a href="/datenschutz" target="_blank">Datenschutzerklärung</a> gelesen.{% else %}{{ text }}{% endif %}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="button primary">Kostenlosen Liedtext schreiben lassen</button>
+    <p class="muted">Bezahlt wird erst im nächsten Schritt, nachdem Sie den Text gesehen haben.</p>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}
