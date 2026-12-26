@@ -20,7 +20,7 @@ def test_head_supported_for_uptime_monitors(client):
 
 def test_static_assets_are_versioned(client):
     html = client.get("/").text
-    assert "/static/style.css?v=" in html and "/static/js/felix3d.js?v=" in html
+    assert "/static/style.css?v=" in html
 
 
 def test_social_icons_soon_and_linked(client, monkeypatch):
@@ -36,7 +36,7 @@ def test_social_icons_soon_and_linked(client, monkeypatch):
 def test_ai_disclosure_and_impressum(client):
     assert "Felix ist eine KI" in client.get("/").text
     home = client.get("/").text
-    assert "felix3d.js" in home and "Mitmachen" in home and "10 % von jedem Gewinn" in home
+    assert "hero-felix.webp" in home and "Mitmachen" in home and "10 % von jedem Gewinn" in home
     imp = client.get("/impressum").text
     assert "Andrii Pylypchuk" in imp and "DE456902445" in imp
 
