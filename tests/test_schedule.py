@@ -208,3 +208,16 @@ def test_draft_page_buttons_belong_to_the_targets_form(logged_in, approved):
     form = page[page.index('id="targets-form"'):]
     first = form[form.index("<button"):form.index(">", form.index("<button"))]
     assert "/schedule" in first  # Enter in the date field plans; it must not save targets (resets the approval)
+
+
+def test_linkify_adds_https_and_instagram_points_to_bio():
+    from app.platforms.base import linkify
+    t = "Jetzt ausprobieren: astro.andrii-it.de. Mail: info@andrii-it.de, schon https://x.de/a ok, shop.andrii-it.de/signup?promo=FELIX."
+    out = linkify(t, "facebook")
+    assert "https://astro.andrii-it.de." in out
+    assert "info@andrii-it.de" in out and "https://andrii" not in out
+    assert "https://https://" not in out and "https://x.de/a" in out
+    assert "https://shop.andrii-it.de/signup?promo=FELIX." in out
+    ig = linkify(t, "instagram")
+    assert "https://" not in ig and ig.endswith("🔗 Link in der Bio")
+    assert linkify("kein Link, z. B. so", "x") == "kein Link, z. B. so"

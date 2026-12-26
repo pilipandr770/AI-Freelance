@@ -27,6 +27,34 @@ def limit_hashtags(text: str, platform: str) -> str:
     return re.sub(r"[ \t]+\n", "\n", re.sub(r"[ \t]{2,}", " ", out)).rstrip()
 
 
+# A bare address such as "astro.andrii-it.de" is plain text on Facebook, Threads and LinkedIn; only "https://..." is tapped.
+_TLDS = "de|com|org|net|eu|io|app|ai|shop|info|at|ch"
+_BARE = re.compile(rf"(?<![\w@/.:#=&-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:{_TLDS}))(?![\w@-])((?:/[^\s]*)?)", re.I)
+_URL = re.compile(r"https?://[^\s]+", re.I)
+BIO_HINT = "🔗 Link in der Bio"
+
+
+def _trim(path: str) -> tuple[str, str]:
+    """Split trailing sentence punctuation off a matched path."""
+    tail = ""
+    while path and path[-1] in ".,;:!?)»“\"'":
+        tail, path = path[-1] + tail, path[:-1]
+    return path, tail
+
+
+def linkify(text: str, platform: str = "") -> str:
+    """Make addresses clickable: add https:// to bare ones. Instagram captions never contain tappable links, so
+    there the address stays readable and the caption points to the link in the profile."""
+    def fix(m):
+        path, tail = _trim(m.group(2))
+        return f"https://{m.group(1)}{path}{tail}"
+    out = _BARE.sub(fix, text)
+    if platform == "instagram" and _URL.search(out) and BIO_HINT not in out:
+        out = re.sub(r"https?://", "", out)
+        out = f"{out.rstrip()}\n\n{BIO_HINT}"
+    return out
+
+
 class OAuthError(Exception):
     pass
 
