@@ -487,3 +487,23 @@ def test_hero_failure_falls_back_to_felix_and_tells_owner(client, env, fake_vide
 
 def test_privacy_text_names_google_for_the_figure(client):
     assert "Google LLC" in client.get("/datenschutz").text and "Sänger-Foto" in client.get("/datenschutz").text
+
+
+def test_videos_are_built_one_at_a_time(tmp_path, monkeypatch):
+    import threading
+    import time
+    from app.songs import clip
+    running, peak = [0], [0]
+
+    def slow(*a, **k):
+        running[0] += 1
+        peak[0] = max(peak[0], running[0])
+        time.sleep(0.05)
+        running[0] -= 1
+
+    monkeypatch.setattr(clip, "_build", slow)
+    threads = [threading.Thread(target=clip.build, args=([], tmp_path / "a", tmp_path / "o"), kwargs={"title": "t", "subtitle": "s"})
+               for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert peak[0] == 1

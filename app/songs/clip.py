@@ -9,6 +9,7 @@ import io
 import json
 import re
 import shutil
+import threading
 import subprocess
 import tempfile
 from pathlib import Path
@@ -24,6 +25,10 @@ MIN_PHOTO_S = 3.0
 AI_LABEL = "KI-generiert"
 FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
 SECTION_RE = re.compile(r"^\s*\[[^\]]*\]\s*$")
+
+
+# Videos are built one at a time: a build peaked at ~800 MB of the app container's memory in a server test
+_ONE_AT_A_TIME = threading.Lock()
 
 
 class ClipError(RuntimeError):
@@ -124,6 +129,12 @@ def plan(total: float, n_photos: int, cards: list[str]) -> list[tuple[int | None
 
 def build(photos: list[Path], audio: Path, out: Path, *, title: str, subtitle: str, lyrics: str = "",
           show_lyrics: bool = False, hero: Path | None = None) -> None:
+    with _ONE_AT_A_TIME:
+        _build(photos, audio, out, title=title, subtitle=subtitle, lyrics=lyrics, show_lyrics=show_lyrics, hero=hero)
+
+
+def _build(photos: list[Path], audio: Path, out: Path, *, title: str, subtitle: str, lyrics: str = "",
+           show_lyrics: bool = False, hero: Path | None = None) -> None:
     if not photos:
         raise ClipError("keine Fotos")
     if not shutil.which("ffmpeg"):
