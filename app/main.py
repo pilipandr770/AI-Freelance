@@ -188,7 +188,8 @@ def robots_txt():
 def sitemap_xml():
     from .orders.catalog import SERVICES
     from . import offers
-    paths = SITEMAP_PATHS + [o["path"] for o in offers.installed()]
+    # an offer page is listed only while it sells: a closed one just says "starts soon" (thin content)
+    paths = SITEMAP_PATHS + [o["path"] for o in offers.installed() if offers.selling(o)]
     if settings.orders_enabled:  # while orders are closed these pages only say "not yet": thin content, keep them out
         paths += ["/auftrag"] + [f"/auftrag?service={k}" for k in SERVICES]
     urls = "".join(f"<url><loc>{settings.base_url}{p.replace('&', '&amp;')}</loc></url>" for p in paths)
