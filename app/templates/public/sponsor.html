@@ -7,10 +7,10 @@
     Sie liefern Text und Bilder selbst, oder Felix schreibt den Text nach Ihrem Briefing. Ein Mensch prüft jeden Post, bevor er erscheint.
     Wird er abgelehnt, erhalten Sie den vollen Preis zurück.</p>
   <div class="price-box">
-    <table>
+    <div class="table-wrap"><table>
       <tr><th></th>{% for q, d in packs.items() %}<th>{{ q }} Veröffentlichung{{ "en" if q > 1 }}{% if d %} (−{{ d }} %){% endif %}</th>{% endfor %}</tr>
       {% for key, label in modes.items() %}<tr><td>{{ label }}</td>{% for q in packs %}<td>{{ prices[key][q] }}</td>{% endfor %}</tr>{% endfor %}
-    </table>
+    </table></div>
     <p class="muted">{{ s.price_note }} Keine Garantie für Reichweite, Klicks oder Verkäufe. Jeder Post beginnt mit „Anzeige · Gesponsert von Ihrer Firma“.</p>
   </div>
   {% if not open %}

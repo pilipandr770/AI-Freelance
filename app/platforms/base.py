@@ -55,6 +55,40 @@ def linkify(text: str, platform: str = "") -> str:
     return out
 
 
+AI_LABEL = "🤖 KI-generiert"
+X_MAX = 280  # X counts a link as 23 characters, an emoji or a non-Latin character as 2
+_X_URL = re.compile(r"https?://\S+")
+
+
+def x_weight(text: str) -> int:
+    t = _X_URL.sub("x" * 23, text)
+    return sum(1 if ord(c) <= 0x10FF or 0x2000 <= ord(c) <= 0x203F else 2 for c in t)
+
+
+def fit_x(text: str, limit: int = X_MAX) -> str:
+    """Shorten a post for X (no Premium: 280). Links and the AI label stay; the running text is cut at a word
+    boundary and ends with an ellipsis."""
+    text = text.strip()
+    if x_weight(text) <= limit:
+        return text
+    label = AI_LABEL if text.endswith(AI_LABEL) else ""
+    core = text[: len(text) - len(label)].strip() if label else text
+    urls = list(dict.fromkeys(_X_URL.findall(core)))
+    head = re.sub(r"[ \t]{2,}", " ", _X_URL.sub("", core)).strip()
+    head = re.sub(r"\n{3,}", "\n\n", head)
+    suffix = "".join(f"\n\n{u}" for u in urls[:1]) + "".join(f"\n{u}" for u in urls[1:]) + (f"\n\n{label}" if label else "")
+    budget = limit - x_weight(suffix) - 1
+    if budget < 20:  # no room for text beside links and label: keep the links, drop the rest
+        return (head[:0] + suffix).strip()
+    if x_weight(head) > budget:
+        while head and x_weight(head) > budget:
+            head = head[:-1]
+        cut = head.rfind(" ")
+        head = (head[:cut] if cut > budget // 2 else head).rstrip(" ,;:.-\n")
+        head += "…"
+    return (head + suffix).strip()
+
+
 class OAuthError(Exception):
     pass
 

@@ -20,7 +20,7 @@ from .db import Base, engine, get_db
 from .meta_callbacks import parse_signed_request
 from .models import AuditLog, Connection, DeletionRequest, Draft, Owner, Publication
 from .platforms import PROVIDERS, OAuthError, PublishError
-from .platforms.base import limit_hashtags, linkify
+from .platforms.base import AI_LABEL, limit_hashtags, linkify
 from .services import audit, automation_stopped, set_automation_stopped
 
 BASE_DIR = Path(__file__).parent
@@ -188,7 +188,8 @@ def robots_txt():
 def sitemap_xml():
     from .orders.catalog import SERVICES
     from . import offers
-    paths = SITEMAP_PATHS + [o["path"] for o in offers.installed()]
+    # an offer page is listed only while it sells: a closed one just says "starts soon" (thin content)
+    paths = SITEMAP_PATHS + [o["path"] for o in offers.installed() if offers.selling(o)]
     if settings.orders_enabled:  # while orders are closed these pages only say "not yet": thin content, keep them out
         paths += ["/auftrag"] + [f"/auftrag?service={k}" for k in SERVICES]
     urls = "".join(f"<url><loc>{settings.base_url}{p.replace('&', '&amp;')}</loc></url>" for p in paths)
@@ -500,7 +501,6 @@ def disconnect(conn_id: int, request: Request, csrf: str = Form(""), owner: Owne
 
 # ---------------------------------------------------------------- drafts → approve → publish
 
-AI_LABEL = "🤖 KI-generiert"
 DEFAULT_PLATFORMS = ("facebook", "instagram", "threads")  # ticked on every new draft; X and LinkedIn are opt-in
 
 

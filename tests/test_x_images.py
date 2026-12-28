@@ -72,3 +72,16 @@ def test_missing_media_id_is_an_error():
         return httpx.Response(200, json={})
     with pytest.raises(PublishError):
         provider(handler).publish("x", "u1", "tok", "Hallo", "https://img.example/a.png")
+
+
+def test_fit_x_shortens_but_keeps_link_and_ai_label():
+    from app.platforms.base import AI_LABEL, fit_x, x_weight
+    long = ("Felix erklärt heute, wie ein kleiner Laden mit KI Zeit spart. " * 8).strip()
+    text = f"{long} https://felix.andrii-it.de/horoskop\n\n{AI_LABEL}"
+    out = fit_x(text)
+    assert x_weight(out) <= 280 and "…" in out
+    assert "https://felix.andrii-it.de/horoskop" in out and out.endswith(AI_LABEL)
+    assert fit_x("Kurz und gut 🎆") == "Kurz und gut 🎆"
+    emoji = fit_x("🎆" * 200)
+    assert x_weight(emoji) <= 280
+    assert x_weight(fit_x("Wort " * 100)) <= 280

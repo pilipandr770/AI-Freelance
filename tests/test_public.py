@@ -124,3 +124,15 @@ def test_og_image_is_1200x630(client):
     from PIL import Image
     assert Image.open(BytesIO(client.get("/static/felix-og.jpg").content)).size == (1200, 630)
     assert "/static/felix-og.jpg" in client.get("/").text
+
+
+def test_sitemap_lists_offer_only_while_it_sells(client):
+    from app.config import settings
+    old = settings.songs_enabled
+    try:
+        object.__setattr__(settings, "songs_enabled", False)
+        assert "/lied<" not in client.get("/sitemap.xml").text
+        object.__setattr__(settings, "songs_enabled", True)
+        assert "/lied<" in client.get("/sitemap.xml").text
+    finally:
+        object.__setattr__(settings, "songs_enabled", old)

@@ -7,7 +7,14 @@ def test_robots_sitemap_security_txt(client):
     assert "Disallow: /auftrag/" in r.text and "Sitemap: https://felix.example/sitemap.xml" in r.text
     s = client.get("/sitemap.xml")
     assert s.headers["content-type"].startswith("application/xml") and "/barrierefreiheit</loc>" in s.text
-    assert "service=dokumente" not in s.text and "/horoskop</loc>" in s.text  # orders closed: no thin pages
+    assert "service=dokumente" not in s.text  # orders closed: no thin pages
+    assert "/horoskop</loc>" not in s.text and "/lied</loc>" not in s.text  # offers closed: not listed until they sell
+    from app.config import settings
+    object.__setattr__(settings, "horoskop_enabled", True)
+    try:
+        assert "/horoskop</loc>" in client.get("/sitemap.xml").text
+    finally:
+        object.__setattr__(settings, "horoskop_enabled", False)
     with setting(orders_enabled=True):
         s2 = client.get("/sitemap.xml").text
     assert "service=dokumente" in s2 and "&" not in s2.replace("&amp;", "")
