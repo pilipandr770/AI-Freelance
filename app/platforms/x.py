@@ -10,7 +10,7 @@ import hashlib
 from urllib.parse import urlencode
 
 
-from .base import ConnectionData, Provider, PublishError, check, fetch_image
+from .base import ConnectionData, Provider, PublishError, check, fetch_image, fit_x
 from .meta import parse_expiry
 
 # media.write + users.write: upload and set the profile picture (connections made before need a reconnect)
@@ -73,7 +73,7 @@ class XProvider(Provider):
         return self._tweet(token, text, image_urls[:MAX_IMAGES])
 
     def _tweet(self, token: str, text: str, image_urls: list[str]) -> str:
-        body: dict = {"text": text}
+        body: dict = {"text": fit_x(text)}  # X without Premium takes 280 characters
         if image_urls:
             body["media"] = {"media_ids": [self._upload(token, *fetch_image(self.http, u, IMAGE_TYPES, MAX_IMAGE_BYTES)) for u in image_urls]}
         data = check(self.http.post(f"{API}/tweets", json=body,
