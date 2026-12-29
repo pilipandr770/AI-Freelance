@@ -410,13 +410,17 @@ select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(
 
 /* Cookie banner (only rendered when META_PIXEL_ID is set) */
 .cookie-banner { position:fixed; left:1rem; right:1rem; bottom:1rem; max-width:44rem; margin:0 auto; z-index:50;
-  background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:14px; padding:1.1rem 1.3rem;
+  background:#fff; color:#14203a; border:2px solid #14203a; border-radius:14px; padding:1.1rem 1.3rem;
   box-shadow:0 12px 40px rgba(20,32,58,.3); }
 .cookie-banner[hidden] { display:none; }
 .cookie-banner h2 { font-size:var(--step-1); margin:0 0 .4rem; }
-.cookie-banner p { margin:0 0 .9rem; font-size:.95rem; line-height:1.5; }
+.cookie-banner h2 { color:#14203a; }
+.cookie-banner p { margin:0 0 .9rem; font-size:.95rem; line-height:1.5; color:#14203a; }
+.cookie-banner a { color:#1c37b3; text-decoration:underline; }
 .cookie-actions { display:flex; gap:.7rem; flex-wrap:wrap; }
-.cookie-actions .button { flex:1 1 9rem; cursor:pointer; }
+.cookie-actions .button { flex:1 1 9rem; cursor:pointer; color:#14203a; background:#fff; border-color:#14203a; }
+.cookie-actions .button[data-consent="yes"] { background:#14203a; color:#fff; }
+.cookie-actions .button:hover, .cookie-actions .button:focus-visible { outline:3px solid #f5c542; outline-offset:2px; }
 
 /* Cinematic hero: Felix from the Flow films as a full-bleed film still with letterbox bars */
 .cine .hero { display:flex; align-items:flex-end; min-height:min(78vh, 720px); max-width:none; padding:0; border-block:clamp(14px,2.6vw,36px) solid #000; overflow:hidden; }
