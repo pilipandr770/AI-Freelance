@@ -174,6 +174,11 @@ class Settings:
     sponsor_enabled: bool = field(default_factory=lambda: _env("SPONSOR_ENABLED", "false").lower() == "true")
     sponsor_price_own_cents: int = field(default_factory=lambda: int(_env("SPONSOR_PRICE_OWN_CENTS", "1900") or 1900))
     sponsor_price_felix_cents: int = field(default_factory=lambda: int(_env("SPONSOR_PRICE_FELIX_CENTS", "2900") or 2900))
+    # Instagram carousels from the API were blocked as spam (code 4 / subcode 2207051) from 2026-12-26. While this is off,
+    # carousels go to Facebook, Threads and the rest, Instagram gets single images only. Once on, at most
+    # INSTAGRAM_CAROUSELS_PER_DAY carousels leave in 24 hours.
+    instagram_carousels: bool = field(default_factory=lambda: _env("INSTAGRAM_CAROUSELS", "false").lower() == "true")
+    instagram_carousels_per_day: int = field(default_factory=lambda: int(_env("INSTAGRAM_CAROUSELS_PER_DAY", "1") or 1))
     # Songs on order (app/songs): the music comes from a replaceable generator (SONGS_PROVIDER, now only "elevenlabs").
     # Closed on the public site until SONGS_ENABLED=true (the owner can test). Length in seconds = cost and monthly quota.
     songs_enabled: bool = field(default_factory=lambda: _env("SONGS_ENABLED", "false").lower() == "true")

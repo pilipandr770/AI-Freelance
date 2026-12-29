@@ -155,7 +155,8 @@ def test_carousel_to_draft_and_publish_instagram_facebook(logged_in):
         return httpx.Response(404, json={"error": {"message": "unexpected " + path}})
 
     _mock(handler)
-    r = c.post(f"/admin/drafts/{draft.id}/publish", data={"csrf": c.csrf})
+    with setting(instagram_carousels=True):
+        r = c.post(f"/admin/drafts/{draft.id}/publish", data={"csrf": c.csrf})
     assert r.status_code == 303
     page = c.get(f"/admin/drafts/{draft.id}").text
     assert "igcarousel" in page and "p1_carousel" in page and "published" in page
@@ -231,3 +232,80 @@ def test_hashtags_per_network():
     assert limit_hashtags(text, "facebook").endswith("Frage?\n\n#Websicherheit #PHP82 #Kleinunternehmen")
     assert limit_hashtags("Preis 28 € & mehr: felix.andrii-it.de/#angebote", "threads") == "Preis 28 € & mehr: felix.andrii-it.de/#angebote"
     assert limit_hashtags(text, "unknown") == text
+
+
+def _ready_draft(c, topic):
+    """A ready 4-slide carousel draft aimed at Facebook and Instagram, approved."""
+    app.state.carousel_builder = _fake_builder
+    try:
+        c.post("/admin/carousels", data={"topic": topic, "slide_count": "4", "image_count": "2", "csrf": c.csrf})
+    finally:
+        app.state.carousel_builder = None
+    with SessionLocal() as db:
+        draft = db.scalars(__import__("sqlalchemy").select(Draft).order_by(Draft.id.desc())).first()
+        ids = [str(x.id) for x in db.query(Connection).filter(Connection.platform.in_(["facebook", "instagram"])).all()]
+        did = draft.id
+    c.post(f"/admin/drafts/{did}/targets", data={"targets": ids, "csrf": c.csrf})
+    c.post(f"/admin/drafts/{did}/approve", data={"csrf": c.csrf})
+    return did
+
+
+def _ig_handler(calls, ig_error=None):
+    def handler(req):
+        calls.append(req)
+        path = req.url.path
+        form = parse_qs(req.content.decode()) if req.content else {}
+        if path.endswith("/p1/photos"):
+            return httpx.Response(200, json={"id": f"ph{len(calls)}"})
+        if path.endswith("/p1/feed"):
+            return httpx.Response(200, json={"id": "p1_carousel"})
+        if "/ig1/" in path and ig_error:
+            return httpx.Response(403, json={"error": ig_error})
+        if path.endswith("/ig1/media"):
+            return httpx.Response(200, json={"id": "carousel1" if form.get("media_type") == ["CAROUSEL"] else f"item{len(calls)}"})
+        if req.method == "GET":
+            return httpx.Response(200, json={"status_code": "FINISHED"})
+        if path.endswith("/ig1/media_publish"):
+            return httpx.Response(200, json={"id": "igcarousel"})
+        return httpx.Response(404, json={"error": {"message": "unexpected " + path}})
+    return handler
+
+
+def test_instagram_carousels_off_skips_instagram_but_not_facebook(logged_in):
+    calls = []
+    connect_meta(logged_in, calls)
+    did = _ready_draft(logged_in, "Aus")
+    _mock(_ig_handler(calls))
+    with setting(instagram_carousels=False):
+        logged_in.post(f"/admin/drafts/{did}/publish", data={"csrf": logged_in.csrf})
+    page = logged_in.get(f"/admin/drafts/{did}").text
+    assert "p1_carousel" in page and "INSTAGRAM_CAROUSELS" in page and "igcarousel" not in page
+    assert not any(r.url.path.endswith(("/ig1/media", "/ig1/media_publish")) for r in calls)
+    with SessionLocal() as db:
+        assert db.get(Draft, did).status == "published"  # the skip does not make the draft "failed"
+
+
+def test_instagram_carousels_on_one_per_day(logged_in):
+    calls = []
+    connect_meta(logged_in, calls)
+    first = _ready_draft(logged_in, "Eins")
+    second = _ready_draft(logged_in, "Zwei")
+    _mock(_ig_handler(calls))
+    with setting(instagram_carousels=True, instagram_carousels_per_day=1):
+        logged_in.post(f"/admin/drafts/{first}/publish", data={"csrf": logged_in.csrf})
+        logged_in.post(f"/admin/drafts/{second}/publish", data={"csrf": logged_in.csrf})
+    assert "igcarousel" in logged_in.get(f"/admin/drafts/{first}").text
+    page = logged_in.get(f"/admin/drafts/{second}").text
+    assert "igcarousel" not in page and "schon 1 Karussell" in page and "p1_carousel" in page
+
+
+def test_instagram_spam_block_is_explained(logged_in):
+    calls = []
+    connect_meta(logged_in, calls)
+    did = _ready_draft(logged_in, "Spam")
+    _mock(_ig_handler(calls, ig_error={"message": "Application request limit reached", "code": 4,
+                                       "error_subcode": 2207051}))
+    with setting(instagram_carousels=True):
+        logged_in.post(f"/admin/drafts/{did}/publish", data={"csrf": logged_in.csrf})
+    page = logged_in.get(f"/admin/drafts/{did}").text
+    assert "Spam-Verdacht" in page and "2207051" in page and "Kontostatus" in page
