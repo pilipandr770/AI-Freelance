@@ -421,19 +421,25 @@ select { display:block; width:100%; padding:.65rem .75rem; border:2px solid var(
 .cookie-banner .cookie-actions .button:hover { background:#eef1f6; }
 
 /* Cinematic hero: Felix from the Flow films as a full-bleed film still with letterbox bars */
-.cine .hero { display:flex; align-items:flex-end; min-height:min(78vh, 720px); max-width:none; padding:0; border-block:clamp(14px,2.6vw,36px) solid #000; overflow:hidden; }
+.cine .hero { display:flex; align-items:flex-end; min-height:min(78vh, 720px); max-width:none; padding:0; overflow:hidden; background:#02050b; }
 .cine .hero::before, .cine .hero .haze { display:none; }
 .cine .hero .hero-film { position:absolute; inset:-3%; z-index:0; transition:transform .2s ease-out; will-change:transform; }
 .cine .hero .hero-bg { position:absolute; inset:0; }
 .cine .hero .hero-clip { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:30% center; opacity:0; transition:opacity .9s; }
 .cine .hero.clip-on .hero-clip:not(.hero-idle) { opacity:1; } .cine .hero.idle-on .hero-idle { opacity:1; }
+/* Calm loop: the camera drifts so Felix's face sits right of the text, not under it */
+@media (min-width: 701px) {
+  .cine .hero .hero-idle { transform:translateX(0); transition:opacity .9s, transform 2.6s cubic-bezier(.4,.1,.2,1); }
+  .cine .hero.idle-on .hero-idle { transform:translateX(17%); }
+  .cine .hero .hero-idle { -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 24%); mask-image:linear-gradient(90deg, transparent 0, #000 24%); }
+}
 .cine .hero .hero-bg img { width:100%; height:100%; object-fit:cover; object-position:30% center; display:block; }
 .cine .hero::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
   background:linear-gradient(90deg, rgba(2,5,11,.94) 0, rgba(2,5,11,.7) 36%, transparent 62%), linear-gradient(0deg, rgba(2,5,11,.6), transparent 35%), radial-gradient(ellipse at 55% 50%, transparent 50%, rgba(0,0,0,.6)); }
 .cine .hero .hero-text { position:relative; z-index:2; margin-left:max(1.25rem, calc((100vw - var(--wrap))/2 + 1.25rem)); padding:5rem 0 clamp(1.5rem,6vh,4rem); max-width:min(34rem, 90vw); }
 .cine .hero h1 { font-size:clamp(2.2rem, 4.6vw, 4.1rem); }
 @media (max-width: 700px) {
-  .cine .hero { min-height:0; display:flex; flex-direction:column; border-block-width:14px; }
+  .cine .hero { min-height:0; display:flex; flex-direction:column; }
   .cine .hero .hero-film { position:relative; inset:auto; width:100%; aspect-ratio:900/648; z-index:0; order:-1; overflow:hidden; }
   .cine .hero .hero-clip { object-position:12% center; }
   .cine .hero .hero-bg img { object-position:12% center; }
