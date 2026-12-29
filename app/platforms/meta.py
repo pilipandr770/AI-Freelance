@@ -144,9 +144,12 @@ class MetaProvider(Provider):
             return data["id"]
         if platform == "instagram":
             children = []
-            for u in image_urls:
-                item = check(self.http.post(f"{self.graph}/{external_id}/media", data={
-                    "image_url": u, "is_carousel_item": "true", "access_token": token}), PublishError)
+            for n, u in enumerate(image_urls, 1):
+                try:
+                    item = check(self.http.post(f"{self.graph}/{external_id}/media", data={
+                        "image_url": u, "is_carousel_item": "true", "access_token": token}), PublishError)
+                except PublishError as exc:
+                    raise PublishError(f"Folie {n} von {len(image_urls)}: {exc}") from None
                 children.append(item["id"])
             for cid in children:
                 self.wait_ready(f"{self.graph}/{cid}", {"fields": "status_code", "access_token": token}, "status_code")

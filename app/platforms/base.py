@@ -117,7 +117,8 @@ def check(resp: httpx.Response, err=OAuthError) -> dict:
     if resp.status_code >= 400 or (isinstance(data, dict) and "error" in data and resp.status_code != 200):
         detail = data.get("error") if isinstance(data, dict) else None
         if isinstance(detail, dict):
-            detail = detail.get("message") or detail
+            codes = ", ".join(f"{k} {detail[k]}" for k in ("code", "error_subcode", "fbtrace_id") if detail.get(k))
+            detail = (detail.get("message") or str(detail)) + (f" [{codes}]" if codes else "")  # codes tell Meta's limits apart
         raise err(f"HTTP {resp.status_code}: {detail or data.get('detail') or resp.text[:300]}")
     return data
 
