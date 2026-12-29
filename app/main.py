@@ -688,6 +688,39 @@ def _fresh_token(db: Session, conn: Connection, provider) -> str:
     return tok["access_token"]
 
 
+SPAM_SUBCODE = "2207051"
+
+
+def explain_publish_error(platform: str, exc: Exception) -> str:
+    """Meta words an Instagram spam block as a request limit; say what it is and what to do."""
+    text = str(exc)
+    if platform == "instagram" and SPAM_SUBCODE in text:
+        return ("Instagram hat die Veröffentlichung als Spam-Verdacht blockiert (Code 4, Subcode 2207051: "
+                "„Wir schränken bestimmte Aktivitäten ein“). Das ist kein Limit der App. Nicht erneut senden: In der "
+                "Instagram-App unter Kontostatus prüfen und die Einschränkung ggf. anfechten, dann 24 Stunden warten. "
+                f"Meldung von Meta: {text}")
+    return text
+
+
+def _instagram_carousel_block(db: Session) -> str:
+    """Reason not to send another carousel to Instagram now, or "" when it may go."""
+    if not settings.instagram_carousels:
+        return ("Übersprungen: Instagram-Karussells sind ausgeschaltet (INSTAGRAM_CAROUSELS), weil Instagram sie als "
+                "Spam blockiert hat. Facebook, Threads und Einzelbilder gehen weiter.")
+    limit = max(settings.instagram_carousels_per_day, 0)
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    sent = 0
+    for pub in db.scalars(select(Publication).where(Publication.platform == "instagram", Publication.ok.is_(True),
+                                                   Publication.created_at >= since)).all():
+        d = db.get(Draft, pub.draft_id)
+        if d is not None and len(draft_images(db, d)) > 1:
+            sent += 1
+    if sent >= limit:
+        return (f"Übersprungen: auf Instagram ging in den letzten 24 Stunden schon {sent} Karussell hinaus "
+                f"(Grenze {limit}, INSTAGRAM_CAROUSELS_PER_DAY).")
+    return ""
+
+
 def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
     """Send an approved draft to its targets (each target at most once). Returns True when every target is done."""
     video_url = draft_video_url(db, draft)
@@ -702,6 +735,13 @@ def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
         conn = db.get(Connection, conn_id)
         if conn is None or (video_url and conn.platform in NO_VIDEO):
             continue  # a video draft is never sent to X/LinkedIn (and a missing account is skipped)
+        if conn.platform == "instagram" and not video_url and len(images) > 1:
+            reason = _instagram_carousel_block(db)
+            if reason:  # shown in the draft's results; the draft itself still counts as done, a later send retries
+                db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=False,
+                                   error=reason))
+                audit(db, actor, "publish_skipped", f"#{draft.id} → instagram: {reason}")
+                continue
         provider_key = {"facebook": "meta", "instagram": "meta"}.get(conn.platform, conn.platform)
         provider = provider_for(provider_key)
         try:
@@ -717,7 +757,7 @@ def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
         except (PublishError, OAuthError) as exc:
             ok_all = False
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=False,
-                               error=str(exc)[:2000]))
+                               error=explain_publish_error(conn.platform, exc)[:2000]))
             audit(db, actor, "publish_failed", f"#{draft.id} → {conn.platform}: {exc}")
     draft.status = "published" if ok_all else "failed"
     db.commit()
