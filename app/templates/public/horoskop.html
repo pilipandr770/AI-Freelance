@@ -3,10 +3,9 @@
 {% block content %}
 <article class="card prose">
   <h1>Ihr persönliches Horoskop</h1>
-  <p>Felix berechnet Ihre Geburtskarte mit echten Planetenpositionen (Swiss Ephemeris, siderischer Tierkreis, Lahiri) und
-    erklärt sie in einfacher Sprache nach der Überlieferung von <strong>Lal Kitab</strong> oder <strong>Jyotish</strong>.
-    Jede Aussage stützt sich auf Regeln aus diesen Schriften, nichts ist frei erfunden. Dazu gehören ein 30-Tage-Überblick
-    und ein PDF zum Aufbewahren. Danach können Sie Felix Fragen zu Ihrem Horoskop stellen.</p>
+  <p>Felix berechnet Ihre Geburtskarte mit echten Planetenpositionen und erklärt sie in einfacher Sprache nach
+    <strong>Lal Kitab</strong> oder <strong>Jyotish</strong>. Dazu gehören ein 30-Tage-Überblick, ein PDF zum Aufbewahren
+    und die Möglichkeit, Felix danach Fragen zu stellen.</p>
   <div class="price-box">
     <p><strong>{{ price }}</strong> einmalig, ohne Abo. {{ s.price_note }}</p>
     <p class="muted">Unterhaltung und Selbstreflexion: kein Ersatz für ärztlichen, finanziellen oder rechtlichen Rat.
@@ -53,5 +52,8 @@
     <button type="submit" class="button primary">Zahlungspflichtig bestellen ({{ price }})</button>
   </form>
   {% endif %}
+  <h2>So rechnet Felix</h2>
+  <p>Die Karte entsteht mit der Swiss Ephemeris im siderischen Tierkreis (Lahiri). Die Deutung folgt der Überlieferung von
+    Lal Kitab oder Jyotish: Jede Aussage stützt sich auf Regeln aus diesen Schriften, nichts ist frei erfunden.</p>
 </article>
 {% endblock %}
