@@ -85,3 +85,16 @@ def test_fit_x_shortens_but_keeps_link_and_ai_label():
     emoji = fit_x("🎆" * 200)
     assert x_weight(emoji) <= 280
     assert x_weight(fit_x("Wort " * 100)) <= 280
+
+
+def test_check_error_carries_meta_codes_for_diagnosis():
+    import httpx
+    from app.platforms.base import PublishError, check
+    resp = httpx.Response(403, json={"error": {"message": "Application request limit reached", "code": 4,
+                                               "error_subcode": 2207051, "fbtrace_id": "AbC"}})
+    try:
+        check(resp, PublishError)
+    except PublishError as exc:
+        assert "Application request limit reached [code 4, error_subcode 2207051, fbtrace_id AbC]" in str(exc)
+    else:
+        raise AssertionError("no error")
