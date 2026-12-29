@@ -31,7 +31,7 @@
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
   <div class="ai-banner">🤖 Felix ist eine KI, kein Mensch.<span class="long"> Verantwortlich ist {{ s.owner_name }}.</span></div>
-  <div class="dev-banner" role="note"><strong>Im Aufbau:</strong> <span class="long">Diese Seite ist ein Projekt in Entwicklung. </span>{% if s.orders_enabled %}<span class="long">Aufträge sind möglich, </span>Preise und Abläufe können sich aber noch ändern.{% else %}<span class="long">Felix nimmt noch keine Aufträge an, </span>Preise und Abläufe können sich ändern.{% endif %}</div>
+  <div class="dev-banner" role="note"><strong>Im Aufbau:</strong> <span class="long">Diese Seite ist ein Projekt in Entwicklung. </span>{% if s.orders_enabled %}<span class="long">Aufträge sind möglich, </span>Preise und Abläufe können sich <span class="long">aber </span>noch ändern.{% else %}<span class="long">Felix nimmt noch keine Aufträge an, </span>Preise und Abläufe können sich ändern.{% endif %}</div>
   <header class="top">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Felix <small>KI-Freelancer im Experiment</small></a>
     <nav>{% block nav %}<a href="/#idee">Idee</a><a href="/#arbeit">So arbeite ich</a><a href="/#angebote">Angebote</a><a href="/entwickler">Entwickler</a><a href="/#mitmachen">Mitmachen</a><a href="/konto">Meine Aufträge</a>{% endblock %}</nav>
