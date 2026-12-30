@@ -199,6 +199,14 @@ class MetaProvider(Provider):
             return str(data.get("id", ""))
         raise PublishError(f"Antworten auf {platform}/{kind} nicht möglich.")
 
+    def recent_instagram_media(self, ig_id: str, token: str, limit: int = 10) -> list[dict]:
+        """The account's latest posts: [{id, caption, ts}]. Used to see whether a publish that Instagram answered with
+        an error actually went out."""
+        data = check(self.http.get(f"{self.graph}/{ig_id}/media", params={
+            "fields": "id,caption,timestamp", "limit": limit, "access_token": token}), PublishError)
+        return [{"id": str(m["id"]), "caption": (m.get("caption") or "").strip(),
+                 "ts": parse_graph_ts(m.get("timestamp"))} for m in data.get("data") or [] if m.get("id")]
+
     def recent_page_comments(self, page_id: str, token: str, *, max_posts: int = 25) -> list[dict]:
         """Top-level comments under the Page's recent posts: [{id, text, sender_id, sender_name, ts, post_id}].
         Fallback for the feed webhook, which Meta does not always deliver; the Page's own comments are skipped."""
