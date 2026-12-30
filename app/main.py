@@ -702,12 +702,26 @@ def explain_publish_error(platform: str, exc: Exception) -> str:
     return text
 
 
+def _instagram_post_went_out(provider, conn_external_id: str, token: str, text: str, since: datetime) -> str:
+    """Id of the Instagram post that matches `text` and appeared since `since`, else "" (also when Meta cannot say)."""
+    try:
+        want = " ".join(text.split())[:80]
+        for m in provider.recent_instagram_media(conn_external_id, token):
+            if m["ts"] is not None and m["ts"] >= since and " ".join(m["caption"].split())[:80] == want:
+                return m["id"]
+    except Exception:  # a failed lookup must not hide the original error
+        logging.getLogger("felix").warning("instagram lookup after spam answer failed", exc_info=True)
+    return ""
+
+
 def _instagram_carousel_block(db: Session) -> str:
     """Reason not to send another carousel to Instagram now, or "" when it may go."""
     if not settings.instagram_carousels:
-        return ("Übersprungen: Instagram-Karussells sind ausgeschaltet (INSTAGRAM_CAROUSELS), weil Instagram sie als "
-                "Spam blockiert hat. Facebook, Threads und Einzelbilder gehen weiter.")
+        return ("Übersprungen: Instagram-Karussells sind ausgeschaltet (INSTAGRAM_CAROUSELS=false). "
+                "Facebook, Threads und Einzelbilder gehen weiter.")
     limit = max(settings.instagram_carousels_per_day, 0)
+    if limit == 0:  # no cap
+        return ""
     since = datetime.now(timezone.utc) - timedelta(hours=24)
     sent = 0
     for pub in db.scalars(select(Publication).where(Publication.platform == "instagram", Publication.ok.is_(True),
@@ -744,6 +758,8 @@ def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
                 continue
         provider_key = {"facebook": "meta", "instagram": "meta"}.get(conn.platform, conn.platform)
         provider = provider_for(provider_key)
+        started = datetime.now(timezone.utc) - timedelta(minutes=2)
+        own = ""
         try:
             token = _fresh_token(db, conn, provider)
             own = limit_hashtags(linkify(text, conn.platform), conn.platform)
@@ -755,6 +771,15 @@ def publish_draft(db: Session, draft: Draft, actor: str) -> bool:
                                external_post_id=str(post_id)))
             audit(db, actor, "published", f"#{draft.id} → {conn.platform}:{conn.display_name} ({post_id})")
         except (PublishError, OAuthError) as exc:
+            if conn.platform == "instagram" and SPAM_SUBCODE in str(exc) and own:
+                # Instagram says "spam block" but often has published the post: look it up before calling it failed
+                found = _instagram_post_went_out(provider, conn.external_id, token, own, started)
+                if found:
+                    db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=True,
+                                       external_post_id=found))
+                    audit(db, actor, "published", f"#{draft.id} → instagram:{conn.display_name} ({found}), "
+                                                  "von Instagram mit Fehler 2207051 beantwortet, Post ist aber da")
+                    continue
             ok_all = False
             db.add(Publication(draft_id=draft.id, connection_id=conn.id, platform=conn.platform, ok=False,
                                error=explain_publish_error(conn.platform, exc)[:2000]))

@@ -299,6 +299,33 @@ def test_instagram_carousels_on_one_per_day(logged_in):
     assert "igcarousel" not in page and "schon 1 Karussell" in page and "p1_carousel" in page
 
 
+def test_instagram_spam_answer_but_post_is_there_counts_as_published(logged_in):
+    calls = []
+    connect_meta(logged_in, calls)
+    did = _ready_draft(logged_in, "Da")
+    with SessionLocal() as db:
+        from app.main import draft_images, final_text
+        from app.platforms.base import limit_hashtags, linkify
+        d = db.get(Draft, did)
+        caption = limit_hashtags(linkify(final_text(d), "instagram"), "instagram")
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")
+    base = _ig_handler(calls, ig_error={"message": "Application request limit reached", "code": 4,
+                                        "error_subcode": 2207051})
+
+    def handler(req):
+        if req.method == "GET" and req.url.path.endswith("/ig1/media") and "timestamp" in str(req.url.query):
+            return httpx.Response(200, json={"data": [{"id": "ig_found", "caption": caption, "timestamp": now}]})
+        return base(req)
+    _mock(handler)
+    with setting(instagram_carousels=True):
+        logged_in.post(f"/admin/drafts/{did}/publish", data={"csrf": logged_in.csrf})
+    page = logged_in.get(f"/admin/drafts/{did}").text
+    assert "ig_found" in page and "Spam-Verdacht" not in page
+    with SessionLocal() as db:
+        assert db.get(Draft, did).status == "published"
+
+
 def test_instagram_spam_block_is_explained(logged_in):
     calls = []
     connect_meta(logged_in, calls)
@@ -309,3 +336,9 @@ def test_instagram_spam_block_is_explained(logged_in):
         logged_in.post(f"/admin/drafts/{did}/publish", data={"csrf": logged_in.csrf})
     page = logged_in.get(f"/admin/drafts/{did}").text
     assert "Spam-Verdacht" in page and "2207051" in page and "Kontostatus" in page
+
+
+def test_instagram_carousels_default_on_without_cap():
+    from app.config import Settings
+    s = Settings()
+    assert s.instagram_carousels is True and s.instagram_carousels_per_day == 0
