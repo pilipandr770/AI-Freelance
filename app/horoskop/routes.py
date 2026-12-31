@@ -403,12 +403,15 @@ def admin_list(request: Request, owner: Owner = Depends(current_owner), db: Sess
 
 
 @router.get("/admin/horoskop/{order_id}", response_class=HTMLResponse)
-def admin_detail(order_id: int, request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+def admin_detail(order_id: int, request: Request, zeige: str = "", owner: Owner = Depends(current_owner),
+                 db: Session = Depends(get_db)):
     order = _order(db, order_id)
+    # automatic delivery: the owner does not read it by default (questions can be personal); "zeige=1" opens it for support
+    hide = settings.horoskop_auto_deliver and order.status != "review" and not zeige
     msgs = db.scalars(select(HoroskopMessage).where(HoroskopMessage.order_id == order.id)
                       .order_by(HoroskopMessage.id)).all()
     return render(request, "admin/horoskop_order.html", order=order, inputs=json.loads(order.inputs_json),
-                  methods=METHODS, messages=msgs, price=pricing.eur(order.gross_cents))
+                  methods=METHODS, messages=msgs, price=pricing.eur(order.gross_cents), hide=hide)
 
 
 @router.get("/admin/horoskop/{order_id}/horoskop.pdf")

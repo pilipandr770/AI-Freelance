@@ -384,3 +384,15 @@ def test_promises_follow_the_delivery_mode(client, fake):
         assert "Ausnahme" in client.get("/").text
         assert "ohne Ansicht durch einen Menschen" in client.get("/auftrag").text
         assert "Ausnahme" in client.get("/nutzungsbedingungen").text
+
+
+def test_admin_hides_personal_content_when_delivery_is_automatic(client, fake, logged_in):
+    with setting(horoskop_auto_deliver=True):
+        order_it(client, wish="Geheimer Wunsch 4711")
+        pay(client, last())
+        o = last()
+        assert o.status == "delivered"
+        page = logged_in.get(f"/admin/horoskop/{o.id}").text
+        assert "Geheimer Wunsch 4711" not in page and "Die Sterne sagen" not in page and "trotzdem anzeigen" in page
+        shown = logged_in.get(f"/admin/horoskop/{o.id}?zeige=1").text
+        assert "Geheimer Wunsch 4711" in shown and "Die Sterne sagen" in shown
