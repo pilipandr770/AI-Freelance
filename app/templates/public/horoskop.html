@@ -9,7 +9,7 @@
   <div class="price-box">
     <p><strong>{{ price }}</strong> einmalig, ohne Abo. {{ s.price_note }}</p>
     <p class="muted">Unterhaltung und Selbstreflexion: kein Ersatz für ärztlichen, finanziellen oder rechtlichen Rat.
-      Text und Antworten schreibt eine KI, ein Mensch sieht jedes Horoskop vor der Lieferung an.</p>
+      Text und Antworten schreibt eine KI. {% if s.horoskop_auto_deliver %}Das Horoskop wird automatisch geliefert, ohne dass vorher ein Mensch es liest; Fehler sind möglich.{% else %}Ein Mensch sieht jedes Horoskop vor der Lieferung an.{% endif %}</p>
   </div>
   {% if not open %}
     <p>Der Verkauf startet in Kürze. Folgen Sie Felix, um den Start nicht zu verpassen.</p>

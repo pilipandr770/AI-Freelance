@@ -290,6 +290,9 @@ def run_horoskop(order_id: int, poll_seconds: float | None = None) -> None:
             pdf = base64.b64decode(result["pdf_base64"], validate=True)
             if not pdf.startswith(b"%PDF"):
                 raise astrolog.AstrologError("kein PDF erhalten")
+            if settings.horoskop_auto_deliver and (len(str(result.get("interpretation", "")).strip()) < 200 or len(pdf) < 1500):
+                # nobody reads it before the customer does: an empty or truncated result must never go out
+                raise astrolog.AstrologError("Ergebnis leer oder zu kurz, nicht automatisch geliefert")
         except (astrolog.AstrologError, astrolog.InputRejected, ValueError, KeyError) as exc:
             order.status = "failed"
             order.error = f"{type(exc).__name__}: {exc}"[:1000]
@@ -400,12 +403,15 @@ def admin_list(request: Request, owner: Owner = Depends(current_owner), db: Sess
 
 
 @router.get("/admin/horoskop/{order_id}", response_class=HTMLResponse)
-def admin_detail(order_id: int, request: Request, owner: Owner = Depends(current_owner), db: Session = Depends(get_db)):
+def admin_detail(order_id: int, request: Request, zeige: str = "", owner: Owner = Depends(current_owner),
+                 db: Session = Depends(get_db)):
     order = _order(db, order_id)
+    # automatic delivery: the owner does not read it by default (questions can be personal); "zeige=1" opens it for support
+    hide = settings.horoskop_auto_deliver and order.status != "review" and not zeige
     msgs = db.scalars(select(HoroskopMessage).where(HoroskopMessage.order_id == order.id)
                       .order_by(HoroskopMessage.id)).all()
     return render(request, "admin/horoskop_order.html", order=order, inputs=json.loads(order.inputs_json),
-                  methods=METHODS, messages=msgs, price=pricing.eur(order.gross_cents))
+                  methods=METHODS, messages=msgs, price=pricing.eur(order.gross_cents), hide=hide)
 
 
 @router.get("/admin/horoskop/{order_id}/horoskop.pdf")

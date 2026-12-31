@@ -16,7 +16,7 @@ from app.horoskop import astrolog, routes as hr
 from app.main import app
 from app.models import HoroskopMessage, HoroskopOrder
 
-PDF = b"%PDF-1.7 test"
+PDF = b"%PDF-1.7 test" + b"0" * 2000
 FORM = {"name": "Mira Muster", "email": "mira@example.com", "method": "lal_kitab", "birth_date": "1990-05-15",
         "birth_time": "14:30", "birth_place": "Berlin", "wish": "Wie geht es beruflich weiter?", "style": "warm",
         **{f"consent_{k}": "1" for k in hr.CONSENTS}}
@@ -39,6 +39,7 @@ class FakeAstrolog:
 
     def __init__(self, report_status="done", check_error=None):
         self.calls, self.report_status, self.check_error = [], report_status, check_error
+        self.text = "# Mein Horoskop\n\nText <script>x</script>\n\n" + "Die Sterne sagen etwas Freundliches. " * 10
         self.client = httpx.Client(transport=httpx.MockTransport(self.handler))
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -56,7 +57,7 @@ class FakeAstrolog:
         if request.method == "POST":
             return httpx.Response(202, json={"status": "running"})
         if self.report_status == "done":
-            return httpx.Response(200, json={"status": "done", "interpretation": "# Mein Horoskop\n\nText <script>x</script>",
+            return httpx.Response(200, json={"status": "done", "interpretation": self.text,
                                              "calendar_end_date": "2027-01-17", "place": "Berlin",
                                              "pdf_base64": base64.b64encode(PDF).decode()})
         return httpx.Response(200, json={"status": self.report_status, "error": "kaputt"})
@@ -355,3 +356,43 @@ def test_purchase_marker_only_for_paid_orders(client, fake):
     assert 'id="fb-purchase"' in page and 'data-value="9.99"' in page
     assert 'id="fb-purchase"' not in client.get(f"/horoskop/{after.token}").text
     assert "fbq(" not in page  # still nothing inline: the script file sends the event after consent
+
+
+def test_auto_deliver_never_sends_empty_or_short_result(client, fake, monkeypatch):
+    fake.text = "# Mein Horoskop"
+    sent = []
+    monkeypatch.setattr(hr, "_notify", lambda to, subject, body: sent.append((to, subject, body)))
+    with setting(horoskop_auto_deliver=True):
+        order_it(client)
+        pay(client, last())
+    order = last()
+    assert order.status == "failed" and "zu kurz" in order.error
+    assert not any("fertig" in subj for _, subj, _ in sent)  # the customer got no "your horoscope is ready" mail
+    # the owner is told which order failed, without any personal data
+    owner = [m for m in sent if "Fehler" in m[1]]
+    assert owner and "Berlin" not in owner[0][2] and order.customer_email not in owner[0][2]
+    assert order.customer_name not in owner[0][1] + owner[0][2]
+
+
+def test_promises_follow_the_delivery_mode(client, fake):
+    manual = client.get("/horoskop").text
+    assert "sieht jedes Horoskop vor der Lieferung an" in manual
+    with setting(horoskop_auto_deliver=True):
+        auto = client.get("/horoskop").text
+        assert "sieht jedes Horoskop vor der Lieferung an" not in auto and "automatisch geliefert" in auto
+        assert "automatisch geliefert" in client.get("/horoskop/bedingungen").text
+        assert "Ausnahme" in client.get("/").text
+        assert "ohne Ansicht durch einen Menschen" in client.get("/auftrag").text
+        assert "Ausnahme" in client.get("/nutzungsbedingungen").text
+
+
+def test_admin_hides_personal_content_when_delivery_is_automatic(client, fake, logged_in):
+    with setting(horoskop_auto_deliver=True):
+        order_it(client, wish="Geheimer Wunsch 4711")
+        pay(client, last())
+        o = last()
+        assert o.status == "delivered"
+        page = logged_in.get(f"/admin/horoskop/{o.id}").text
+        assert "Geheimer Wunsch 4711" not in page and "Die Sterne sagen" not in page and "trotzdem anzeigen" in page
+        shown = logged_in.get(f"/admin/horoskop/{o.id}?zeige=1").text
+        assert "Geheimer Wunsch 4711" in shown and "Die Sterne sagen" in shown
