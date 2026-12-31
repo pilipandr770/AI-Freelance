@@ -18,6 +18,19 @@
     document.head.appendChild(s);
     n("init", id);
     n("track", "PageView");
+    purchase();
+  }
+
+  /* Purchase event: only after consent (this runs from load()) and only once per order. */
+  function purchase() {
+    var el = document.getElementById("fb-purchase");
+    if (!el || !window.fbq) return;
+    var key = "felix-purchase-" + el.getAttribute("data-order");
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (e) {}
+    var value = parseFloat(el.getAttribute("data-value"));
+    if (!(value > 0)) return;
+    window.fbq("track", "Purchase", { value: value, currency: "EUR", content_name: "Horoskop" },
+               { eventID: "horoskop-" + el.getAttribute("data-order") });
   }
 
   function show() { banner.hidden = false; var b = banner.querySelector("button"); if (b) b.focus(); }

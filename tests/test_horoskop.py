@@ -342,3 +342,16 @@ def test_language_choice_goes_to_astrolog_and_auto_sends_none(client, fake):
 def test_unknown_language_falls_back_to_auto(client, fake):
     order_it(client, language="xx<script>")
     assert json.loads(last().inputs_json)["language"] == "auto"
+
+
+def test_purchase_marker_only_for_paid_orders(client, fake):
+    """The Meta Purchase event is fired by consent.js only if this marker is present (and only after consent)."""
+    order_it(client)
+    order = last()
+    assert 'id="fb-purchase"' not in client.get(f"/horoskop/{order.token}?bezahlt=1").text  # not paid yet
+    pay(client, order)
+    after = last()
+    page = client.get(f"/horoskop/{after.token}?bezahlt=1").text
+    assert 'id="fb-purchase"' in page and 'data-value="9.99"' in page
+    assert 'id="fb-purchase"' not in client.get(f"/horoskop/{after.token}").text
+    assert "fbq(" not in page  # still nothing inline: the script file sends the event after consent
