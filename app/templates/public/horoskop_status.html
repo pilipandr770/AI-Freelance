@@ -5,6 +5,7 @@
   <h1>Ihr Horoskop</h1>
   <p class="muted">Bestellung #{{ order.id }} · {{ methods[inputs.method] }} · {{ inputs.birth_date }}{% if inputs.birth_time != "unbekannt" %}, {{ inputs.birth_time }} Uhr{% endif %}, {{ inputs.place_resolved or inputs.birth_place }}</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if just_paid and order.status != "new" %}<span id="fb-purchase" hidden data-order="{{ order.id }}" data-value="{{ '%.2f' % (order.gross_cents / 100) }}"></span>{% endif %}
 
   {% if order.status == "new" %}
     <p>Die Zahlung ist noch offen.</p>
