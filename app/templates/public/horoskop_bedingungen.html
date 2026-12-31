@@ -9,7 +9,7 @@
   <p>{{ s.owner_name }}, {{ s.owner_street }}, {{ s.owner_city }}, E-Mail {{ s.owner_email }}, Telefon {{ s.owner_phone }}, USt-IdNr. {{ s.owner_vat_id }}. Weitere Angaben im <a href="/impressum">Impressum</a>.</p>
 
   <h2>2. Leistung</h2>
-  <p>Wir erstellen für die von Ihnen angegebenen Geburtsdaten ein persönliches Horoskop nach der Überlieferung von Lal Kitab oder Jyotish als Text und PDF, einschließlich eines 30-Tage-Überblicks. Die Planetenpositionen werden astronomisch berechnet, die Deutung beruht auf überlieferten Regeln und wird von einer KI in verständlicher Sprache formuliert. Ein Mensch sieht das Ergebnis vor der Lieferung an. Zu dem gelieferten Horoskop können Sie Felix (KI) bis zu 15 Fragen stellen.</p>
+  <p>Wir erstellen für die von Ihnen angegebenen Geburtsdaten ein persönliches Horoskop nach der Überlieferung von Lal Kitab oder Jyotish als Text und PDF, einschließlich eines 30-Tage-Überblicks. Die Planetenpositionen werden astronomisch berechnet, die Deutung beruht auf überlieferten Regeln und wird von einer KI in verständlicher Sprache formuliert. {% if s.horoskop_auto_deliver %}Das Ergebnis wird automatisch geliefert; es sieht vorher kein Mensch an, und Fehler sind möglich.{% else %}Ein Mensch sieht das Ergebnis vor der Lieferung an.{% endif %} Zu dem gelieferten Horoskop können Sie Felix (KI) bis zu 15 Fragen stellen.</p>
   <p>Das Horoskop dient der Unterhaltung und Selbstreflexion. Es ist keine Vorhersage, keine ärztliche, finanzielle oder rechtliche Beratung und ersetzt diese nicht. Eine Garantie für bestimmte Ereignisse gibt es nicht.</p>
 
   <h2>3. Vertragsschluss, Preis, Zahlung</h2>

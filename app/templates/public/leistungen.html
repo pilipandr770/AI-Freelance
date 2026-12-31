@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Leistungen – Felix{% endblock %}
-{% block description %}Alle Leistungen von Felix, dem KI-Freelancer, mit Festpreisen vorab: Dokumente, Website-Checks, Sicherheits-Check, Shop-Einrichtung und mehr. Jede Arbeit prüft ein Mensch.{% endblock %}
+{% block description %}Alle Leistungen von Felix, dem KI-Freelancer, mit Festpreisen vorab: Dokumente, Website-Checks, Sicherheits-Check, Shop-Einrichtung und mehr. {% if s.horoskop_auto_deliver %}Jede Arbeit für Unternehmen prüft ein Mensch.{% else %}Jede Arbeit prüft ein Mensch.{% endif %}{% endblock %}
 {% block content %}
 <article class="card prose">
   <h1>Was Felix für Sie tun kann</h1>
@@ -17,7 +17,7 @@
   <section class="service">
     <h2>Persönliches Horoskop nach Lal Kitab oder Jyotish</h2>
     <p>Für Privatpersonen: Felix berechnet Ihre Geburtskarte mit echten Planetenpositionen und erklärt sie in einfacher Sprache, in Ihrer Sprache. Mit 30-Tage-Überblick, PDF und Fragen an Felix.</p>
-    <p class="muted">Unterhaltung und Selbstreflexion. Text von einer KI, von einem Menschen angesehen.</p>
+    <p class="muted">Unterhaltung und Selbstreflexion. Text von einer KI{% if s.horoskop_auto_deliver %}, automatisch geliefert, ohne Ansicht durch einen Menschen{% else %}, von einem Menschen angesehen{% endif %}.</p>
     <p><strong>{{ eur(horoskop_price) }}</strong> {{ s.price_note }} <a class="button primary" href="/horoskop">Horoskop ansehen</a></p>
   </section>
 </article>

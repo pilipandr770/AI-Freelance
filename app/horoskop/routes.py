@@ -290,6 +290,9 @@ def run_horoskop(order_id: int, poll_seconds: float | None = None) -> None:
             pdf = base64.b64decode(result["pdf_base64"], validate=True)
             if not pdf.startswith(b"%PDF"):
                 raise astrolog.AstrologError("kein PDF erhalten")
+            if settings.horoskop_auto_deliver and (len(str(result.get("interpretation", "")).strip()) < 200 or len(pdf) < 1500):
+                # nobody reads it before the customer does: an empty or truncated result must never go out
+                raise astrolog.AstrologError("Ergebnis leer oder zu kurz, nicht automatisch geliefert")
         except (astrolog.AstrologError, astrolog.InputRejected, ValueError, KeyError) as exc:
             order.status = "failed"
             order.error = f"{type(exc).__name__}: {exc}"[:1000]

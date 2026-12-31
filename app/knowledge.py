@@ -34,10 +34,17 @@ def services_text(s: Settings) -> str:
         lines += ["", "Meine Angebote für Privatpersonen:"]
         for o in own:
             status = "jetzt buchbar" if offers.selling(o, s) else "startet bald"
-            lines.append(f"- {o['bot_title']} – {pricing.eur(offers.price_cents(o, s))} ({status}). {o['how']} "
+            how = o['how']
+            if o['key'] == 'horoskop' and s.horoskop_auto_deliver:
+                how = how.replace('ein Mensch sieht es vor der Lieferung an', 'die Lieferung erfolgt automatisch, ohne dass vorher ein Mensch es liest')
+            lines.append(f"- {o['bot_title']} – {pricing.eur(offers.price_cents(o, s))} ({status}). {how} "
                          f"Link: {b}{o['path']}")
     if any(o["key"] == "horoskop" for o in own):
         lines += ["", _text("astrolog")]
+        if s.horoskop_auto_deliver:
+            lines += ["", "Wichtig: Das Horoskop ist die einzige Ausnahme von der Regel „ein Mensch prüft jedes Ergebnis“. "
+                      "Es wird automatisch geliefert; ein Mensch liest es vorher nicht. Sage das offen, wenn jemand fragt, "
+                      "und behaupte nie, ein Horoskop sei von einem Menschen geprüft worden."]
     if not lines:
         lines.append("Zurzeit biete ich keine buchbaren Leistungen an.")
     else:
