@@ -79,12 +79,17 @@ def test_build_limits_images_and_survives_failed_picture():
         return png()
 
     out = cmod.build(7, "KI-Sichtbarkeit", "", 4, 2, settings, write=fake_write, paint=paint)
-    assert painted[0].startswith("a lighthouse") and painted[1] == "clock"  # cover + one picture card
+    assert painted[0].startswith("a lighthouse") and painted.count("clock") == cmod.PAINT_TRIES  # retried, then given up
     assert [s["ai_image"] for s in out["slides"]] == [True, False, False, False]
-    assert [s["layout"] for s in out["slides"]] == ["cover", "visual", "text", "cta"]
+    assert [s["layout"] for s in out["slides"]] == ["cover", "text", "text", "cta"]  # failed picture -> text slide, no empty frame
     assert out["cost"]["images"] == 1 and "blockiert" in out["cost"]["image_errors"][0]
     for s in out["slides"]:
         assert cmod.NAME_RE.match(s["file"]) and (cmod.media_dir(7) / s["file"]).is_file()
+
+
+def test_visual_without_picture_is_not_an_empty_frame():
+    sl = {"layout": "visual", "headline": "Titel", "body": "Text"}
+    assert slides.render_slide(sl, index=2, total=4) == slides.render_slide({**sl, "layout": "text"}, index=2, total=4)
 
 
 def test_plan_rejects_garbage():

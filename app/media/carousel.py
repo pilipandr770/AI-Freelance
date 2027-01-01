@@ -10,6 +10,7 @@ from . import gemini, slides
 
 MAX_SLIDES = 10  # Instagram API limit for carousels
 MAX_IMAGES = 4
+PAINT_TRIES = 3
 NAME_RE = re.compile(r"^\d{2}-[A-Za-z0-9_-]{6,32}\.jpg$")
 
 SYSTEM = """Du bist {name}, eine offen als KI erkennbare Persona ({base}). Wer du bist, für wen du schreibst und in
@@ -30,7 +31,7 @@ So baust du ein Karussell, das man bis zum Ende wischt:
   "step": ein Schritt einer Anleitung ("big" = Schrittnummer);
   "list": 3–4 kurze Punkte in "items" (höchstens 60 Zeichen je Punkt; ein "-" am Anfang heißt: nicht tun / fehlt);
   "compare": zwei Seiten gegenüber, "left" und "right" je mit "title" und 2–3 "items" (z. B. vorher/nachher, reicht/reicht nicht);
-  "quote": ein Satz zum Merken in "headline", Quelle oder Einordnung in "body";
+  "quote": ein Satz zum Merken in "headline", Quelle oder Einordnung in "body" (bekommt ein dunkel abgedecktes KI-Bild als Hintergrund);
   "visual": ein Bild mit kurzer Aussage (bekommt ein KI-Bild);
   "text": nur wenn nichts anderes passt.
 - Letzte Folie (layout "cta"): ein klarer, freundlicher nächster Schritt (z. B. speichern, weiterleiten an jemanden, den
@@ -46,7 +47,7 @@ So baust du ein Karussell, das man bis zum Ende wischt:
   Facebook die ersten drei). Gemischt: 1 Thema, das viele suchen (z. B. #Websicherheit), 1–2 genaue (z. B. #PHP82,
   #WordPressSicherheit), 1 Zielgruppe (z. B. #Kleinunternehmen, #Handwerk, #Selbstständig), zuletzt #FelixKI.
   Keine leeren Allerwelts-Tags (#love, #business, #instagood, #ki allein), keine Tags im Fließtext.
-- Bilder ("image_prompt", Englisch) nur für "cover" und "visual" und höchstens so viele, wie vorgegeben (Folie 1 immer):
+- Bilder ("image_prompt", Englisch) nur für "cover", "visual" und "quote" und höchstens so viele, wie vorgegeben (Folie 1 immer):
   ein Filmstandbild mit dir, Felix (der Android aus dem Referenzbild), in einer Szene genau zu diesem Thema, wie
   aus einem Kinofilm. Beschreibe: Einstellung (Totale, Halbtotale, Nahaufnahme, über die Schulter; Cover und Bildfolie
   verschieden), Ort, was Felix tut (eine klare Handlung, die das Thema erzählt, z. B. hält einen vergessenen Schlüssel
@@ -130,7 +131,7 @@ def _parse_plan(text: str, slide_count: int, image_count: int) -> dict:
             sl["layout"] = "text"
         if not sl["layout"]:
             sl["layout"] = "big" if sl["big"] else "list" if sl["items"] else "text"
-        wants = sl["layout"] in ("cover", "visual") and sl["image_prompt"]
+        wants = sl["layout"] in ("cover", "visual", "quote") and sl["image_prompt"]
         if wants and images < image_count:
             images += 1
         else:
@@ -176,11 +177,15 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
     for i, slide in enumerate(result["slides"], start=1):
         background = None
         if slide["image_prompt"]:
-            try:
-                background = paint(slide["image_prompt"] + (COVER_SPACE if slide["layout"] == "cover" else ""))
-                images += 1
-            except gemini.ImageError as exc:  # one failed picture must not kill the carousel
-                image_errors.append(f"Folie {i}: {exc}")
+            for attempt in range(PAINT_TRIES):  # Gemini often fails once (filter, timeout): try again
+                try:
+                    background = paint(slide["image_prompt"] + (COVER_SPACE if slide["layout"] == "cover" else ""))
+                    images += 1
+                    break
+                except gemini.ImageError as exc:  # one failed picture must not kill the carousel
+                    image_errors.append(f"Folie {i}, Versuch {attempt + 1}: {exc}")
+        if slide["layout"] == "visual" and background is None:
+            slide["layout"] = "text"  # no empty picture frame: the slide becomes a normal text slide
         jpg = slides.render_slide(slide, index=i, total=total, background=background, kicker=result["kicker"],
                                   url=s.base_url.removeprefix("https://"))
         name = f"{i:02d}-{secrets.token_urlsafe(9)}.jpg"
