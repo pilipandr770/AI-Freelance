@@ -10,6 +10,7 @@ from . import gemini, slides
 
 MAX_SLIDES = 10  # Instagram API limit for carousels
 MAX_IMAGES = 4
+PAINT_TRIES = 3
 NAME_RE = re.compile(r"^\d{2}-[A-Za-z0-9_-]{6,32}\.jpg$")
 
 SYSTEM = """Du bist {name}, eine offen als KI erkennbare Persona ({base}). Wer du bist, für wen du schreibst und in
@@ -176,11 +177,15 @@ def build(carousel_id: int, topic: str, notes: str, slide_count: int, image_coun
     for i, slide in enumerate(result["slides"], start=1):
         background = None
         if slide["image_prompt"]:
-            try:
-                background = paint(slide["image_prompt"] + (COVER_SPACE if slide["layout"] == "cover" else ""))
-                images += 1
-            except gemini.ImageError as exc:  # one failed picture must not kill the carousel
-                image_errors.append(f"Folie {i}: {exc}")
+            for attempt in range(PAINT_TRIES):  # Gemini often fails once (filter, timeout): try again
+                try:
+                    background = paint(slide["image_prompt"] + (COVER_SPACE if slide["layout"] == "cover" else ""))
+                    images += 1
+                    break
+                except gemini.ImageError as exc:  # one failed picture must not kill the carousel
+                    image_errors.append(f"Folie {i}, Versuch {attempt + 1}: {exc}")
+        if slide["layout"] == "visual" and background is None:
+            slide["layout"] = "text"  # no empty picture frame: the slide becomes a normal text slide
         jpg = slides.render_slide(slide, index=i, total=total, background=background, kicker=result["kicker"],
                                   url=s.base_url.removeprefix("https://"))
         name = f"{i:02d}-{secrets.token_urlsafe(9)}.jpg"

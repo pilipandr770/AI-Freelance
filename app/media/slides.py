@@ -355,6 +355,8 @@ def _content(layer, layout, slide, ink, soft, accent, index, background, url) ->
 def render_slide(slide: dict, *, index: int = 1, total: int = 1, background: bytes | None = None,
                  kicker: str = "", url: str = "", handle: str = "Felix · KI-Agent", ai_label: bool = True) -> bytes:
     layout = slide.get("layout") if slide.get("layout") in LAYOUTS else "text"
+    if layout == "visual" and not background:
+        layout = "text"  # never an empty picture frame: without a picture the slide is a normal text slide
     scheme = LAYOUT_SCHEME[layout]
     bg_col, ink, soft, accent = SCHEMES[scheme]
     head, body = slide.get("headline", ""), slide.get("body", "")
@@ -385,8 +387,6 @@ def render_slide(slide: dict, *, index: int = 1, total: int = 1, background: byt
             mask = Image.new("L", pic.size, 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, *pic.size), radius=40, fill=255)
             img.paste(pic, box[:2], mask)
-        else:
-            d.rounded_rectangle(box, radius=40, fill=COBALT)
         hf, hl = _fit(d, head, FONT_HEAD, 80, 54, width, 2, weight=750)
         y = _block(d, hl, hf, PAD, box[3] + 46, ink, 1.1)
         if body:  # never into the progress bar: as many lines as fit
