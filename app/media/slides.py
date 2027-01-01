@@ -139,7 +139,7 @@ SCHEMES = {  # background, text, soft text, accent
     "signal": (SIGNAL, NAVY, (40, 50, 80), COBALT),
 }
 LAYOUT_SCHEME = {"cover": "navy", "big": "navy", "step": "paper", "list": "cobalt", "compare": "paper",
-                 "quote": "signal", "visual": "navy", "cta": "cobalt", "text": "paper"}
+                 "quote": "navy", "visual": "navy", "cta": "cobalt", "text": "paper"}
 LAYOUTS = tuple(LAYOUT_SCHEME)
 
 
@@ -201,6 +201,18 @@ def _cover_bg(bg: bytes | None) -> Image.Image:
     for y in range(1, 170):  # a little darker behind the header
         shade.putpixel((0, y), max(shade.getpixel((0, y)), int(110 * (1 - y / 170))))
     return Image.composite(Image.new("RGB", (W, H), NAVY), img, shade.resize((W, H)))
+
+
+def _quote_bg(bg: bytes | None) -> Image.Image:
+    """Quote slide: dark, never a flat colour field. With a picture it is laid under an even dark veil."""
+    if not bg:
+        img = Image.new("RGB", (W, H), NAVY)
+        d = ImageDraw.Draw(img)
+        d.ellipse((W - 380, -300, W + 300, 380), fill=COBALT)
+        d.rectangle((0, 0, 18, H), fill=SIGNAL)
+        return img
+    img = ImageOps.fit(Image.open(io.BytesIO(bg)).convert("RGB"), (W, H), Image.Resampling.LANCZOS)
+    return Image.blend(img, Image.new("RGB", (W, H), NAVY), 0.78)
 
 
 def _pill(d, text, x, y, fill, ink, size=28) -> int:
@@ -362,7 +374,8 @@ def render_slide(slide: dict, *, index: int = 1, total: int = 1, background: byt
     head, body = slide.get("headline", ""), slide.get("body", "")
     width = W - 2 * PAD
     top, bottom = PAD + 110, H - 120
-    img = _cover_bg(background) if layout == "cover" else Image.new("RGB", (W, H), bg_col)
+    img = (_cover_bg(background) if layout == "cover" else _quote_bg(background) if layout == "quote"
+           else Image.new("RGB", (W, H), bg_col))
     d = ImageDraw.Draw(img)
 
     if layout == "cover":
